@@ -63,21 +63,6 @@ launchagents:
       PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin
 
 
-  # Hourly nudge for the three standing AoE sweep sessions (reviews, prs,
-  # issues). Not an agent-of-empires.cron job: cron creates a session per fire,
-  # while these own their worktrees, chats and configuration and are only asked
-  # for another pass when they are idle. The dispatcher is `aoe-sweep`.
-  aoe-sweep:
-    Label: com.$USER.aoe-sweep
-    ProgramArguments:
-      - $HOME/.local/bin/aoe-sweep
-    StartCalendarInterval:
-      Minute: 0
-    StandardOutPath: $HOME/Library/Logs/aoe-sweep.log
-    StandardErrorPath: $HOME/Library/Logs/aoe-sweep.error.log
-    EnvironmentVariables:
-      PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
-
   babysitter-check:
     Label: com.$USER.babysitter-check
     ProgramArguments:
