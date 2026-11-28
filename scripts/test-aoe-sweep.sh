@@ -30,6 +30,11 @@ case "$*" in
   "ps --json --no-autostart")
     cat "$TEST_FIXTURES/ps.json"
     ;;
+  "session capture "*)
+    [ "${CAPTURE_FAIL:-}" != 1 ] || { echo "no such pane" >&2; exit 1; }
+    # The pane the session would show; a released session shows the model picker.
+    cat "$TEST_FIXTURES/pane.txt"
+    ;;
   "send --no-revive "*)
     printf '%s\n' "$*" >>"$SENDS"
     [ "${SEND_FAIL:-}" != 1 ] || exit 1
@@ -62,6 +67,21 @@ write_fixtures() {
   printf '%s\n' "$list" >"$TEST_FIXTURES/list.json"
   printf '%s\n' "$ps" >"$TEST_FIXTURES/ps.json"
 }
+
+# An ordinary idle pane: the composer is waiting for a message.
+cat >"$TEST_FIXTURES/pane-ready.txt" <<'EOF'
+│ ? for help · /model to change · Chat: Reviewing Requested PRs │
+EOF
+
+# A released session: `idle` per the status rule, but the model picker is up.
+cat >"$TEST_FIXTURES/pane-released.txt" <<'EOF'
+┌───────────────────────────────────────────────────────┐
+│ This session was released. Choose a model to start a  │
+│ new session.                                          │
+│ Enter: retry  Esc: back to draft                      │
+└───────────────────────────────────────────────────────┘
+EOF
+cp "$TEST_FIXTURES/pane-ready.txt" "$TEST_FIXTURES/pane.txt"
 
 # Only `reviews` is idle; the other two are busy or blocked on a person.
 state=(idle running waiting)
@@ -98,6 +118,25 @@ write_fixtures
 out=$("$BIN/aoe-sweep" --dry-run) || fail "dry run exited nonzero"
 [ -s "$SENDS" ] && fail "dry run sent: $(cat "$SENDS")"
 case $out in *"would sweep reviews"*) ;; *) fail "dry run did not report: $out" ;; esac
+
+# A released session reports `idle` while the model picker is up; typing at it
+# would answer the dialog, so the pane is read and the send is skipped.
+state=(idle idle idle)
+write_fixtures
+cp "$TEST_FIXTURES/pane-released.txt" "$TEST_FIXTURES/pane.txt"
+: >"$SENDS"
+out=$("$BIN/aoe-sweep") || fail "exited nonzero with a released session"
+[ -s "$SENDS" ] && fail "typed into a released session's dialog: $(cat "$SENDS")"
+case $out in *"skip reviews: released"*) ;; *) fail "missing released report: $out" ;; esac
+cp "$TEST_FIXTURES/pane-ready.txt" "$TEST_FIXTURES/pane.txt"
+
+# An unreadable pane is skipped rather than typed at blind.
+state=(idle idle idle)
+write_fixtures
+: >"$SENDS"
+out=$(CAPTURE_FAIL=1 "$BIN/aoe-sweep") || fail "exited nonzero with an unreadable pane"
+[ -s "$SENDS" ] && fail "sent without reading the pane: $(cat "$SENDS")"
+case $out in *"skip reviews: cannot read pane"*) ;; *) fail "missing capture failure report: $out" ;; esac
 
 # Failures are loud, not silent.
 state=(idle idle idle)

@@ -3,10 +3,11 @@
 #
 # AoE's cron plugin creates a session per fire; these three already exist and
 # own their worktrees, chats and configuration, so this job probes them instead.
-# A send only happens when the agent's status rule reports `idle` (its input box
-# is ready). `running` means a sweep is still in flight and is left alone;
+# A send only happens when the agent's status rule reports `idle` *and* the pane
+# holds no modal: `running` means a sweep is still in flight and is left alone,
 # `waiting` is a dialog or approval belonging to a person, and `--no-revive`
-# keeps a stopped session stopped rather than starting a second one.
+# keeps a stopped session stopped rather than starting a second one. The pane is
+# read because `idle` also covers a modal the rule does not recognise.
 #
 # The titles are the session names in `aoe list`; they are not ids because ids
 # change when a session is recreated.
@@ -39,6 +40,12 @@ prompt_issues="Start another sweep of this session's task: issues assigned to me
 
 fail=0
 
+# A modal the agent's status rule does not recognise: a released Freebuff
+# session shows the model picker and still reports `idle`, because the rule only
+# classifies dialogs it knows by caption. Typing at that dialog would answer it
+# on the person's behalf, so the pane is read first and a modal is left alone.
+blocked_modal='This session was released|Choose a model to start a new session|Enter: retry'
+
 sweep() {
   title=$1
   prompt=$2
@@ -59,6 +66,14 @@ sweep() {
       return 0
       ;;
   esac
+  if ! pane=$("$AOE_BIN" session capture "$id" -n 15 --no-autostart 2>&1); then
+    printf 'skip %s: cannot read pane\n' "$title"
+    return 0
+  fi
+  if printf '%s' "$pane" | grep -qiE "$blocked_modal"; then
+    printf 'skip %s: released, a model has to be chosen\n' "$title"
+    return 0
+  fi
   if [ "$dry_run" -eq 1 ]; then
     printf 'would sweep %s\n' "$title"
     return 0
