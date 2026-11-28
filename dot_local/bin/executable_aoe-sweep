@@ -1,0 +1,87 @@
+#!/bin/sh
+# Nudge the standing AoE sessions that do the recurring GitHub sweeps.
+#
+# AoE's cron plugin creates a session per fire; these three already exist and
+# own their worktrees, chats and configuration, so this job probes them instead.
+# A send only happens when the agent's status rule reports `idle` (its input box
+# is ready). `running` means a sweep is still in flight and is left alone;
+# `waiting` is a dialog or approval belonging to a person, and `--no-revive`
+# keeps a stopped session stopped rather than starting a second one.
+#
+# The titles are the session names in `aoe list`; they are not ids because ids
+# change when a session is recreated.
+set -u
+
+AOE_BIN=${AOE_BIN:-aoe}
+dry_run=0
+
+usage() {
+  cat <<'EOF'
+usage: aoe-sweep [-n|--dry-run]
+
+Asks each standing sweep session for another pass, if it is idle.
+EOF
+}
+
+for arg in "$@"; do
+  case $arg in
+    -n|--dry-run) dry_run=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 64 ;;
+  esac
+done
+
+prompt_reviews="Start another sweep of this session's task: pull requests in the org where my review is requested and that still need my review. Check what changed since your last sweep — new requests, re-reviews after my earlier comments, threads I have not answered — and pick up where you left off instead of redoing reviews you already submitted for an unchanged head. Report what you reviewed and what is still waiting on someone else."
+
+prompt_prs="Start another sweep of this session's task: my own pull requests that need attention — failing CI, review feedback I have not addressed, conflicts, missing reviewers — and fix them. Check what changed since your last sweep and pick up where you left off instead of starting over. Report what you fixed and what is blocked on someone else."
+
+prompt_issues="Start another sweep of this session's task: issues assigned to me that have no open pull request and are not blocked, and take the next one. Skip anything you already started or that is waiting on another person or team. Report what you picked up and what you left alone."
+
+fail=0
+
+sweep() {
+  title=$1
+  prompt=$2
+  id=$(printf '%s' "$list_json" | jq -r --arg t "$title" '[.[] | select(.title == $t)][0].id // empty')
+  if [ -z "$id" ]; then
+    printf 'skip %s: no such session\n' "$title"
+    return 0
+  fi
+  state=$(printf '%s' "$ps_json" | jq -r --arg id "$id" '[.[] | select(.session == $id)][0].state // empty')
+  case $state in
+    idle) ;;
+    '')
+      printf 'skip %s: not running\n' "$title"
+      return 0
+      ;;
+    *)
+      printf 'skip %s: %s\n' "$title" "$state"
+      return 0
+      ;;
+  esac
+  if [ "$dry_run" -eq 1 ]; then
+    printf 'would sweep %s\n' "$title"
+    return 0
+  fi
+  if "$AOE_BIN" send --no-revive "$id" "$prompt" >/dev/null; then
+    printf 'swept %s\n' "$title"
+  else
+    printf 'error: send to %s failed\n' "$title" >&2
+    fail=1
+  fi
+}
+
+if ! list_json=$("$AOE_BIN" list --json --no-autostart 2>&1); then
+  printf 'error: aoe list failed: %s\n' "$list_json" >&2
+  exit 1
+fi
+if ! ps_json=$("$AOE_BIN" ps --json --no-autostart 2>&1); then
+  printf 'error: aoe ps failed: %s\n' "$ps_json" >&2
+  exit 1
+fi
+
+sweep reviews "$prompt_reviews"
+sweep prs "$prompt_prs"
+sweep issues "$prompt_issues"
+
+exit "$fail"
