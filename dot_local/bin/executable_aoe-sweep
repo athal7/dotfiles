@@ -3,11 +3,19 @@
 #
 # AoE's cron plugin creates a session per fire; these three already exist and
 # own their worktrees, chats and configuration, so this job probes them instead.
-# A send only happens when the agent's status rule reports `idle` *and* the pane
-# holds no modal: `running` means a sweep is still in flight and is left alone,
-# `waiting` is a dialog or approval belonging to a person, and `--no-revive`
-# keeps a stopped session stopped rather than starting a second one. The pane is
-# read because `idle` also covers a modal the rule does not recognise.
+#
+# The gate is the pane, not `aoe ps`. The status rule reports `idle` while a turn
+# is still drawing `working...`, and it reports `idle` for a released session
+# whose model picker is up, because it only classifies dialogs it recognises by
+# caption. A send gated on that state lands in a live turn or answers a dialog
+# on the person's behalf, so state is not consulted at all.
+#
+# What the pane reports instead are the two facts Freebuff's own detector relies
+# on: the composer is drawn at the bottom of the screen, and a dialog replaces
+# the composer. So a modal the sweep has never seen -- new wording, a different
+# picker -- is skipped by construction, and a screen this script cannot read is
+# left alone rather than typed at. A live turn is skipped because the agent is
+# already working on the same task.
 #
 # The titles are the session names in `aoe list`; they are not ids because ids
 # change when a session is recreated.
@@ -20,7 +28,8 @@ usage() {
   cat <<'EOF'
 usage: aoe-sweep [-n|--dry-run]
 
-Asks each standing sweep session for another pass, if it is idle.
+Asks each standing sweep session for another pass, if it is parked at an empty
+prompt.
 EOF
 }
 
@@ -40,11 +49,21 @@ prompt_issues="Start another sweep of this session's task: issues assigned to me
 
 fail=0
 
-# A modal the agent's status rule does not recognise: a released Freebuff
-# session shows the model picker and still reports `idle`, because the rule only
-# classifies dialogs it knows by caption. Typing at that dialog would answer it
-# on the person's behalf, so the pane is read first and a modal is left alone.
-blocked_modal='This session was released|Choose a model to start a new session|Enter: retry'
+# A capture carries the colours Freebuff drew; the host's detector strips them
+# before matching rows, so the anchors below are against plain text.
+esc=$(printf '\033')
+
+# The composer row: `❯` or `▍` inside the input box. Mirrors PROMPT_LINE in the
+# host's freebuff plugin (src/pane.ts), which is the shape, not a dialog caption.
+composer='^[[:space:]]*(│[[:space:]]*)?(❯|▍)'
+
+# The live-turn status line: `working...  1m 52s  ■ Esc`. Mirrors STATUS_LINE.
+busy='(working|thinking)\.\.\..*[■□][[:space:]]*Esc[[:space:]]*$'
+
+# A question asked at the composer, which the composer does not hide: a
+# confirmation, or the modal Freebuff draws mid-conversation at the session
+# limit. Mirrors INLINE_PROMPT.
+inline_prompt='\(y/n\)|\[y/N\]|Do you want to (proceed|allow|continue)\?|concurrent[- ]session limit'
 
 sweep() {
   title=$1
@@ -54,24 +73,21 @@ sweep() {
     printf 'skip %s: no such session\n' "$title"
     return 0
   fi
-  state=$(printf '%s' "$ps_json" | jq -r --arg id "$id" '[.[] | select(.session == $id)][0].state // empty')
-  case $state in
-    idle) ;;
-    '')
-      printf 'skip %s: not running\n' "$title"
-      return 0
-      ;;
-    *)
-      printf 'skip %s: %s\n' "$title" "$state"
-      return 0
-      ;;
-  esac
-  if ! pane=$("$AOE_BIN" session capture "$id" -n 15 --no-autostart 2>&1); then
+  if ! pane=$("$AOE_BIN" session capture "$id" -n 20 --no-autostart 2>&1); then
     printf 'skip %s: cannot read pane\n' "$title"
     return 0
   fi
-  if printf '%s' "$pane" | grep -qiE "$blocked_modal"; then
-    printf 'skip %s: released, a model has to be chosen\n' "$title"
+  pane=$(printf '%s' "$pane" | sed -e "s/${esc}\[[0-9;?]*[a-zA-Z]//g")
+  if ! printf '%s' "$pane" | grep -qE "$composer"; then
+    printf 'skip %s: no prompt on screen, a dialog owns it\n' "$title"
+    return 0
+  fi
+  if printf '%s' "$pane" | grep -qE "$busy"; then
+    printf 'skip %s: a turn is in progress\n' "$title"
+    return 0
+  fi
+  if printf '%s' "$pane" | grep -qiE "$inline_prompt"; then
+    printf 'skip %s: a dialog is waiting at the prompt\n' "$title"
     return 0
   fi
   if [ "$dry_run" -eq 1 ]; then
@@ -88,10 +104,6 @@ sweep() {
 
 if ! list_json=$("$AOE_BIN" list --json --no-autostart 2>&1); then
   printf 'error: aoe list failed: %s\n' "$list_json" >&2
-  exit 1
-fi
-if ! ps_json=$("$AOE_BIN" ps --json --no-autostart 2>&1); then
-  printf 'error: aoe ps failed: %s\n' "$ps_json" >&2
   exit 1
 fi
 

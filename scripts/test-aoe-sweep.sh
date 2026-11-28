@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runtime behavior of aoe-sweep: it must nudge only idle sessions and must
-# never revive, answer a dialog, or launch a second session.
+# Runtime behavior of aoe-sweep: it must nudge only a session parked at an empty
+# prompt, and must never revive one, answer a dialog, or start a second session.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,8 +17,8 @@ export SENDS="$WORK/sends.log"
 
 fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
 
-# Stub records only the calls the dispatcher is allowed to make; anything else
-# (a different subcommand reaching for a pane or a session create) is a bug.
+# Stub records only the calls the dispatcher is allowed to make. `ps` is absent
+# on purpose: its state was the thing that lied, so a call to it must fail.
 cat >"$BIN/aoe" <<'EOF'
 #!/usr/bin/env bash
 set -u
@@ -27,13 +27,12 @@ case "$*" in
     [ "${LIST_FAIL:-}" != 1 ] || { echo "daemon not running" >&2; exit 1; }
     cat "$TEST_FIXTURES/list.json"
     ;;
-  "ps --json --no-autostart")
-    cat "$TEST_FIXTURES/ps.json"
-    ;;
   "session capture "*)
     [ "${CAPTURE_FAIL:-}" != 1 ] || { echo "no such pane" >&2; exit 1; }
-    # The pane the session would show; a released session shows the model picker.
-    cat "$TEST_FIXTURES/pane.txt"
+    pane="$TEST_FIXTURES/pane-${3}.txt"
+    [ -f "$pane" ] || pane="$TEST_FIXTURES/pane.txt"
+    [ -f "$pane" ] || { echo "no such pane" >&2; exit 1; }
+    cat "$pane"
     ;;
   "send --no-revive "*)
     printf '%s\n' "$*" >>"$SENDS"
@@ -50,97 +49,109 @@ export AOE_BIN="$BIN/aoe"
 
 ids=(1111111111111111 2222222222222222 3333333333333333)
 titles=(reviews prs issues)
-write_fixtures() {
-  # $1..$3: state per title ("" = absent from `ps`, "missing" = not in `list`)
-  local list='[' ps='[' list_sep='' ps_sep=''
-  for i in 0 1 2; do
-    if [ "${state[$i]}" != missing ]; then
-      list+="$list_sep{\"id\":\"${ids[$i]}\",\"title\":\"${titles[$i]}\",\"state\":\"live\"}"
-      list_sep=','
-    fi
-    if [ -n "${state[$i]}" ] && [ "${state[$i]}" != missing ]; then
-      ps+="$ps_sep{\"session\":\"${ids[$i]}\",\"state\":\"${state[$i]}\"}"
-      ps_sep=','
-    fi
+
+# $1: titles to list, space separated. A title left out is a deleted session.
+write_list() {
+  local list='[' sep='' t
+  for t in $1; do
+    for i in 0 1 2; do
+      [ "${titles[$i]}" = "$t" ] || continue
+      list+="$sep{\"id\":\"${ids[$i]}\",\"title\":\"$t\",\"state\":\"live\"}"
+      sep=','
+    done
   done
-  list+=']'; ps+=']'
-  printf '%s\n' "$list" >"$TEST_FIXTURES/list.json"
-  printf '%s\n' "$ps" >"$TEST_FIXTURES/ps.json"
+  printf '%s]\n' "$list" >"$TEST_FIXTURES/list.json"
 }
 
-# An ordinary idle pane: the composer is waiting for a message.
-cat >"$TEST_FIXTURES/pane-ready.txt" <<'EOF'
-│ ? for help · /model to change · Chat: Reviewing Requested PRs │
-EOF
+# A real capture is coloured, so the prompt row carries escapes like this one.
+printf ' \033[38;2;158;252;98m\xe2\x9d\xaf \xe2\x96\x8dAdd to the current task\033[0m\n \033[38;2;172;179;191mDeepSeek V4.1\033[0m \xc2\xb7 ~/code/w\n' \
+  >"$TEST_FIXTURES/pane-ready.txt"
 
-# A released session: `idle` per the status rule, but the model picker is up.
-cat >"$TEST_FIXTURES/pane-released.txt" <<'EOF'
+# A turn still running: the composer is there, the status line sits above it.
+cat >"$TEST_FIXTURES/pane-working.txt" <<'PANE'
+  • Thinking
+    ...review 6206 next, then post 6085.
+ working...                                  1m 52s  ■ Esc
+ ❯ ▍Add to the current task
+ DeepSeek V4.1 Flash Efficient · ~/code/w · /model to change
+PANE
+
+# A released session: the dialog replaced the composer, so no prompt row at all.
+cat >"$TEST_FIXTURES/pane-released.txt" <<'PANE'
 ┌───────────────────────────────────────────────────────┐
 │ This session was released. Choose a model to start a  │
 │ new session.                                          │
 │ Enter: retry  Esc: back to draft                      │
 └───────────────────────────────────────────────────────┘
-EOF
-cp "$TEST_FIXTURES/pane-ready.txt" "$TEST_FIXTURES/pane.txt"
+ DeepSeek V4.1 Flash Efficient · ~/code/w · /model to change
+PANE
 
-# Only `reviews` is idle; the other two are busy or blocked on a person.
-state=(idle running waiting)
-write_fixtures
+# A question asked at the composer instead of over it.
+cat >"$TEST_FIXTURES/pane-prompt.txt" <<'PANE'
+ Do you want to proceed? (y/n)
+ ❯ ▍Add to the current task
+ DeepSeek V4.1 Flash Efficient · ~/code/w · /model to change
+PANE
+
+set_panes() {
+  local i=0 p
+  for p in "$@"; do
+    cp "$TEST_FIXTURES/pane-$p.txt" "$TEST_FIXTURES/pane-${ids[$i]}.txt"
+    i=$((i + 1))
+  done
+}
+
+# Only the parked session is nudged; a running turn and a dialog are left alone.
+write_list "reviews prs issues"
+set_panes ready working released
 : >"$SENDS"
 out=$("$BIN/aoe-sweep") || fail "sweep exited nonzero on a normal run"
 [ "$(wc -l <"$SENDS" | tr -d ' ')" = 1 ] || fail "expected exactly one send, got: $(cat "$SENDS")"
 send=$(cat "$SENDS")
 case $send in "send --no-revive 1111111111111111 "*) ;; *) fail "wrong send call: $send" ;; esac
 case $send in *"where my review is requested"*) ;; *) fail "reviews prompt not delivered: $send" ;; esac
-case $out in *"skip prs: running"*) ;; *) fail "did not skip a running sweep: $out" ;; esac
-case $out in *"skip issues: waiting"*) ;; *) fail "did not skip a dialog: $out" ;; esac
+case $out in *"skip prs: a turn is in progress"*) ;; *) fail "did not skip a running turn: $out" ;; esac
+case $out in *"skip issues: no prompt on screen"*) ;; *) fail "did not skip a dialog: $out" ;; esac
 
-# A stopped session stays stopped: no send and no revive.
-state=("" "" "")
-write_fixtures
+# Every session busy: nothing is sent anywhere.
+set_panes working working working
 : >"$SENDS"
-out=$("$BIN/aoe-sweep") || fail "exited nonzero when nothing was running"
-[ -s "$SENDS" ] && fail "sent to a session that is not running: $(cat "$SENDS")"
-case $out in *"skip reviews: not running"*) ;; *) fail "missing not-running report: $out" ;; esac
+out=$("$BIN/aoe-sweep") || fail "exited nonzero when every session was busy"
+[ -s "$SENDS" ] && fail "sent mid-turn: $(cat "$SENDS")"
+case $out in *"skip reviews: a turn is in progress"*) ;; *) fail "missing busy report: $out" ;; esac
 
-# A deleted session is reported, not created.
-state=(missing idle idle)
-write_fixtures
+# A question at the composer is a person's to answer.
+set_panes prompt ready ready
 : >"$SENDS"
-out=$("$BIN/aoe-sweep") || fail "exited nonzero with a missing session"
-case $out in *"skip reviews: no such session"*) ;; *) fail "missing session report: $out" ;; esac
-[ "$(wc -l <"$SENDS" | tr -d ' ')" = 2 ] || fail "expected prs and issues to sweep: $(cat "$SENDS")"
+out=$("$BIN/aoe-sweep") || fail "exited nonzero with a prompt at the composer"
+[ "$(wc -l <"$SENDS" | tr -d ' ')" = 2 ] || fail "expected only prs and issues to sweep: $(cat "$SENDS")"
+case $out in *"skip reviews: a dialog is waiting at the prompt"*) ;; *) fail "did not skip the prompt: $out" ;; esac
 
-# Dry run reports intent without touching a pane.
-state=(idle idle idle)
-write_fixtures
+# Dry run reports intent without sending.
+set_panes ready ready ready
 : >"$SENDS"
 out=$("$BIN/aoe-sweep" --dry-run) || fail "dry run exited nonzero"
 [ -s "$SENDS" ] && fail "dry run sent: $(cat "$SENDS")"
 case $out in *"would sweep reviews"*) ;; *) fail "dry run did not report: $out" ;; esac
 
-# A released session reports `idle` while the model picker is up; typing at it
-# would answer the dialog, so the pane is read and the send is skipped.
-state=(idle idle idle)
-write_fixtures
-cp "$TEST_FIXTURES/pane-released.txt" "$TEST_FIXTURES/pane.txt"
+# A deleted session is reported, not created; the rest still sweep.
+write_list "prs issues"
+set_panes ready ready ready
 : >"$SENDS"
-out=$("$BIN/aoe-sweep") || fail "exited nonzero with a released session"
-[ -s "$SENDS" ] && fail "typed into a released session's dialog: $(cat "$SENDS")"
-case $out in *"skip reviews: released"*) ;; *) fail "missing released report: $out" ;; esac
-cp "$TEST_FIXTURES/pane-ready.txt" "$TEST_FIXTURES/pane.txt"
+out=$("$BIN/aoe-sweep") || fail "exited nonzero with a missing session"
+case $out in *"skip reviews: no such session"*) ;; *) fail "missing session report: $out" ;; esac
+[ "$(wc -l <"$SENDS" | tr -d ' ')" = 2 ] || fail "expected prs and issues to sweep: $(cat "$SENDS")"
 
 # An unreadable pane is skipped rather than typed at blind.
-state=(idle idle idle)
-write_fixtures
+write_list "reviews prs issues"
+set_panes ready ready ready
 : >"$SENDS"
 out=$(CAPTURE_FAIL=1 "$BIN/aoe-sweep") || fail "exited nonzero with an unreadable pane"
 [ -s "$SENDS" ] && fail "sent without reading the pane: $(cat "$SENDS")"
 case $out in *"skip reviews: cannot read pane"*) ;; *) fail "missing capture failure report: $out" ;; esac
 
 # Failures are loud, not silent.
-state=(idle idle idle)
-write_fixtures
+set_panes ready ready ready
 if LIST_FAIL=1 "$BIN/aoe-sweep" >/dev/null 2>&1; then fail "accepted a failed aoe list"; fi
 if SEND_FAIL=1 "$BIN/aoe-sweep" >/dev/null 2>&1; then fail "accepted a failed send"; fi
 
