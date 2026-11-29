@@ -22,7 +22,7 @@ kubernetes:
     - --disable=traefik
   port: 0
   version: v1.35.0+k3s1
-memory: 10
+memory: 4
 modelRunner: docker
 mountInotify: false
 mountType: virtiofs

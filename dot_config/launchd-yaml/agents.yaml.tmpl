@@ -219,23 +219,6 @@ launchagents:
     LimitLoadToSessionType: Aqua
 
 
-  colima:
-    Label: com.$USER.colima
-    ProgramArguments:
-      - /opt/homebrew/bin/colima
-      - start
-      - --foreground
-      - --activate=false
-      - --memory
-      - "4"
-    RunAtLoad: true
-    KeepAlive: true
-    StandardOutPath: $HOME/Library/Logs/colima.log
-    StandardErrorPath: $HOME/Library/Logs/colima.error.log
-    EnvironmentVariables:
-      HOME: $HOME
-      PATH: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
-
   sync-calendars:
     Label: com.$USER.sync-calendars
     ProgramArguments:
