@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report idle worktrees and Cargo output; reclaim pressure-triggered Kache targets and cache, and stale Chrome signing clones."""
+"""Reclaim worktrees no AOE session is using, pressure-triggered Kache targets and cache, and stale Chrome signing clones; report remaining build output."""
 
 import argparse
 import fcntl
@@ -25,8 +25,15 @@ def run(*args, check=True):
     return subprocess.run(args, text=True, capture_output=True, check=check)
 
 
-def registered_sessions():
-    result = run("aoe", "list", "--all", "--json")
+def active_sessions():
+    """Worktree paths held by a live AoE session.
+
+    Archived and trashed sessions still carry a path, but nothing is using that
+    checkout any more, so only `--state=live` rows protect a worktree. `--all`
+    keeps every profile's sessions in scope, since a worktree can be held from
+    any of them.
+    """
+    result = run("aoe", "list", "--all", "--state=live", "--json")
     return {str(Path(entry["path"]).resolve()) for entry in json.loads(result.stdout) if entry.get("path")}
 
 
@@ -67,7 +74,7 @@ def prune_stale(repo, stale, dry_run):
 
 def worktrees(dry_run):
     try:
-        sessions = registered_sessions()
+        sessions = active_sessions()
     except (OSError, subprocess.CalledProcessError, ValueError, KeyError) as error:
         print(f"Skipping worktrees: cannot read AOE sessions: {error}", file=sys.stderr)
         return
@@ -97,21 +104,15 @@ def worktrees(dry_run):
             if not path.is_dir():
                 stale.append((path, locked))
                 continue
-            if locked:
-                continue
-            status = run("git", "-C", str(path), "status", "--porcelain=v1", check=False)
-            if status.returncode:
-                continue
-            dirty = bool(status.stdout.strip())
-            if dirty:
-                continue
             registered = str(path) in sessions
+            status = run("git", "-C", str(path), "status", "--porcelain=v1", check=False)
+            dirty = not status.returncode and bool(status.stdout.strip())
             merged = any(
                 run("git", "-C", str(repo), "merge-base", "--is-ancestor", head, ref, check=False).returncode == 0
                 for ref in ("main", "origin/main")
             )
             target = path / "target"
-            if (not merged or registered) and (path / "Cargo.toml").is_file() and not target.is_symlink() and target.is_dir():
+            if registered and (path / "Cargo.toml").is_file() and not target.is_symlink() and target.is_dir():
                 ignored = run("git", "-C", str(path), "check-ignore", "-q", "--", "target", check=False)
                 if not ignored.returncode:
                     tracked = run("git", "-C", str(path), "ls-files", "-z", "--", "target", check=False)
@@ -130,8 +131,23 @@ def worktrees(dry_run):
 
             if registered:
                 continue
-            if merged and worktree_is_idle(path):
-                print(f"worktree (manual review only): {path}")
+            if not worktree_is_idle(path):
+                continue
+            lost = [name for name, present in (("unmerged commits", not merged), ("uncommitted files", dirty)) if present]
+            loss = f"; discarding {', '.join(lost)}" if lost else ""
+            print(f"worktree (no active AOE session): {path}{loss}")
+            if dry_run:
+                continue
+            # The checkout and its ignored build output go; the branch stays, so
+            # committed work is recoverable with `git worktree add`.
+            if locked:
+                unlocked = run("git", "-C", str(repo), "worktree", "unlock", str(path), check=False)
+                if unlocked.returncode:
+                    print(f"Cannot unlock {path}: {unlocked.stderr.strip()}", file=sys.stderr)
+                    continue
+            removed = run("git", "-C", str(repo), "worktree", "remove", "--force", str(path), check=False)
+            if removed.returncode:
+                print(f"Cannot remove {path}: {removed.stderr.strip()}", file=sys.stderr)
 
         prune_stale(repo, stale, dry_run)
 
@@ -264,7 +280,7 @@ def main():
             after = shutil.disk_usage(CODE).free
             print(f"Free space after: {after / 1024**3:.1f} GiB; change: {(after - before) / 1024**3:+.1f} GiB")
             if before < TARGET_PRESSURE_MIN_FREE_BYTES and after < TARGET_PRESSURE_GOAL_BYTES:
-                print("Recovery goal not reached; active, recent, dirty, or unverifiable artifacts are preserved. Inspect disk usage manually; no databases, container volumes, or VMs were changed.")
+                print("Recovery goal not reached; artifacts held by an active AoE session, or that are recent or unverifiable, are preserved. Inspect disk usage manually; no databases, container volumes, or VMs were changed.")
         else:
             databases(not args.apply)
     return 0

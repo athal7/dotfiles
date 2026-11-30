@@ -40,7 +40,7 @@ class WorktreeCleanupTest(unittest.TestCase):
         self.addCleanup(patch.stopall)
         patch.object(cleanup, "CODE", self.code).start()
         self.sessions = set()
-        patch.object(cleanup, "registered_sessions", side_effect=lambda: self.sessions).start()
+        patch.object(cleanup, "active_sessions", side_effect=lambda: self.sessions).start()
 
     def git(self, cwd, *args):
         return subprocess.run(
@@ -74,62 +74,72 @@ class WorktreeCleanupTest(unittest.TestCase):
             cleanup.worktrees(dry_run)
         return output.getvalue()
 
-    def test_old_ignored_output_is_reported_but_never_removed(self):
-        path = self.branch("old-artifact")
+    def test_worktree_no_session_holds_is_reported_then_removed(self):
+        path = self.branch("orphan", merged=True)
+        self.assertIn(f"worktree (no active AOE session): {path}", self.clean(True))
+        self.assertTrue(path.exists())
+        self.assertIn(f"worktree (no active AOE session): {path}", self.clean(False))
+        self.assertFalse(path.exists())
+        self.assertNotIn(str(path), self.git(self.repo, "worktree", "list"))
+        self.assertTrue(self.git(self.repo, "branch", "--list", "orphan").strip())
+
+    def test_orphan_worktree_takes_its_ignored_build_output_with_it(self):
+        path = self.branch("orphan-artifact")
         target = self.old_target(path)
-        self.assertIn(f"build artifacts (manual review only): {target}", self.clean(True))
-        self.assertTrue(target.exists())
-        self.assertIn(f"build artifacts (manual review only): {target}", self.clean(False))
+        self.clean(False)
+        self.assertFalse(target.exists())
+        self.assertFalse(path.exists())
+
+    def test_removal_reports_commits_and_files_it_discards(self):
+        path = self.branch("orphan-unmerged")
+        (path / "scratch.txt").write_text("uncommitted")
+        output = self.clean(False)
+        self.assertIn(
+            f"worktree (no active AOE session): {path}; discarding unmerged commits, uncommitted files", output,
+        )
+        self.assertFalse(path.exists())
+
+    def test_worktree_an_active_session_holds_survives_apply(self):
+        path = self.branch("active")
+        target = self.old_target(path)
+        self.sessions.add(str(path.resolve()))
+        output = self.clean(False)
+        self.assertIn(f"build artifacts (manual review only): {target}", output)
         self.assertTrue(target.exists())
         self.assertTrue((path / "branch.txt").exists())
-        self.assertEqual("", self.git(path, "status", "--porcelain=v1"))
-        self.assertTrue(self.git(self.repo, "branch", "--list", "old-artifact").strip())
 
-    def test_registered_and_dirty_sources_survive_target_cleanup(self):
-        recent = self.branch("recent")
+    def test_locked_worktree_is_unlocked_then_removed(self):
+        path = self.branch("locked-orphan", merged=True)
+        self.git(self.repo, "worktree", "lock", str(path))
+        self.clean(False)
+        self.assertFalse(path.exists())
+        self.assertNotIn(str(path), self.git(self.repo, "worktree", "list"))
+
+    def test_active_session_target_output_cleanup_is_reported_only(self):
+        recent = self.branch("active-recent")
         recent_target = self.old_target(recent)
         (recent_target / "nested").mkdir()
         (recent_target / "nested" / "new-artifact").write_text("recent work")
-        dirty = self.branch("dirty")
-        dirty_target = self.old_target(dirty)
-        dirty_source = dirty / "uncommitted.txt"
-        dirty_source.write_text("preserve")
-        registered = self.branch("registered")
-        registered_target = self.old_target(registered)
-        self.sessions.add(str(registered.resolve()))
-        locked = self.branch("locked")
-        locked_target = self.old_target(locked)
-        self.git(self.repo, "worktree", "lock", str(locked))
-        tracked = self.branch("tracked")
+        tracked = self.branch("active-tracked")
         tracked_target = self.old_target(tracked)
         self.git(tracked, "add", "-f", "target/artifact")
         self.git(tracked, "commit", "-qm", "tracked target")
+        self.sessions.update({str(recent.resolve()), str(tracked.resolve())})
 
         output = self.clean(False)
-        self.assertNotIn(str(dirty_target), output)
-        self.assertIn(f"build artifacts (manual review only): {registered_target}", output)
-        self.assertTrue(recent_target.exists())
-        self.assertTrue(dirty_target.exists())
-        self.assertTrue(dirty_source.exists())
-        self.assertTrue(dirty.exists())
-        self.assertTrue(registered_target.exists())
-        self.assertTrue(registered.exists())
-        for target in (locked_target, tracked_target):
+        self.assertNotIn(str(recent_target), output)
+        self.assertNotIn(str(tracked_target), output)
+        for target in (recent_target, tracked_target):
             self.assertTrue((target / "artifact").exists(), str(target))
 
-    def test_registered_and_dirty_sources_survive_pressure_target_cleanup(self):
+    def test_active_session_output_survives_pressure_target_cleanup(self):
         registered = self.branch("registered-pressure")
         registered_target = self.old_target(registered)
-        dirty = self.branch("dirty-pressure")
-        dirty_target = self.old_target(dirty)
-        dirty_source = dirty / "source-change.txt"
-        dirty_source.write_text("retain source")
         self.sessions.add(str(registered.resolve()))
         ten_days_ago = time.time() - 10 * 86400
-        for target in (registered_target, dirty_target):
-            artifact = target / "artifact"
-            os.utime(artifact, (ten_days_ago, ten_days_ago))
-            os.utime(target, (ten_days_ago, ten_days_ago))
+        artifact = registered_target / "artifact"
+        os.utime(artifact, (ten_days_ago, ten_days_ago))
+        os.utime(registered_target, (ten_days_ago, ten_days_ago))
 
         real_run = cleanup.run
         def run(*args, **kwargs):
@@ -140,17 +150,12 @@ class WorktreeCleanupTest(unittest.TestCase):
         with patch.object(cleanup.shutil, "disk_usage", return_value=usage), patch.object(cleanup, "run", side_effect=run):
             output = self.clean(True)
         self.assertIn(f"build artifacts (manual review only): {registered_target}", output)
-        self.assertNotIn(str(dirty_target), output)
         self.assertTrue(registered_target.exists())
-        self.assertTrue(dirty_target.exists())
 
         with patch.object(cleanup.shutil, "disk_usage", return_value=usage), patch.object(cleanup, "run", side_effect=run):
             self.clean(False)
         self.assertTrue(registered_target.exists())
         self.assertTrue(registered.exists())
-        self.assertTrue(dirty_target.exists())
-        self.assertTrue(dirty.exists())
-        self.assertTrue(dirty_source.exists())
 
     @unittest.skipUnless(shutil.which("lsof"), "lsof required for open-file check")
     def test_open_registered_artifact_is_preserved(self):
@@ -182,16 +187,28 @@ class WorktreeCleanupTest(unittest.TestCase):
         self.clean(False)
         self.assertNotIn(str(path), self.git(self.repo, "worktree", "list"))
 
-    def test_apply_never_removes_a_live_worktree(self):
-        path = self.branch("live", merged=True)
-        self.clean(False)
-        self.assertIn(str(path), self.git(self.repo, "worktree", "list"))
-        self.assertTrue((path / "Cargo.toml").exists())
+    def test_failed_removal_is_reported_and_nonfatal(self):
+        path = self.branch("stubborn", merged=True)
+        real_run = cleanup.run
 
-    def test_merged_worktree_is_reported_but_never_removed(self):
-        path = self.branch("merged", merged=True)
-        self.assertIn(f"worktree (manual review only): {path}", self.clean(False))
+        def run(*args, **kwargs):
+            if "remove" in args:
+                return subprocess.CompletedProcess(args, 1, "", "permission denied")
+            return real_run(*args, **kwargs)
+
+        error = io.StringIO()
+        with patch.object(cleanup, "run", side_effect=run), contextlib.redirect_stderr(error):
+            self.clean(False)
+        self.assertIn(f"Cannot remove {path}: permission denied", error.getvalue())
         self.assertTrue(path.exists())
+
+    @unittest.skipUnless(shutil.which("lsof"), "lsof required for open-file check")
+    def test_worktree_with_an_open_file_is_preserved(self):
+        path = self.branch("open-orphan", merged=True)
+        with (path / "Cargo.toml").open("rb"):
+            self.clean(False)
+        self.assertTrue(path.exists())
+        self.assertIn(str(path), self.git(self.repo, "worktree", "list"))
 
     def test_registered_merged_worktree_and_target_are_preserved(self):
         path = self.branch("registered-merged", merged=True)
@@ -199,7 +216,7 @@ class WorktreeCleanupTest(unittest.TestCase):
         self.sessions.add(str(path.resolve()))
         output = self.clean(False)
         self.assertIn(f"build artifacts (manual review only): {target}", output)
-        self.assertNotIn(f"worktree (manual review only): {path}", output)
+        self.assertNotIn(f"worktree (no active AOE session): {path}", output)
         self.assertTrue(target.exists())
         self.assertTrue((path / "Cargo.toml").exists())
 
@@ -231,6 +248,7 @@ class WorktreeCleanupTest(unittest.TestCase):
         for name, total in (("small-disk", 128 * gib), ("large-disk", 2 * 1024**4)):
             with self.subTest(name=name):
                 path = self.branch(name)
+                self.sessions.add(str(path.resolve()))
                 target = self.old_target(path)
                 artifact = target / "artifact"
                 ten_days_ago = time.time() - 10 * 86400
@@ -252,6 +270,7 @@ class WorktreeCleanupTest(unittest.TestCase):
 
     def test_pressure_stops_after_recovery_goal(self):
         path = self.branch("recovered")
+        self.sessions.add(str(path.resolve()))
         target = self.old_target(path)
         gib = 1024**3
         usage = [
