@@ -35,6 +35,29 @@ def assistant(timestamp, prompt_tokens, epoch, stop_reason, content=None):
     })
 
 
+def model_assistant(timestamp, provider, model, stop_reason="stop", cost=None,
+                    input_tokens=1000, output_tokens=500, cache_read=10000,
+                    cache_write=200, duration=1000, ttft=200):
+    usage = {
+        "input": input_tokens, "output": output_tokens,
+        "cacheRead": cache_read, "cacheWrite": cache_write,
+    }
+    if cost is not None:
+        usage["cost"] = cost
+    message = {
+        "role": "assistant", "model": model, "stopReason": stop_reason,
+        "usage": usage, "duration": duration, "ttft": ttft, "content": [],
+    }
+    if provider is not None:
+        message["provider"] = provider
+    return event(timestamp, "message", message=message)
+
+
+def priced(total, input_cost=0.002, output_cost=0.005, cache_read_cost=0.001, cache_write_cost=0.0005):
+    return {"input": input_cost, "output": output_cost, "cacheRead": cache_read_cost,
+            "cacheWrite": cache_write_cost, "total": total}
+
+
 class FactoryAnalysisTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -175,6 +198,73 @@ class FactoryAnalysisTest(unittest.TestCase):
         self.assertEqual(report["sessions"]["active"], 0)
         self.assertEqual(report["session_items"], [])
         self.assertIsNone(report["context_pressure"]["peak_prompt_tokens"])
+
+    def test_reports_model_cost_and_reliability(self):
+        path = self.root / "models.jsonl"
+        events = []
+        for turn in range(3):
+            events.append(model_assistant(f"2026-11-27T01:0{turn}:00Z", "anthropic",
+                                          "claude-sonnet-5-5", stop_reason="error" if turn == 2 else "stop",
+                                          cost=priced(0.0085)))
+        for turn in range(10):
+            events.append(model_assistant(f"2026-11-27T01:1{turn % 10}:00Z", "otari", "z-ai/glm-5.3-flash",
+                                          stop_reason="error" if turn < 2 else "stop",
+                                          cost=priced(0.001, 0.0005, 0.0004, 0.00005, 0.00005)))
+        events.append(model_assistant("2026-11-27T01:20:00Z", "otari", "cheap/unpriced"))
+        path.write_text("".join(json.dumps(item) + "\n" for item in events))
+        result = self.run_analyzer()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = self.report()
+        models = report["models"]
+        self.assertAlmostEqual(models["cost_total"], 0.0355, places=6)
+        self.assertEqual((models["requests"], models["failed_requests"]), (14, 3))
+        self.assertEqual(models["unpriced_requests"], 1)
+        sonnet = next(item for item in models["items"] if item["selector"] == "anthropic/claude-sonnet-5-5")
+        self.assertEqual((sonnet["provider"], sonnet["model"]), ("anthropic", "claude-sonnet-5-5"))
+        self.assertEqual((sonnet["requests"], sonnet["failed_requests"]), (3, 1))
+        self.assertAlmostEqual(sonnet["error_rate"], 0.3333, places=4)
+        self.assertAlmostEqual(sonnet["cache_rate"], 0.9091, places=4)
+        self.assertAlmostEqual(sonnet["cost"]["total"], 0.0255, places=6)
+        self.assertAlmostEqual(sonnet["cost_per_successful_request"], 0.01275, places=6)
+        self.assertAlmostEqual(sonnet["avg_duration_ms"], 1000.0, places=1)
+        self.assertAlmostEqual(sonnet["output_tokens_per_second"], 500.0, places=1)
+        self.assertEqual([item["selector"] for item in models["items"]][0], "anthropic/claude-sonnet-5-5")
+        codes = {(item["code"], item.get("model")) for item in report["findings"]}
+        self.assertIn(("model-error-rate", "otari/z-ai/glm-5.3-flash"), codes)
+        self.assertIn(("model-unpriced-requests", "otari/cheap/unpriced"), codes)
+        # Three requests are below the minimum sample size for an error-rate finding.
+        self.assertNotIn(("model-error-rate", "anthropic/claude-sonnet-5-5"), codes)
+        markdown = (self.output / "latest.md").read_text()
+        self.assertIn("## Model cost and reliability", markdown)
+        self.assertIn("anthropic/claude-sonnet-5-5", markdown)
+
+    def test_model_usage_outside_the_window_is_not_counted(self):
+        path = self.root / "stale.jsonl"
+        path.write_text(
+            json.dumps(model_assistant("2026-11-26T22:00:00Z", "otari", "stale/model",
+                                       cost=priced(0.5))) + "\n" +
+            json.dumps(model_assistant("2026-11-27T01:00:00Z", "otari", "current/model",
+                                       cost=priced(0.25))) + "\n",
+            encoding="utf-8",
+        )
+        result = self.run_analyzer()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        models = self.report()["models"]
+        self.assertEqual([item["selector"] for item in models["items"]], ["otari/current/model"])
+        self.assertAlmostEqual(models["cost_total"], 0.25, places=6)
+
+    def test_model_usage_without_a_model_label_is_unattributed(self):
+        path = self.root / "unlabeled.jsonl"
+        path.write_text(
+            json.dumps(model_assistant("2026-11-27T01:00:00Z", None, "default_model")) + "\n",
+            encoding="utf-8",
+        )
+        result = self.run_analyzer()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        models = self.report()["models"]
+        self.assertEqual(models["items"], [])
+        self.assertEqual(models["unattributed_requests"], 1)
+        self.assertEqual(models["cost_total"], 0)
 
     def test_tool_call_and_result_are_counted_once(self):
         path = self.root / "tools.jsonl"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report bounded, local-only skill and context signals from OMP transcripts."""
+"""Report bounded, local-only skill, context, and model-cost signals from OMP transcripts."""
 
 from __future__ import annotations
 
@@ -20,6 +20,8 @@ import tempfile
 SCHEMA_VERSION = 1
 WARNING_LIMIT = 50
 SKILL_LIMIT = 200
+MODEL_ERROR_MIN_REQUESTS = 10
+MODEL_ERROR_THRESHOLD = 0.15
 MAINTENANCE_MARKER = (
     "Read ~/.agents/prompts/daily-maintenance.md and carry it out end to end. "
     "That file is the whole task; do not ask for it to be restated."
@@ -74,6 +76,73 @@ def message_text(content) -> str:
 
 
 @dataclass
+class ModelUsage:
+    provider: str = ""
+    model: str = ""
+    requests: int = 0
+    failed: int = 0
+    unpriced: int = 0
+    input_tokens: int | float = 0
+    output_tokens: int | float = 0
+    cache_read_tokens: int | float = 0
+    cache_write_tokens: int | float = 0
+    cost_input: float = 0.0
+    cost_output: float = 0.0
+    cost_cache_read: float = 0.0
+    cost_cache_write: float = 0.0
+    cost_total: float = 0.0
+    duration_ms: float = 0.0
+    duration_samples: int = 0
+    ttft_ms: float = 0.0
+    ttft_samples: int = 0
+
+    def add(self, message: dict):
+        self.requests += 1
+        if message.get("stopReason") == "error":
+            self.failed += 1
+        duration = finite_number(message.get("duration"))
+        if duration is not None:
+            self.duration_ms += duration
+            self.duration_samples += 1
+        ttft = finite_number(message.get("ttft"))
+        if ttft is not None:
+            self.ttft_ms += ttft
+            self.ttft_samples += 1
+        usage = message.get("usage")
+        if not isinstance(usage, dict):
+            self.unpriced += 1
+            return
+        for field_name, attribute in (("input", "input_tokens"), ("output", "output_tokens"),
+                                      ("cacheRead", "cache_read_tokens"),
+                                      ("cacheWrite", "cache_write_tokens")):
+            value = finite_number(usage.get(field_name))
+            if value is not None:
+                setattr(self, attribute, getattr(self, attribute) + value)
+        cost = usage.get("cost")
+        if not isinstance(cost, dict):
+            self.unpriced += 1
+            return
+        priced = False
+        for field_name, attribute in (("input", "cost_input"), ("output", "cost_output"),
+                                      ("cacheRead", "cost_cache_read"),
+                                      ("cacheWrite", "cost_cache_write"),
+                                      ("total", "cost_total")):
+            value = finite_number(cost.get(field_name))
+            if value is not None:
+                setattr(self, attribute, getattr(self, attribute) + value)
+                priced = True
+        if not priced:
+            self.unpriced += 1
+
+    def merge(self, other: "ModelUsage"):
+        for name in ("requests", "failed", "unpriced", "input_tokens", "output_tokens",
+                     "cache_read_tokens", "cache_write_tokens", "cost_input", "cost_output",
+                     "cost_cache_read", "cost_cache_write", "cost_total", "duration_ms",
+                     "duration_samples", "ttft_ms", "ttft_samples"):
+            setattr(self, name, getattr(self, name) + getattr(other, name))
+
+
+@dataclass
 class SessionMetrics:
     identity: str
     maintenance: bool = False
@@ -81,6 +150,8 @@ class SessionMetrics:
     user_turns: int = 0
     assistant_turns: int = 0
     synthetic_tool_results: int = 0
+    models: dict[str, ModelUsage] = field(default_factory=dict)
+    unattributed_models: int = 0
     tool_calls: Counter = field(default_factory=Counter)
     tool_errors: Counter = field(default_factory=Counter)
     stop_reasons: Counter = field(default_factory=Counter)
@@ -167,6 +238,18 @@ def skill_from_call(part: dict) -> str | None:
     if not name or len(name) > 128 or re.search(r"\s", name):
         return None
     return name
+
+
+def record_model_usage(message: dict, metrics: SessionMetrics):
+    provider = message.get("provider")
+    model = message.get("model")
+    if not isinstance(provider, str) or not provider or not isinstance(model, str) or not model:
+        if isinstance(message.get("usage"), dict):
+            metrics.unattributed_models += 1
+        return
+    usage = metrics.models.setdefault(
+        f"{provider}/{model}", ModelUsage(provider=provider, model=model))
+    usage.add(message)
 
 
 def analyze_transcript(path: Path, since: datetime, until: datetime, byte_limit: int,
@@ -277,6 +360,7 @@ def analyze_transcript(path: Path, since: datetime, until: datetime, byte_limit:
             stop_reason = message.get("stopReason")
             if isinstance(stop_reason, str):
                 metrics.stop_reasons[stop_reason] += 1
+            record_model_usage(message, metrics)
             snapshot = message.get("contextSnapshot")
             if isinstance(snapshot, dict):
                 metrics.peak_prompt_tokens = update_peak(metrics.peak_prompt_tokens, snapshot.get("promptTokens"))
@@ -375,6 +459,43 @@ def abnormal_stops(session: SessionMetrics) -> int:
     return sum(session.stop_reasons[reason] for reason in ("error", "length", "maxTokens"))
 
 
+def model_items(usages: dict[str, ModelUsage]) -> list[dict]:
+    items = []
+    for selector, usage in usages.items():
+        cache_tokens = usage.input_tokens + usage.cache_read_tokens
+        seconds = usage.duration_ms / 1000 if usage.duration_samples else None
+        successes = usage.requests - usage.failed
+        items.append({
+            "selector": selector,
+            "provider": usage.provider,
+            "model": usage.model,
+            "requests": usage.requests,
+            "failed_requests": usage.failed,
+            "error_rate": round(usage.failed / usage.requests, 4) if usage.requests else None,
+            "unpriced_requests": usage.unpriced,
+            "input_tokens": usage.input_tokens,
+            "output_tokens": usage.output_tokens,
+            "cache_read_tokens": usage.cache_read_tokens,
+            "cache_write_tokens": usage.cache_write_tokens,
+            "cache_rate": round(usage.cache_read_tokens / cache_tokens, 4) if cache_tokens else None,
+            "cost": {
+                "input": round(usage.cost_input, 6),
+                "output": round(usage.cost_output, 6),
+                "cache_read": round(usage.cost_cache_read, 6),
+                "cache_write": round(usage.cost_cache_write, 6),
+                "total": round(usage.cost_total, 6),
+            },
+            "cost_per_successful_request": round(usage.cost_total / successes, 6) if successes else None,
+            "avg_duration_ms": (round(usage.duration_ms / usage.duration_samples, 1)
+                                if usage.duration_samples else None),
+            "avg_ttft_ms": round(usage.ttft_ms / usage.ttft_samples, 1) if usage.ttft_samples else None,
+            "output_tokens_per_second": (round(usage.output_tokens / seconds, 1)
+                                         if seconds else None),
+        })
+    items.sort(key=lambda item: (-item["cost"]["total"], item["selector"]))
+    return items
+
+
 def build_report(since: datetime, until: datetime, sessions: list[SessionMetrics],
                  inventory: dict, authored_skills: int, external_skills: int,
                  omitted_skills: int, coverage: Coverage, limits: dict) -> dict:
@@ -402,6 +523,13 @@ def build_report(since: datetime, until: datetime, sessions: list[SessionMetrics
             if session.explicit_compactions_seen
             else session.epoch_compactions
         )
+    usages = {}
+    for session in active:
+        for selector, usage in session.models.items():
+            usages.setdefault(
+                selector, ModelUsage(provider=usage.provider, model=usage.model))
+            usages[selector].merge(usage)
+    models = model_items(usages)
     compactions = sum(session.compactions for session in active)
     findings = []
     if not coverage.complete:
@@ -417,6 +545,18 @@ def build_report(since: datetime, until: datetime, sessions: list[SessionMetrics
     if any(abnormal_stops(session) for session in maintenance):
         findings.append({"code": "maintenance-abnormal-stops", "severity": "warning",
                          "count": sum(abnormal_stops(session) for session in maintenance)})
+    for item in models:
+        if item["requests"] >= MODEL_ERROR_MIN_REQUESTS and (item["error_rate"] or 0) >= MODEL_ERROR_THRESHOLD:
+            findings.append({
+                "code": "model-error-rate", "severity": "warning",
+                "count": item["failed_requests"], "model": item["selector"],
+                "requests": item["requests"], "error_rate": item["error_rate"],
+            })
+        if item["unpriced_requests"]:
+            findings.append({
+                "code": "model-unpriced-requests", "severity": "warning",
+                "count": item["unpriced_requests"], "model": item["selector"],
+            })
     return {
         "schema_version": SCHEMA_VERSION,
         "generated_at": iso_time(datetime.now(timezone.utc)),
@@ -442,6 +582,14 @@ def build_report(since: datetime, until: datetime, sessions: list[SessionMetrics
             "context_window_utilization": None,
             "utilization_status": "unknown",
             "utilization_reason": "OMP transcripts do not record the model context-window size",
+        },
+        "models": {
+            "cost_total": round(sum(item["cost"]["total"] for item in models), 6),
+            "requests": sum(item["requests"] for item in models),
+            "failed_requests": sum(item["failed_requests"] for item in models),
+            "unpriced_requests": sum(item["unpriced_requests"] for item in models),
+            "unattributed_requests": sum(session.unattributed_models for session in active),
+            "items": models,
         },
         "skills": {
             "inventory_count": authored_skills,
@@ -479,6 +627,7 @@ def build_report(since: datetime, until: datetime, sessions: list[SessionMetrics
 def markdown_report(report: dict) -> str:
     context = report["context_pressure"]
     sessions = report["sessions"]
+    models = report["models"]
     skills = report["skills"]
     maintenance = report["maintenance"]
     lines = [
@@ -492,13 +641,52 @@ def markdown_report(report: dict) -> str:
         f"Peak non-message/tool-schema tokens: {context['peak_non_message_tokens']}/"
         f"{context['peak_tool_schema_tokens']}.",
         f"Context-window utilization: **{context['utilization_status']}** — {context['utilization_reason']}.", "",
+        "## Model cost and reliability", "",
+        f"Recorded spend: ${models['cost_total']:.4f} across {models['requests']} requests "
+        f"({models['failed_requests']} failed, {models['unpriced_requests']} unpriced, "
+        f"{models['unattributed_requests']} without a model label).", "",
+    ]
+    if models["items"]:
+        lines.extend([
+            "| Model | Reqs | Fails | Cost | $/success | Cache rate | Avg latency | Output tok/s |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|",
+        ])
+        for item in models["items"][:10]:
+            per_success = item["cost_per_successful_request"]
+            cache_rate = item["cache_rate"]
+            latency = item["avg_duration_ms"]
+            throughput = item["output_tokens_per_second"]
+            lines.append(
+                f"| {item['selector']} | {item['requests']} | {item['failed_requests']} | "
+                f"{item['cost']['total']:.4f} | {'-' if per_success is None else f'{per_success:.4f}'} | "
+                f"{'-' if cache_rate is None else f'{cache_rate * 100:.0f}%'} | "
+                f"{'-' if latency is None else f'{latency / 1000:.1f}s'} | "
+                f"{'-' if throughput is None else f'{throughput:.0f}'} |")
+        lines.extend([
+            "",
+            "| Model | input $ | output $ | cache read $ | cache write $ |",
+            "|---|---:|---:|---:|---:|",
+        ])
+        for item in models["items"][:10]:
+            cost = item["cost"]
+            lines.append(f"| {item['selector']} | {cost['input']:.4f} | {cost['output']:.4f} | "
+                         f"{cost['cache_read']:.4f} | {cost['cache_write']:.4f} |")
+        if len(models["items"]) > 10:
+            lines.append(f"\nShowing 10 of {len(models['items'])} models; see `latest.json` for all.")
+        lines.append("")
+    else:
+        lines.extend(["No model usage recorded in this window.", ""])
+    lines.extend([
+        "Costs are recorded usage from transcripts, and `$/success` divides spend by requests that "
+        "did not stop with an error. Spend is a lower bound when unpriced or unattributed requests "
+        "are nonzero. Cache rate is cache reads over cache reads plus fresh input.", "",
         "## Skills", "",
         f"Inventory: {skills['inventory_count']} local, "
         f"{skills['external_inventory_count']} external; observed loads: {skills['observed_loads']}; "
         f"load errors: {skills['load_errors']}.", "",
         "| Skill | Lines | Loads | Sessions | Load errors |",
         "|---|---:|---:|---:|---:|",
-    ]
+    ])
     for item in skills["items"][:20]:
         lines.append(f"| {item['name']} | {item['lines']} | {item['observed_loads']} | "
                      f"{item['sessions']} | {item['load_errors']} |")
