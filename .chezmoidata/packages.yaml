@@ -29,7 +29,6 @@ packages:
     - name: git
     - name: gh
     - name: chenrui333/tap/gh-dash
-    - name: athal7/tap/attention
     - name: athal7/tap/cal-automation
     - name: athal7/tap/git-worktree-sync
     - name: athal7/tap/launchd-yaml

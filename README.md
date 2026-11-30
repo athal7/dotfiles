@@ -11,7 +11,7 @@ A personal macOS development environment managed with [chezmoi](https://chezmoi.
 - [LaunchAgents](dot_config/launchd-yaml/agents.yaml.tmpl) for maintenance, updates, and local services.
 - [Colima containers](dot_colima/default/colima.yaml), [Homebridge](dot_config/homebridge/), and Naya Create keyboard settings.
 
-`pr-track [number]` aligns a clean worktree with a PR head branch; AoE attempts this automatically at worktree startup. When an Attention action reuses a session, enter the new prompt in that session: it is not sent automatically. Attention session actions run in the background, so their failures are raised as a notification and recorded in `~/.local/state/attention-session/failures.log`; an item whose checkout belongs to a personal (non-work) organization runs on freebuff and is dispatched through the wrapper that types the task into its composer.
+`pr-track [number]` aligns a clean worktree with a PR head branch; AoE attempts this automatically at worktree startup. Each registered AoE project carries the agent its sessions start (`default_tool`), so a work project runs on omp and a personal or open-source one on freebuff — including sessions started from AoE's suggestions.
 
 ## Shared Firefox automation
 
@@ -91,11 +91,11 @@ Review it, then run `direnv allow`. Shell startup doesn't load credentials globa
 
 One exception to Keychain-only: AoE's Linear plugin reads `LINEAR_API_KEY` from the daemon's environment, and a daemon started from an SSH session cannot read the Keychain item — `security -w` fails with `errSecInteractionNotAllowed` (exit 36) and prints nothing. `linear-api-key` therefore also accepts `~/.config/linear/api_key`, a 0600 one-line file, which is how `gh` answers `gh auth token` over SSH too.
 
-OMP uses the same global model preferences for direct, AoE, and Attention
-sessions. Explicit model choices, project settings, and environment overrides
-can take precedence.
+OMP uses the same global model preferences for direct and AoE sessions.
+Explicit model choices, project settings, and environment overrides can take
+precedence.
 
-Freebuff CLI defaults to Solar Mini 4 in direct, AoE, and Attention sessions.
+Freebuff CLI defaults to Solar Mini 4 in direct and AoE sessions.
 Its unlimited pricing is promotional and account-dependent; an explicit
 selection can change the saved preference until the next chezmoi apply.
 
@@ -125,12 +125,10 @@ zsh-started daemons load Linear issue badges without exporting the key globally.
 The rendered MCP configs hold no Linear credential: the Linear server's
 `Authorization` header resolves the key when the connection opens. Each consumer
 uses its own documented mechanism. Inside AoE the header is
-`Bearer ${LINEAR_API_KEY}`, expanded from the session environment, and
-`aoe-linear-env` is a `before_session` host hook that prints
-`LINEAR_API_KEY=<value>` for every agent; it is ungated because the Linear server
-is available to all agents, not only `omp`. A directly launched `omp` runs before
-any AoE hook, so its header uses OMP's `!command` indirection and reads the same
-Keychain item in its own process.
+`Bearer ${LINEAR_API_KEY}`, expanded from the daemon's environment, which the
+`aoe()` shell wrapper supplies through `linear-api-key`. A directly launched
+`omp` reads the same Keychain item in its own process through OMP's `!command`
+indirection.
 
 The two paths differ in *where* the read happens, and that difference matters.
 AoE spawns structured-view workers detached, where the login Keychain can read as

@@ -107,12 +107,11 @@ class ScheduledSessionTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.base / "args.json").exists())
 
-    def test_unsupported_agent_never_creates_worker(self):
+    def test_agent_is_left_to_aoe(self):
         self.env["AOE_TOOL"] = "freebuff"
         result = self.launch()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertFalse((self.base / "args.json").exists())
-        self.assertEqual(self.input.read_text(), "pending approval; unsent user draft")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("--tool", json.loads((self.base / "args.json").read_text()))
 
     def test_overlay_is_private_and_present_before_launch(self):
         overlay = self.base / "mcp.json"
@@ -127,30 +126,6 @@ class ScheduledSessionTest(unittest.TestCase):
         result = self.launch()
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.base / "started").exists())
-
-    def test_linear_task_reaches_the_worker(self):
-        repo = self.base / "repo"
-        subprocess.run(["/usr/bin/git", "init", "-q", str(repo)], check=True)
-        self.env.update(LINEAR_ISSUE_IDENTIFIER="TASK-1", LINEAR_ISSUE_BRANCH_NAME="task-1",
-                        LINEAR_WORK_DIR=str(repo), LINEAR_PROMPT=self.body,
-                        AOE_SCHEDULED_SESSION_BIN=str(WRAPPER))
-        result = subprocess.run([str(ROOT / "dot_local/bin/executable_linear-aoe")],
-                                env=self.env, text=True, capture_output=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.task_file().read_text(), self.body)
-        self.assertIn(str(self.task_file()), (self.base / "sends.log").read_text())
-        self.assertEqual(self.input.read_text(), "pending approval; unsent user draft")
-
-    def test_linear_invalid_branch_never_creates_or_starts_a_worker(self):
-        repo = self.base / "repo"
-        subprocess.run(["/usr/bin/git", "init", "-q", str(repo)], check=True)
-        self.env.update(LINEAR_ISSUE_IDENTIFIER="TASK-1", LINEAR_ISSUE_BRANCH_NAME="bad branch",
-                        LINEAR_WORK_DIR=str(repo), LINEAR_PROMPT=self.body,
-                        AOE_SCHEDULED_SESSION_BIN=str(WRAPPER))
-        result = subprocess.run([str(ROOT / "dot_local/bin/executable_linear-aoe")],
-                                env=self.env, text=True, capture_output=True)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertFalse((self.base / "args.json").exists())
 
 
 if __name__ == "__main__":

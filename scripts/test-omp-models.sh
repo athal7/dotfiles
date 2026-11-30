@@ -72,7 +72,7 @@ check "renders a valid AoE serve launcher" "$(sh -n "$AOE_SERVE" && printf true)
 check "forwards OMP credentials to structured ACP workers" "$(grep -Fxc "      ANTHROPIC_API_KEY|OTARI_API_KEY|SPACELIFT_MCP_URL) export \"\$key=\${assignment#*=}\" ;;" "$AOE_SERVE")" 1
 
 MOCK_HOME="$WORK/mock-home"
-mkdir -p "$MOCK_HOME/.config/agent-of-empires/plugins/agent-of-empires.github" "$MOCK_HOME/.config/agent-of-empires/plugins/athal7.attention"
+mkdir -p "$MOCK_HOME/.config/agent-of-empires/plugins/agent-of-empires.github"
 mkdir -p "$MOCK_HOME/.config/agent-of-empires/plugins/agent-of-empires.omp/omp-extension"
 cat > "$MOCK_HOME/.config/agent-of-empires/config.toml" <<'EOF'
 [plugins."agent-of-empires.github".settings]

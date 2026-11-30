@@ -81,11 +81,11 @@
           # connection opens, so no config file holds it and no apply-time copy
           # can go stale against Keychain.
           #
-          # AoE expands ${LINEAR_API_KEY} in header values from the session
-          # environment, which `aoe-linear-env` (a before_session host hook)
-          # supplies. Reading Keychain there, at session launch in the daemon,
-          # avoids the detached-worker read that made an earlier design depend on
-          # the Keychain's lock state at connect time.
+          # AoE expands ${LINEAR_API_KEY} in header values from the daemon
+          # environment, which the `aoe()` shell wrapper supplies through
+          # `linear-api-key`. Reading Keychain at daemon start avoids the
+          # detached-worker read that made an earlier design depend on the
+          # Keychain's lock state at connect time.
           #
           # A directly launched `omp` has no such hook, so it uses OMP's
           # documented `!` command indirection instead, resolved in its own

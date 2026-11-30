@@ -14,12 +14,6 @@ rust_cache:
 # Per-org metadata keyed by GitHub org login. Orgs not listed use GitHub
 # Issues for issue tracking and do not use automated code review.
 #
-#   attention       : dashboard group name for this organization's GitHub issues and PRs.
-#                    "Work" places them in the Work group; omit for Open source.
-# Attention does not select models. OMP uses its global model preferences in
-# every organization, and OMP credentials no longer differ by organization.
-# This grouping only selects the AoE agent an Attention item starts: "Work"
-# runs on omp, anything else on freebuff.
 #   automated_review: config for AI/embedded code review (Copilot, Codex, etc.). Omit if not available.
 #     bot_login     : the GitHub user.login the bot posts as; merged into AoE's
 #                     ignored commenters without hiding unresolved threads.
@@ -28,18 +22,10 @@ orgs:
   your-work-org:
     kb_eligible: true
     issues: linear
-    attention: Work
     automated_review:
       bot_login: copilot-pull-request-reviewer
   your-personal-org:
     kb_eligible: false
-
-# Attention items no automation rule may act on, by repository-qualified
-# identity ("github:owner/repo#123"). Each listed item is dropped before
-# rules match, so it neither starts a session nor raises a nudge -- use it
-# for a draft pull request, or anything already being handled elsewhere.
-# automation.maxWip: 0 remains the switch for all of automation.
-attention_automation_skip: []
 
 # Production service to local repo mapping for scheduled maintenance.
 # Keys are Elastic APM service.name values; values are repo directory names under ~/code.
@@ -94,7 +80,6 @@ calendars:
       - School Play
   work:
     name: "Work"
-    attention_check: true
     # Sync OOO events as all-day on destination calendars.
     # Timed OOO events from Work are normalized to full-day on the target.
     # (Detected automatically via EventKit availability='Unavailable')
@@ -115,7 +100,6 @@ reminders:
     name: "Personal"
   work:
     name: "Work"
-    attention_check: true
 
 # OMP model roles rendered into ~/.config/omp/agent/config.yml. These are
 # machine- and account-specific: the public template ships no model names, and

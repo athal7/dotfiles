@@ -26,16 +26,11 @@ aoe_bin=${AOE_BIN:-$HOME/.local/bin/aoe}
 project_mcp_config=${AOE_OMP_PROJECT_MCP_CONFIG:-}
 omp_model=${AOE_OMP_MODEL:-}
 session_group=${AOE_SESSION_GROUP:-Scheduled}
-agent_tool=${AOE_TOOL:-omp}
 worktree_branch=${AOE_WORKTREE_BRANCH:-}
 new_branch=${AOE_NEW_BRANCH:-false}
 if [[ ! -x "$aoe_bin" ]]; then
   printf 'AOE_BIN is not executable: %s\n' "$aoe_bin" >&2
   exit 69
-fi
-if [[ "$agent_tool" != omp ]]; then
-  printf 'AOE_TOOL must be omp; other agents lack a supported startup prompt\n' >&2
-  exit 64
 fi
 if [[ -n "$omp_model" && ! "$omp_model" =~ ^[@[:alnum:]_./:-]+$ ]]; then
   printf 'AOE_OMP_MODEL contains unsupported characters\n' >&2
@@ -87,7 +82,10 @@ if [[ -n "$worktree_branch" ]]; then
     aoe_args+=(--new-branch)
   fi
 fi
-aoe_args+=(--tool "$agent_tool" --title "$session_title" --group "$session_group")
+# No --tool: AoE starts the registered project's default agent, or the
+# profile default for a scratch session. This wrapper only delivers an omp
+# pointer. The caller picks it by reading that same resolved agent.
+aoe_args+=(--title "$session_title" --group "$session_group")
 prompt=$(cat "$prompt_file")
 if [[ -z "$prompt" ]]; then
   printf 'prompt file is empty: %s\n' "$prompt_file" >&2

@@ -115,7 +115,6 @@ split_view = false
 before_session = [
     'if [ "$AOE_TOOL" = omp ]; then "$HOME/.local/bin/aoe-omp-environment"; fi',
     '"$HOME/.local/bin/aoe-pr-track"',
-    '"$HOME/.local/bin/aoe-linear-env"',
 ]
 before_start = ['"$HOME/.local/bin/aoe-pr-track"']
 
@@ -158,15 +157,13 @@ then needs no edit here to restore the glyphs on parked rows.
 {{-   if ne $bot "" }}{{ $ignoredCommenters = append $ignoredCommenters $bot }}{{ end -}}
 {{- end -}}
 {{- /*
-Suggested sessions follow the org universe the attention dashboard is built
-from: attention groups every item into Work, Open source and Dependencies by
-ownership, resolving the org list and the per-org agent from this same `orgs`
-data, so an org that is not here is not work you track. Scoping the provider to
-it keeps suggestions inside that universe instead of every repository the token
-can see. The provider's New issues source is switched off in the Suggested
-settings for the same reason: attention's only issue source is unassigned issues
-in repos you own, while this one searches whole organizations and fills the list
-with other people's trackers.
+Suggested sessions are scoped to the organizations this install tracks, the
+same `orgs` list that supplies ignored review bots, so an org that is not there
+is not work you track and the provider does not fill the list with every
+repository the token can see. The agent a session starts is the registered
+project's `default_tool`, not anything in this data. The provider's New issues
+source is switched off in the Suggested settings because it searches whole
+organizations and fills the list with other people's trackers.
 */ -}}
 {{- range $org, $_ := (get . "orgs" | default dict) -}}
 {{-   $suggestionOrgs = append $suggestionOrgs $org -}}
