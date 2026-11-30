@@ -15,6 +15,8 @@ Both entry points mean the requester's own work only. State the resolved scope b
 
 Re-query before delivery: users move issues to Done mid-session (one run went 9 → 20). Read `get_issue` for description and attachments; attachments carry the PR links.
 
+Read the requester's previous deck before choosing what is new. Decks are published to Quick under the requester's prefix (`gcloud storage ls gs://<bucket>/ | grep <prefix>`, then `gcloud storage cat gs://<bucket>/<site>/index.html` and `notes.md`; pin `CLOUDSDK_PYTHON` as in Publish to Quick). Drop anything already shown. Compare by issue id and by theme: a different issue on the same theme (last week a per-conversation token for one service, this week a per-run token for another) is new work, but it must be told apart from the earlier slide. Do not decide novelty from the PR merge date or from Linear's cycle alone; an issue can land in this cycle with a PR merged the day before it began. State in the scope statement which prior deck was read.
+
 Include only issues the requester actually worked on, and treat their word as authoritative over Linear `assignee`, `createdBy`, and git author. When they say an issue is not theirs, drop it — even with their name on the record — or ask; never defend the record against them.
 
 One slide per **parent** when the children only make sense together — an OAuth parent covering three children — and name the grouping on the slide. The parent body is the source of the umbrella claim. A child with no visual evidence becomes a bullet under the parent slide, not its own slide.
@@ -28,6 +30,8 @@ Screenshots are not in PRs or tracker comments: `qa-report-publish` forbids publ
 2. `~/.firefox-mcp/output/page-screenshot-*.png` — when a report cites these absolute paths because the browser refused the session directory. Filename timestamps do not sort against the report's narrative; identify each file by its content.
 
 Use only PASS reports — check the `## 🧪 QA — PASS ✅` / `FAIL ❌` heading. A FAIL report's images are evidence of a bug, not of shipped work.
+
+A PASS report can still predate the merge: QA often runs on the branch, and review rework (removed cards, restacked charts, renamed rows) lands afterward. Before using an image, OCR it and compare its labels with the merged PR's diff (`gh pr diff <n> | grep`). If the page changed, drop the image; it does not show what shipped.
 
 ## Capture
 
@@ -75,18 +79,29 @@ for o in req.results ?? [] { guard let c = o.topCandidates(1).first else { conti
 - Confirm every string a caption asserts — page heading, status text, button labels — appears in the OCR output.
 - A report once captioned images `Generation failed` and `Dismissed`; OCR showed neither. Drop such images or caption what they show; never inherit a report's claim.
 - A report verifying a standalone URL does not prove the nav link that is the feature. Caption only what was verified; put request-test evidence in the prose.
-- No usable capture: say so on the slide and link the PR. Never a placeholder or fabricated image.
+- No usable capture: that slide simply has no image. Never a placeholder, a fabricated image, or a "no screenshot" box on the slide. Record the gap in the hand-off table and ask the user for the capture there.
 
 ## Deck
 
 One self-contained `index.html` plus `img/`, no CDN: the site is static and IAP-gated, and a self-contained file also deep-links and opens from disk. reveal.js from a CDN is the fallback when presenting from a networked browser and you want `<aside class="notes">` speaker notes.
 
-- Title slide with the cycle or window and a one-line headline. Order slides by impact, not chronology; skip pure refactors and chores.
-- One slide per issue or parent, headline stating the outcome, framed as problem → shipped → proof in plain language rather than a commit list. Several figures per slide are allowed — a before/after or `paused` / `running` pair beats one image.
+- Title slide: the cycle or window, the requester, and one short line; do not list the contents. Order slides by impact, not chronology; skip pure refactors and chores.
+- One slide per issue or parent, with the outcome as the headline, framed as problem → shipped in plain language rather than a commit list. Several screenshots per slide are allowed when a before/after or `paused` / `running` pair is the story.
 - Keyboard nav (Arrow, Space, PageUp/Down, Home/End), click-to-advance, an `n / total` counter, and `history.replaceState` for deep links. Link each issue id to its tracker URL.
 - Images: `object-fit: contain; object-position: center top` so full-desktop captures stay legible. Flex children holding images need `min-height: 0` or they overflow. Size type with `%`/`clamp()` so it projects.
-- Keep the talk track out of the slide body — `notes.md` beside the deck, or reveal's `<aside class="notes">`.
+- Keep the talk track out of the slide body — `notes.md` beside the deck (it deploys with the site, so keep it free of anything you would not publish), or reveal's `<aside class="notes">`.
 - Reveal only: never style `<section>` for layout (it writes an inline `display` and wins), never size with `vh`/`vw` (reveal scales by `transform`), and lay content out in an inner `<div>`; a two-column grid with the screenshot right keeps 4:3 captures visible.
+
+## Presentation style
+
+The requester's standing guidance for every deck. It overrides a default look or tone when they conflict.
+
+- **Mixed audience, not engineers.** Write for someone who has never opened the repo. Plain words; no code identifiers, file or flag names, library names, status codes, or acronyms the room may not know. Say what a person can now do, not how it works.
+- **Short.** Per issue slide: an outcome headline, one sentence of problem, one sentence of what shipped, and a small footer linking the issue id and PR. No paragraphs, no bullet lists. At most one proof figure or number, and only one the issue itself measured. The title slide lists nothing.
+- **Never announce what is missing.** No "no screenshot", "not captured", or "not claimed" text on slides. A slide without evidence just has none.
+- **Caveats stay off the slides.** Keep each claim inside what the issue establishes by wording it narrowly ("creates a pass for every run", not "scans work end to end"). Open items, merge dates outside the window, and demo cues go in `notes.md` and the hand-off table.
+- **Tell it apart from last week.** When a slide shares a theme with the previous deck, say in one short line how it differs ("Last week was Holmgang's own scans; this is Loki"), and keep the distinction in `notes.md` too.
+- **Ask for what slides cannot show.** When the only evidence is behind sign-in or predates the merge, name the exact page for the requester to capture, in the hand-off.
 
 ## Verify locally
 
@@ -104,4 +119,4 @@ Read `skill://quick` first; it owns naming, install, and overwrite rules. Prefix
 
 ## Hand-off
 
-Keep the source in the session's `demo/` directory and give its absolute path. Stop the preview server once published and call `cleanup_session`. Report an issue → slide table, naming every issue without a screenshot with the reason.
+Keep the source in the session's `demo/` directory and give its absolute path. Stop the preview server once published and call `cleanup_session`. Report an issue → slide table, naming every issue without a screenshot with the reason; that table is where gaps, caveats, and requested captures belong, not the slides.
