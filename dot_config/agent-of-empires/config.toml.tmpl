@@ -250,9 +250,24 @@ shared_credential = "host_seed"
 volume_ignores = []
 volume_ignores_strategy = "anonymous"
 
+{{- /*
+`remote` is off: it is the flag that publishes the daemon over a PUBLIC tunnel
+(Tailscale Funnel, else a Cloudflare quick tunnel), and the dashboard is reached
+inside the tailnet instead — `aoe-serve` starts the daemon behind the node's
+private `tailscale serve` route (`--host 127.0.0.1 --port 4097 --behind-proxy`),
+so the `.ts.net` URL answers on the tailnet and nothing is exposed publicly.
+Turning it on would also hand that route to AoE, which then refuses the port the
+proxy already owns. `no_tailscale` false only means Funnel auto-detection is not
+suppressed, which matters solely when `remote` is on deliberately; aoe
+materializes both keys, so they are spelled out to keep the rendered file
+identical to the applied one.
+*/}}
+
 [serve]
 funnel_port = "443"
+no_tailscale = false
 port = 8080
+remote = false
 
 [session]
 agent_status_hooks = true
