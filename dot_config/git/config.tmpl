@@ -1,9 +1,33 @@
-{{- $name := output "gh" "api" "user" "--jq" ".name" | trim -}}
-{{- $id := output "gh" "api" "user" "--jq" ".id" | trim -}}
-{{- $login := output "gh" "api" "user" "--jq" ".login" | trim -}}
+{{- /*
+Identity comes from `gh` when it is installed and signed in, which is how the Mac
+resolves the noreply address. A server without `gh` must still render: `output`
+fails the whole render when the binary is missing, so the lookup is gated on
+`lookPath` and falls back to chezmoi data and then to user@host.
+*/ -}}
+{{- $gh := lookPath "gh" -}}
+{{- /* Keep the macOS helper path exactly as it has always rendered, and fall
+       back to whatever `gh` resolves to on a box without Homebrew. */ -}}
+{{- if and (not (eq (dig "profile" "macos" .) "server")) (stat "/opt/homebrew/bin/gh") -}}
+{{-   $gh = "/opt/homebrew/bin/gh" -}}
+{{- end -}}
+{{- $name := "" -}}
+{{- $id := "" -}}
+{{- $login := "" -}}
+{{- if $gh -}}
+{{-   $name = output "gh" "api" "user" "--jq" ".name" | trim -}}
+{{-   $id = output "gh" "api" "user" "--jq" ".id" | trim -}}
+{{-   $login = output "gh" "api" "user" "--jq" ".login" | trim -}}
+{{- end -}}
+{{- if not $name }}{{ $name = dig "fullName" "" . }}{{ end -}}
+{{- if not $name }}{{ $name = .chezmoi.username }}{{ end -}}
+{{- $email := printf "%s+%s@users.noreply.github.com" $id $login -}}
+{{- if not $login -}}
+{{-   $email = dig "email" "" . -}}
+{{-   if not $email }}{{ $email = printf "%s@%s" .chezmoi.username .chezmoi.hostname }}{{ end -}}
+{{- end -}}
 [user]
   name = {{ $name }}
-  email = {{ $id }}+{{ $login }}@users.noreply.github.com
+  email = {{ $email }}
 [core]
   editor = nvim
   hooksPath = ~/.git-hooks
@@ -63,11 +87,13 @@
   required = true
 [credential]
 	helper = cache --timeout=86400
+{{ if $gh -}}
 [credential "https://github.com"]
 	helper =
-	helper = !/opt/homebrew/bin/gh auth git-credential
+	helper = !{{ $gh }} auth git-credential
 [credential "https://gist.github.com"]
 	helper =
-	helper = !/opt/homebrew/bin/gh auth git-credential
+	helper = !{{ $gh }} auth git-credential
+{{ end -}}
 [url "https://github.com/"]
 	insteadOf = git@github.com:

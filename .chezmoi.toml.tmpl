@@ -4,8 +4,53 @@ umask = 0o077
 [edit]
     command = "nvim"
 
+{{- /*
+Machine role. Every template that needs to know "is this the Mac or a server"
+reads `.profile` instead of sniffing the hostname, and `.chezmoiignore`,
+`.chezmoiexternal.toml.tmpl` and the AoE config branch on it.
+
+The prompts below must not run without a TTY: `chezmoi init` in a non-interactive
+session (a piped installer, a CI job, an SSH command) has no terminal, and
+`promptStringOnce`/`promptChoiceOnce` fail with `EOF` rather than falling back to
+their default argument. Values already recorded in this machine's config win, so
+re-running init never re-asks and never overwrites a deliberate override.
+*/ -}}
+{{- $profile := "" -}}
+{{- if hasKey . "profile" -}}
+{{-   $profile = .profile -}}
+{{- else if stdinIsATTY -}}
+{{-   $profile = promptChoiceOnce . "profile" "Machine profile (macos/server)" (list "macos" "server") -}}
+{{- else -}}
+{{-   if eq .chezmoi.os "darwin" }}{{ $profile = "macos" }}{{ else }}{{ $profile = "server" }}{{ end -}}
+{{- end -}}
+{{- $fullName := "" -}}
+{{- if hasKey . "fullName" -}}
+{{-   $fullName = .fullName -}}
+{{- else if stdinIsATTY -}}
+{{-   $fullName = promptStringOnce . "fullName" "Full name" -}}
+{{- end -}}
+{{- $email := "" -}}
+{{- if hasKey . "email" -}}
+{{-   $email = .email -}}
+{{- else if stdinIsATTY -}}
+{{-   $email = promptStringOnce . "email" "Work email" -}}
+{{- end -}}
+{{- $codeDir := joinPath .chezmoi.homeDir "code" -}}
+{{- if hasKey . "codeDir" -}}
+{{-   $codeDir = .codeDir -}}
+{{- else if stdinIsATTY -}}
+{{-   $codeDir = promptStringOnce . "codeDir" "Code directory" (joinPath .chezmoi.homeDir "code") -}}
+{{- end -}}
+{{- $esHost := "" -}}
+{{- if hasKey . "esHost" -}}
+{{-   $esHost = .esHost -}}
+{{- else if stdinIsATTY -}}
+{{-   $esHost = promptStringOnce . "esHost" "Elasticsearch hostname (e.g. my-cluster.es.cloud.es.io)" "" -}}
+{{- end }}
+
 [data]
-    fullName = {{ promptStringOnce . "fullName" "Full name" | quote }}
-    email = {{ promptStringOnce . "email" "Work email" | quote }}
-    codeDir = {{ promptStringOnce . "codeDir" "Code directory" (joinPath .chezmoi.homeDir "code") | quote }}
-    esHost = {{ promptStringOnce . "esHost" "Elasticsearch hostname (e.g. my-cluster.es.cloud.es.io)" "" | quote }}
+    profile = {{ $profile | quote }}
+    fullName = {{ $fullName | quote }}
+    email = {{ $email | quote }}
+    codeDir = {{ $codeDir | quote }}
+    esHost = {{ $esHost | quote }}

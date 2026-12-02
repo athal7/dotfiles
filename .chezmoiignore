@@ -1,6 +1,40 @@
 # Private shell config (work-specific aliases, internal hostnames, etc.)
 .config/zsh/
 
+# Server profile: a headless box gets the agent stack, not the macOS environment.
+# `get` rather than `.profile` because a machine whose config predates the
+# profile prompt has no such key yet, and a missing key fails the render.
+{{ if ne (dig "profile" "macos" .) "macos" -}}
+Library/
+Applications/
+.config/homebridge/
+.config/colima/
+.config/launchd-yaml/
+# The server profile runs Freebuff, not OMP: no agent tree, no native cache.
+.config/omp/
+# Scripts are matched by target path, with the run_* attribute prefix stripped:
+# .chezmoiscripts/run_once_homebrew.sh.tmpl is ignored as .chezmoiscripts/homebrew.sh.
+.chezmoiscripts/00-require-private-umask.sh
+.chezmoiscripts/deps-homebridge.sh
+.chezmoiscripts/external-skills.sh
+.chezmoiscripts/finder.sh
+.chezmoiscripts/homebrew.sh
+.chezmoiscripts/ensure-yq.sh
+.chezmoiscripts/openflow-profile-sync.sh
+.chezmoiscripts/packages.sh
+.chezmoiscripts/plugins-aoe-grants.sh
+.chezmoiscripts/plugins-aoe.sh
+.chezmoiscripts/plugins-omp.sh
+.chezmoiscripts/set-shell.sh
+.chezmoiscripts/sill-settings.sh
+.chezmoiscripts/talisman.sh
+.chezmoiscripts/xh-sessions.sh
+.chezmoiscripts/z-codebase-memory.sh
+.chezmoiscripts/z-firefox-mcp.sh
+.chezmoiscripts/zz-launch-agents.sh
+.chezmoiscripts/omp-native-cache.sh
+{{ end -}}
+
 # Keep gh authentication tokens local (don't sync across machines)
 .config/gh/hosts.yml
 

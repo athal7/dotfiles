@@ -1,4 +1,9 @@
-{{ range .packages.github_releases -}}
+{{- /* Darwin-only release downloads. A server installs its tools through its
+       own package manager and OMP through omp.sh, so the dmg/app bundles are
+       skipped there rather than downloaded and failed. */ -}}
+{{ $releases := .packages.github_releases -}}
+{{ if ne (dig "profile" "macos" .) "macos" }}{{ $releases = list }}{{ end -}}
+{{ range $releases -}}
 {{ $url := "" -}}
 {{ if index . "tag" -}}
 {{ $url = gitHubReleaseAssetURL .repo .tag .asset -}}

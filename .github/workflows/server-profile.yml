@@ -1,0 +1,32 @@
+name: server profile
+
+# The Mac render is checked by pre-commit; nothing in that hook can see what a
+# headless Linux box gets. This job renders the server profile for real: no TTY,
+# no gh, no macOS trees, and the AoE config re-serialized by AoE itself.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  server-profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install chezmoi, jq, git, tmux
+        run: |
+          sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends jq tmux git
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install the AoE nightly
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/agent-of-empires/agent-of-empires/main/scripts/install.sh \
+            | bash -s -- --channel nightly
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Server-profile checks
+        run: scripts/test-aoe-server-profile.sh

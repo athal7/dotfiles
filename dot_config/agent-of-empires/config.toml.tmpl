@@ -18,6 +18,13 @@ template comments, so they document the choices without landing in the output.
 {{- end -}}
 {{- $environment := append $runlayerEnvironment (printf "PI_CODING_AGENT_DIR=%s/.config/omp/agent" .chezmoi.homeDir) -}}
 {{- /*
+Server profile: a headless box runs Freebuff only, so it carries no OMP agent
+directory, no Runlayer MCP URLs and no macOS hook binaries. `get` keeps machines
+whose config predates the profile prompt on the macOS branch. */ -}}
+{{- $profile := dig "profile" "macos" . -}}
+{{- $server := eq $profile "server" -}}
+{{- if $server -}}{{- $environment = list -}}{{- end -}}
+{{- /*
 aoe's serializer writes a string quoted, a bool bare, and an array with one
 element inline and two or more one per line at four spaces. Every newline below
 is emitted deliberately, so template whitespace never reaches the output.
@@ -78,16 +85,18 @@ one scalar, because aoe omits the header of a table that holds only sub-tables.
 {{- end -}}
 {{- end -}}
 default_profile = "main"
+{{- if gt (len $environment) 0 }}
 environment = {{ template "tomlValue" $environment }}
+{{- end }}
 
 [acp]
 allow_agent_install = false
-allowed_agents = ["omp"]
+allowed_agents = {{ if $server }}["freebuff"]{{ else }}["omp"]{{ end }}
 auto_stop_idle_secs = 0
 compaction_reminder = false
 compaction_reminder_percent = 75
-default_agent = "omp"
-max_concurrent_workers = 10
+default_agent = {{ if $server }}"freebuff"{{ else }}"omp"{{ end }}
+max_concurrent_workers = {{ if $server }}4{{ else }}10{{ end }}
 node_path = ""
 notice_display = "persistent"
 notice_timeout_secs = 10
@@ -112,11 +121,13 @@ split_view = false
 [hooks]
 
 [host_hooks]
+{{- if not $server }}
 before_session = [
     'if [ "$AOE_TOOL" = omp ]; then "$HOME/.local/bin/aoe-omp-environment"; fi',
     '"$HOME/.local/bin/aoe-pr-track"',
 ]
 before_start = ['"$HOME/.local/bin/aoe-pr-track"']
+{{- end }}
 
 [logging]
 default_level = "info"
@@ -187,7 +198,7 @@ organizations and fills the list with other people's trackers.
 {{- $configPath := joinPath .chezmoi.homeDir ".config/agent-of-empires/config.toml" -}}
 {{- if stat $configPath -}}
 {{-   $existing := include $configPath | fromToml -}}
-{{-   range $id, $plugin := $existing.plugins -}}
+{{-   range $id, $plugin := (dig "plugins" (dict) $existing) -}}
 {{-     if hasKey $retiredPlugins $id -}}
 {{- /* Upstream renamed this plugin into the namespace its replacement
             claims; drop the entry instead of preserving it as a local plugin,
@@ -224,15 +235,23 @@ organizations and fills the list with other people's trackers.
 {{- end -}}
 {{- $_ := set (index $plugins "agent-of-empires.github") "settings" (mergeOverwrite $githubSettings (dict "ci_required_checks_only" true "dense_row_badge_glyphs" true "ignore_bot_approval_recommendations" true "include_snoozed_sessions" true "ignored_commenters" ($ignoredCommenters | uniq | sortAlpha | join ", ") "suggestion_organizations" ($suggestionOrgs | uniq | sortAlpha | join ", "))) -}}
 {{- $_ := set (index $plugins "agent-of-empires.cron") "settings" (mergeOverwrite $cronExisting $cronSettings) -}}
+{{- /*
+A server declares only the Freebuff plugin. The GitHub, Linear, cron and OMP
+plugins stay in $plugins so the macOS branch renders them unchanged, and so an
+entry already present in the destination (a Freebuff pin and its grant, written
+by `aoe plugin install`) is still preserved by the merge above; they are simply
+not printed on the server. */ -}}
 {{- range $id, $plugin := $plugins -}}
+{{-   if or (not $server) (eq $id "aoe.web") (eq $id "agent-of-empires.aoe-freebuf") -}}
 {{-   printf "\n\n[plugins.%s]" (quote $id) -}}
 {{-   template "tomlTable" (dict "path" (printf "plugins.%s" (quote $id)) "table" $plugin) -}}
+{{-   end -}}
 {{- end }}
 
 [sandbox]
 allow_image_pull = true
 auto_cleanup = true
-container_runtime = "apple_container"
+container_runtime = {{ if $server }}"docker"{{ else }}"apple_container"{{ end }}
 default_image = "ghcr.io/agent-of-empires/aoe-sandbox:latest"
 default_terminal_mode = "host"
 enabled_by_default = false
@@ -278,7 +297,7 @@ confirm_before_quit = true
 confirm_delete = false
 conversation_summary = true
 default_attach_mode = "tmux"
-default_tool = "omp"
+default_tool = {{ if $server }}"freebuff"{{ else }}"omp"{{ end }}
 delete_to_trash = false
 hide_snoozed_with_stopped = true
 host_tab_title = true
