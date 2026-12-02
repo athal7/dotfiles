@@ -31,6 +31,15 @@ eq() { if [ "$2" = "$3" ]; then ok "$1"; else no "$1 (want '$3', got '$2')"; fi;
 
 H="$WORK/home"
 mkdir -p "$H"
+# chezmoi and AoE follow XDG_CONFIG_HOME when it is set, and a CI runner sets it
+# to its own user's config dir. Pin every XDG dir under the throwaway home so
+# nothing is written outside it and the paths this script edits are the ones
+# chezmoi actually used, whatever the host has exported.
+export XDG_CONFIG_HOME="$H/.config"
+export XDG_DATA_HOME="$H/.local/share"
+export XDG_STATE_HOME="$H/.local/state"
+export XDG_CACHE_HOME="$H/.cache"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME"
 cmo() { HOME="$H" chezmoi --source "$REPO_ROOT" "$@"; }
 # shellcheck disable=SC2317 # referenced by the EXIT trap after the subshell
 stop_aoe() { HOME="$H" aoe serve --stop >/dev/null 2>&1 || true; }
