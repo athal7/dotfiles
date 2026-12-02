@@ -108,7 +108,13 @@ fi
 
 echo "render without gh"
 CHEZMOI_BIN="$(command -v chezmoi)"
-if PATH="/usr/bin:/bin" HOME="$H" "$CHEZMOI_BIN" cat "$H/.config/git/config" >"$WORK/gitconfig" 2>"$WORK/git.log"; then
+# A bin dir holding nothing but chezmoi: CI images ship `gh`, so trimming PATH
+# to /usr/bin:/bin still finds an unauthenticated one, which is not the fresh
+# server this check is about.
+BIN="$WORK/bin"
+mkdir -p "$BIN"
+ln -s "$CHEZMOI_BIN" "$BIN/chezmoi"
+if PATH="$BIN" HOME="$H" "$BIN/chezmoi" cat "$H/.config/git/config" >"$WORK/gitconfig" 2>"$WORK/git.log"; then
   ok "~/.config/git/config renders with no gh on PATH"
   email="$(git config --file "$WORK/gitconfig" --get user.email || true)"
   [ -n "$email" ] && ok "identity falls back to a usable email" || no "identity falls back to a usable email"
