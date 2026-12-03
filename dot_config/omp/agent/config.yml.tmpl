@@ -167,6 +167,10 @@ read:
   renderMarkdown: true
   summarize:
     prose: true
+# Retry fallback chains name models, so `.chezmoidata/local.yaml` owns them
+# (`omp_retry`); this public template ships no model names.
+retry:
+{{ if hasKey . "omp_retry" }}{{ .omp_retry | toYaml | trimSuffix "\n" | indent 2 }}{{ else }}  {}{{ end }}
 secrets:
   enabled: true
 security:

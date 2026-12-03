@@ -115,5 +115,16 @@ omp_model_roles:
   tiny: your-provider/your-tiny-model
   vision: your-provider/your-vision-model
 
+# OMP retry fallback, rendered into the `retry:` block of the same config.
+# `fallbackChains` maps a model role, a model selector, or a `provider/*`
+# wildcard to the models to try when the primary fails. Chain entries and
+# `fallbackOn` are only worth setting when the model roles above can fail in a
+# way a retry on the same model cannot fix, such as a plan usage limit.
+# `omp_retry`:
+#   fallbackOn: usage-limit
+#   fallbackChains:
+#     your-provider/your-default-model:
+#       - your-other-provider/your-fallback-model
+
 # Optional OMP extension modules.
 omp_approval_extension_paths: []
