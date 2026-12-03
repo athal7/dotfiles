@@ -8,7 +8,7 @@
 Library/
 Applications/
 .config/homebridge/
-.config/colima/
+.colima/
 .config/launchd-yaml/
 # The server profile runs Freebuff, not OMP: no agent tree, no native cache.
 .config/omp/
