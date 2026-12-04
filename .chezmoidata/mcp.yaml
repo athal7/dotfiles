@@ -163,7 +163,9 @@
             "create_issue_label",
             "prepare_attachment_upload",
           ],
-        "approval_allow": ["get_status_updates", "save_comment"],
+        # save_issue creates and updates issues (assignment, state, project),
+        # which the team reads but does not get notified for on every edit.
+        "approval_allow": ["get_status_updates", "save_comment", "save_issue"],
       },
       {
         "name": "zoom",
@@ -225,7 +227,11 @@
           # resolution, and branch updates.
           "resolve_review_thread", "unresolve_review_thread",
           "request_pull_request_reviewers", "update_pull_request",
-          "update_pull_request_branch"
+          "update_pull_request_branch",
+          # Issue comments are routine triage/review narration; the reason to
+          # stay prompted (notifying people) is outweighed by how often it is
+          # used as the normal reporting channel.
+          "add_issue_comment"
           # pull_request_review_write is deliberately absent: it also publishes
           # (create with an event, submit_pending), which reaches reviewers.
           # update_pull_request is allowed as a whole, so marking ready or
