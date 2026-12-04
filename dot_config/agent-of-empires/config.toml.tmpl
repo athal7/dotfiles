@@ -17,6 +17,7 @@ template comments, so they document the choices without landing in the output.
 {{-   end -}}
 {{- end -}}
 {{- $environment := append $runlayerEnvironment (printf "PI_CODING_AGENT_DIR=%s/.config/omp/agent" .chezmoi.homeDir) -}}
+{{- $environment = append $environment "LINEAR_API_KEY" -}}
 {{- /*
 Server profile: a headless box runs Freebuff only, so it carries no OMP agent
 directory, no Runlayer MCP URLs and no macOS hook binaries. `get` keeps machines

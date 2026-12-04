@@ -121,7 +121,9 @@ check "selects the official GitHub MCP toolsets" "$(jq -r '.mcpServers.github.he
 expected_github_authorization="!printf 'Bearer %s' \"\$(env -u GITHUB_TOKEN -u GH_TOKEN gh auth token)\""
 check "resolves the GitHub token from gh in OMP" "$(jq -r '.mcpServers.github.headers.Authorization' "$MCP")" "$expected_github_authorization"
 check "removes the two Runlayer GitHub connectors" "$(jq -r '[.mcpServers | has("github-orgs"), has("github-other-orgs")] | any' "$MCP")" false
-rendered_runlayer_environment="$(yq -p=toml -o=json '.environment' "$AOE" | jq -r '.[]' | sort | paste -sd ' ' -)"
+# Bare keys are name-only passthroughs of the daemon environment, a literal the
+# rendered diff already shows; the derived data is what these assignments carry.
+rendered_runlayer_environment="$(yq -p=toml -o=json '.environment' "$AOE" | jq -r '.[] | select(contains("="))' | sort | paste -sd ' ' -)"
 check "exports configured Runlayer URLs and the OMP agent directory to AoE sessions" "$rendered_runlayer_environment" "PI_CODING_AGENT_DIR=$HOME/.config/omp/agent RUNLAYER_BIGQUERY_MCP_URL=https://bigquery.example.test/mcp RUNLAYER_PAGERDUTY_MCP_URL=https://pagerduty.example.test/mcp"
 if bash -n "$ZSHENV"; then zshenv_valid=true; else zshenv_valid=false; fi
 check "renders a valid shell environment" "$zshenv_valid" true
