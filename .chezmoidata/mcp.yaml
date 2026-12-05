@@ -224,18 +224,17 @@
           # pending review and deleting that draft cannot publish anything.
           "add_comment_to_pending_review", "delete_pending_pull_request_review",
           # Maintenance on an already-open PR: reviewer requests, thread
-          # resolution, and branch updates.
+          # resolution, and branch updates. update_pull_request is allowed as
+          # a whole, so marking ready or closing a PR is unattended along with
+          # the reviewer re-request.
           "resolve_review_thread", "unresolve_review_thread",
           "request_pull_request_reviewers", "update_pull_request",
           "update_pull_request_branch",
           # Issue comments are routine triage/review narration; the reason to
           # stay prompted (notifying people) is outweighed by how often it is
-          # used as the normal reporting channel.
-          "add_issue_comment"
-          # pull_request_review_write is deliberately absent: it also publishes
-          # (create with an event, submit_pending), which reaches reviewers.
-          # update_pull_request is allowed as a whole, so marking ready or
-          # closing a PR is unattended along with the reviewer re-request.
+          # used as the normal reporting channel. Review publication is allowed
+          # as a whole, including submitting a pending review.
+          "add_issue_comment", "pull_request_review_write"
         ],
         "approval_prompt_globs": [
           "mcp__github_*_write", "mcp__github_*_trigger", "mcp__github_add_*",
