@@ -139,6 +139,19 @@ rotation = "size"
 show_spans = false
 
 [logging.targets]
+
+{{- /*
+`[mcp] enabled` is the daemon's own `/mcp` server: every Session AoE launches
+gets the `aoe` tools from it, scoped to itself and the Sessions it started, and
+the `aoe` MCP entry in mcp.yaml reaches the same route at 127.0.0.1:4097/mcp.
+The key is `[mcp] enabled`, not `[web] mcp_enabled`, because AoE's v071 migration
+moved it out of that section: a build that has run the migration ignores the old
+key and serves no route at all. The section default is off, so this is explicit.
+*/}}
+
+[mcp]
+enabled = true
+
 {{- /*
 Manage portable plugin declarations; preserve local plugins and approval
 receipts. The maintenance run is a scheduled session owned here, not a launchd
@@ -403,7 +416,6 @@ update_check_mode = "notify"
 auto_open_diff_pane = false
 auto_open_plugin_panes = false
 auto_open_terminal_pane = false
-mcp_enabled = true
 notifications_enabled = true
 notify_on_error = true
 notify_on_idle = true
