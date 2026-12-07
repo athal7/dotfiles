@@ -187,13 +187,18 @@ packages:
       executable: true
       refresh_period: 24h
 
-    # Keep the verified release within the featured AoE OMP plugin's supported range.
+    # Held at 18.16.0, the last release whose extension UI the AoE OMP plugin can
+    # wrap. From 19.x, ctx.ui is a Proxy whose get returns its own cached
+    # wrappers, so the plugin's `ui.approve`/`ui.askDialog` assignment lands on
+    # the target and is never read: approvals and questions stop publishing to
+    # AoE's session list, which then has nothing to reply to. Raise this pin once
+    # the plugin ships a release built on ctx.resolveToolApproval.
     - name: omp
       repo: can1357/oh-my-pi
       target: .local/bin/omp
-      tag: v19.4.8
+      tag: v18.16.0
       asset: omp-darwin-arm64
-      checksum: 706f3b77302adad31dae1ea86581927aa5e8e89aae45bff6a0306b824d14960f
+      checksum: d4a10d97488d6054d2b18198bd24f461079952c7e0fb75ba66336ca0df0cb99e
       type: file
       executable: true
 
