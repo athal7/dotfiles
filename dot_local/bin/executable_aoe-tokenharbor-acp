@@ -1,0 +1,16 @@
+#!/bin/sh
+# Run the bundled aoe-agent adapter against Token Harbor. The provider pair
+# lives in a 0600 env file because chezmoi cannot hold the secret and the
+# daemon environment is not guaranteed to carry it. The daemon sets
+# AOE_AGENT_MODEL from [acp.acp_defaults.tokenharbor].
+set -eu
+
+env_file="$HOME/.config/agent-of-empires/token-harbor.env"
+[ -r "$env_file" ] || exit 1
+
+set -a
+# shellcheck source=/dev/null
+. "$env_file"
+set +a
+
+exec "$HOME/.config/agent-of-empires/acp-worker/adapters/aoe-agent/node_modules/.bin/aoe-agent"
