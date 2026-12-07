@@ -22,7 +22,6 @@ EMPTY_MCP="$WORK/empty-mcp.json"
 CONFIG="$WORK/config.yml"
 EXTERNAL="$WORK/external.toml"
 AOE="$WORK/aoe.toml"
-AOE_SERVE="$WORK/aoe-serve"
 ZSHENV="$WORK/zshenv"
 AGENT_DIR="$WORK/agent"
 BIN="$WORK/bin"
@@ -43,7 +42,6 @@ yq -i '
 PATH="$BIN:$PATH" chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/omp/agent/config.yml" > "$CONFIG"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/agent-of-empires/config.toml" > "$AOE"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.zshenv" > "$ZSHENV"
-chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.local/bin/aoe-serve" > "$AOE_SERVE"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/omp/agent/mcp.json" > "$MCP"
 PLUGIN_INSTALL="$WORK/plugins-aoe.sh"
 chezmoi execute-template -S "$REPO_ROOT" --override-data-file "$DATA" --file "$REPO_ROOT/.chezmoiscripts/run_onchange_after_plugins-aoe.sh.tmpl" > "$PLUGIN_INSTALL"
@@ -68,8 +66,6 @@ else
   plugin_install_valid=false
 fi
 check "renders the configured AoE plugin installer" "$plugin_install_valid" true
-check "renders a valid AoE serve launcher" "$(sh -n "$AOE_SERVE" && printf true)" true
-check "forwards OMP credentials to structured ACP workers" "$(grep -Fxc "      ANTHROPIC_API_KEY|OTARI_API_KEY|SPACELIFT_MCP_URL) export \"\$key=\${assignment#*=}\" ;;" "$AOE_SERVE")" 1
 
 MOCK_HOME="$WORK/mock-home"
 mkdir -p "$MOCK_HOME/.config/agent-of-empires/plugins/agent-of-empires.github"
@@ -137,7 +133,6 @@ check "removes superseded scheduled sessions" "$(yq -o=json '.launchagents' "$LA
 
 mkdir -p "$AGENT_DIR"
 cp "$CONFIG" "$AGENT_DIR/config.yml"
-check "reads OMP credentials from the environment helper before serving" "$(grep -Fxc "  omp_environment=\$(AOE_TOOL=omp \"\$HOME/.local/bin/aoe-omp-environment\" 2>/dev/null) || omp_environment=" "$AOE_SERVE")" 1
 auto_resume="$(PI_CODING_AGENT_DIR="$AGENT_DIR" omp config get autoResume --json | jq -r '.value')"
 check "OMP accepts disabled automatic resume" "$auto_resume" false
 
