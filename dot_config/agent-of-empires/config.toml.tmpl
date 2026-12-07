@@ -91,11 +91,11 @@ environment = {{ template "tomlValue" $environment }}
 
 [acp]
 allow_agent_install = false
-allowed_agents = {{ if $server }}["freebuff"]{{ else }}{{ template "tomlValue" (list "omp" "aoe-agent" "tokenharbor") }}{{ end }}
+allowed_agents = {{ if $server }}["freebuff"]{{ else }}{{ template "tomlValue" (list "omp" "aoe-agent") }}{{ end }}
 auto_stop_idle_secs = 0
 compaction_reminder = false
 compaction_reminder_percent = 75
-default_agent = {{ if $server }}"freebuff"{{ else }}"aoe-agent"{{ end }}
+default_agent = {{ if $server }}"freebuff"{{ else }}"omp"{{ end }}
 max_concurrent_workers = {{ if $server }}4{{ else }}10{{ end }}
 node_path = ""
 notice_display = "persistent"
@@ -118,9 +118,6 @@ wrap_tool_output = false
 {{- if not $server }}
 
 [acp.acp_defaults.aoe-agent]
-model = "openai-compatible:deepseek-v4.1-flash:free"
-
-[acp.acp_defaults.tokenharbor]
 model = "openai-compatible:deepseek-v4.1-flash:free"
 {{- end }}
 
@@ -382,14 +379,6 @@ tie_workdir_to_name = true
 trash_retention_minutes = 43200
 unread_indicator = true
 yolo_mode_default = false
-{{- if not $server }}
-
-[session.agent_acp_cmd]
-tokenharbor = {{ printf "%s/.local/bin/aoe-tokenharbor-acp" .chezmoi.homeDir | quote }}
-
-[session.agent_detect_as]
-tokenharbor = "aoe-agent"
-{{- end }}
 
 [skills]
 auto_propagate = false
