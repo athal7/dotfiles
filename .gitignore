@@ -5,8 +5,9 @@
 # Allow .sql files (skill query scripts)
 !*.sql
 
-# Allow .talismanrc (overrides global gitignore) — threshold config, not secrets
-!.talismanrc
+# Talisman's allowlist stays machine-local and untracked: a checkout without it
+# fails the hook on the checksum hex in packages.yaml.
+.talismanrc
 
 
 # gws CLI download artifacts

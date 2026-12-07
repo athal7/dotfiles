@@ -187,17 +187,13 @@ packages:
       executable: true
       refresh_period: 24h
 
-    # Pinned rather than tracked: the Homebrew tap formula floats to the newest
-    # release, so OMP installs here as a verified release instead. AoE's
-    # featured OMP plugin release (v0.5.0) allows 18.10.4 up to, but excluding,
-    # 19.0.0. Upstream plugin main widened its bound to <20.0.0, but no such
-    # release is featured yet, so this tag stays within 18.x until one is.
+    # Keep the verified release within the featured AoE OMP plugin's supported range.
     - name: omp
       repo: can1357/oh-my-pi
       target: .local/bin/omp
-      tag: v18.16.0
+      tag: v19.4.8
       asset: omp-darwin-arm64
-      checksum: d4a10d97488d6054d2b18198bd24f461079952c7e0fb75ba66336ca0df0cb99e
+      checksum: 706f3b77302adad31dae1ea86581927aa5e8e89aae45bff6a0306b824d14960f
       type: file
       executable: true
 

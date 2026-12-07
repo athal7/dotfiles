@@ -31,10 +31,13 @@
       },
       {
         "name": "aoe",
-        # Session control for the AoE daemon on this host. Excluded from AoE's own
-        # forwarded MCP set: that config passes a header through literally, and
-        # this one is a shell command OMP resolves per connection.
-        "aoe_acp": false,
+        # Session control for the AoE daemon on this host. Included in AoE's
+        # forwarded set so structured OMP sessions receive it: AoE writes the
+        # header literally, and OMP resolves a leading "!" for ACP-declared
+        # servers too. Agents that do not resolve it (claude, freebuff) send the
+        # command verbatim, so their "aoe" entry fails auth; that is accepted
+        # for the OMP tooling this entry exists for.
+        "aoe_acp": true,
         "transport": "remote",
         "url": "http://127.0.0.1:4097/mcp",
         "headers": {
