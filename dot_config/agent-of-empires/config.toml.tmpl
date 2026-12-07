@@ -171,24 +171,26 @@ it drops snoozed sessions. Leave it on: the first aoe release that pins 2.5.0
 then needs no edit here to restore the glyphs on parked rows.
 */ -}}
 {{- $ignoredCommenters := list "coderabbitai" "codecov" "chatgpt-codex-connector" "github-code-quality" -}}
-{{- $suggestionOrgs := list -}}
 {{- range $org := (get . "orgs" | default dict) -}}
 {{-   $bot := dig "automated_review" "bot_login" "" $org | trim | lower | trimSuffix "[bot]" -}}
 {{-   if ne $bot "" }}{{ $ignoredCommenters = append $ignoredCommenters $bot }}{{ end -}}
 {{- end -}}
 {{- /*
-Suggested sessions are scoped to the organizations this install tracks, the
-same `orgs` list that supplies ignored review bots, so an org that is not there
-is not work you track and the provider does not fill the list with every
-repository the token can see. The agent a session starts is the registered
-project's `default_tool`, not anything in this data. The provider's New issues
-source is switched off in the Suggested settings because it searches whole
-organizations and fills the list with other people's trackers.
+The Linear plugin's Suggested feed is scoped to the team this install works in,
+so a lane only fills from work you track. The team key is private and comes
+from the gitignored local.yaml `aoe_linear` data, written only when set; the Up
+next workflow states are spelled out here. Those names are matched EXACTLY
+against Linear's state names and a name that matches nothing filters the lane
+silently to empty, so they must be copied from the team's own settings (this
+team's state is "Todo", not "To do".) Everything else the TUI saves survives,
+because this block is merged over the preserved settings rather than replacing
+them.
 */ -}}
-{{- range $org, $_ := (get . "orgs" | default dict) -}}
-{{-   $suggestionOrgs = append $suggestionOrgs $org -}}
+{{- $linearSettings := dict "include_snoozed" true "suggestion_up_next_states" "Todo, Triage" -}}
+{{- $teamScope := dig "aoe_linear" "suggestion_team_scope" "" . -}}
+{{- if ne $teamScope "" -}}
+{{-   $_ := set $linearSettings "suggestion_team_scope" $teamScope -}}
 {{- end -}}
-{{- $linearSettings := dict "include_snoozed" true -}}
 {{- $maintenanceJob := dict
   "id" "daily-maintenance"
   "name" "daily-maintenance"
@@ -242,7 +244,7 @@ organizations and fills the list with other people's trackers.
 {{- if stat $configPath -}}
 {{-   $githubSettings = deepCopy (dig "plugins" "agent-of-empires.github" "settings" (dict) (include $configPath | fromToml)) -}}
 {{- end -}}
-{{- $_ := set (index $plugins "agent-of-empires.github") "settings" (mergeOverwrite $githubSettings (dict "ci_required_checks_only" true "dense_row_badge_glyphs" true "ignore_bot_approval_recommendations" true "include_snoozed_sessions" true "ignored_commenters" ($ignoredCommenters | uniq | sortAlpha | join ", ") "suggestion_organizations" ($suggestionOrgs | uniq | sortAlpha | join ", "))) -}}
+{{- $_ := set (index $plugins "agent-of-empires.github") "settings" (mergeOverwrite $githubSettings (dict "ci_required_checks_only" true "dense_row_badge_glyphs" true "ignore_bot_approval_recommendations" true "include_snoozed_sessions" true "ignored_commenters" ($ignoredCommenters | uniq | sortAlpha | join ", "))) -}}
 {{- $_ := set (index $plugins "agent-of-empires.cron") "settings" (mergeOverwrite $cronExisting $cronSettings) -}}
 {{- range $id, $plugin := $plugins -}}
 {{-   printf "\n\n[plugins.%s]" (quote $id) -}}
