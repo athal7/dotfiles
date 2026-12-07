@@ -62,10 +62,16 @@ eq "server leaves out the macOS run scripts" "$(count '^\.chezmoiscripts/')" "0"
 # Flip the recorded profile to prove the exclusions are driven by it and not by
 # the host we happen to run on (CI is Linux, the Mac is darwin).
 sed -i.bak 's/^\( *\)profile = "server"/\1profile = "macos"/' "$H/.config/chezmoi/chezmoi.toml"
-[ "$(count '^(Library|Applications)/')" -gt 0 ] &&
-  ok "macOS profile still manages the app trees" || no "macOS profile manages the app trees"
-[ "$(count '^\.chezmoiscripts/')" -gt 0 ] &&
-  ok "macOS profile still manages the run scripts" || no "macOS profile manages the run scripts"
+if [ "$(count '^(Library|Applications)/')" -gt 0 ]; then
+  ok "macOS profile still manages the app trees"
+else
+  no "macOS profile manages the app trees"
+fi
+if [ "$(count '^\.chezmoiscripts/')" -gt 0 ]; then
+  ok "macOS profile still manages the run scripts"
+else
+  no "macOS profile manages the run scripts"
+fi
 sed -i.bak2 's/^\( *\)profile = "macos"/\1profile = "server"/' "$H/.config/chezmoi/chezmoi.toml"
 eq "server profile is restored" "$(cmo data --format json | jq -r '.profile')" "server"
 
@@ -82,12 +88,16 @@ else
   tail -5 "$WORK/cat.log" | sed 's/^/       /'
 fi
 
-# AoE's own schema decides whether the render is a valid config, and what it
-# actually resolves the default tool to (a value the template never contains as
-# such: it is `session.default_tool`, consumed by the daemon).
+# AoE's own schema decides whether the render is a valid config and what the
+# daemon actually resolves out of it: `session.default_tool` is what starts a
+# session, and `acp.allowed_agents` is what the ACP layer will launch.
 explain() { HOME="$H" aoe settings explain "$1" 2>/dev/null | sed -n "s/^$1 = //p"; }
-eq "AoE accepts the render and resolves the session tool" "$(explain session.default_tool)" '"freebuff"'
-eq "AoE resolves the ACP default agent" "$(explain acp.default_agent)" '"freebuff"'
+# Not acp.default_agent: AoE resolves that against the agents registered in this
+# throwaway HOME, and the bundled aoe-agent is not one of them, so it falls back
+# to a built-in agent whatever the template says. The render's own value is in
+# the diff; what matters here is that AoE accepts the file at all.
+eq "AoE accepts the render and resolves the session tool" "$(explain session.default_tool)" '"omp"'
+eq "AoE accepts the render's ACP allowlist" "$(explain acp.allowed_agents)" '["omp","aoe-agent"]'
 
 # Byte-identity: AoE rewrites the whole file on any settings mutation, in its own
 # key order and with its schema defaults filled in. Disable/enable is the
@@ -115,9 +125,13 @@ BIN="$WORK/bin"
 mkdir -p "$BIN"
 ln -s "$CHEZMOI_BIN" "$BIN/chezmoi"
 if PATH="$BIN" HOME="$H" "$BIN/chezmoi" cat "$H/.config/git/config" >"$WORK/gitconfig" 2>"$WORK/git.log"; then
-  ok "~/.config/git/config renders with no gh on PATH"
+  ok "git config renders with no gh on PATH"
   email="$(git config --file "$WORK/gitconfig" --get user.email || true)"
-  [ -n "$email" ] && ok "identity falls back to a usable email" || no "identity falls back to a usable email"
+  if [ -n "$email" ]; then
+    ok "identity falls back to a usable email"
+  else
+    no "identity falls back to a usable email"
+  fi
 else
   no "git config renders without gh"
   tail -3 "$WORK/git.log" | sed 's/^/       /'

@@ -18,28 +18,6 @@ template comments, so they document the choices without landing in the output.
 {{- end -}}
 {{- $environment := append $runlayerEnvironment (printf "PI_CODING_AGENT_DIR=%s/.config/omp/agent" .chezmoi.homeDir) -}}
 {{- /*
-Server profile: a headless box runs Freebuff only, so it carries no OMP agent
-directory, no Runlayer MCP URLs and no macOS hook binaries. `get` keeps machines
-whose config predates the profile prompt on the macOS branch. */ -}}
-{{- $profile := dig "profile" "macos" . -}}
-{{- $server := eq $profile "server" -}}
-{{- if $server -}}{{- $environment = list -}}{{- end -}}
-{{- /*
-Session and ACP agent selection is machine data (`aoe.*` in local.yaml). Each
-fallback is the profile's own default, so a box that sets no data keeps the
-behaviour its profile always had, and a chosen agent outside the allowlist is
-appended rather than rejected. Order stays append-only so an unoverridden
-machine renders the same array it always did.
-*/ -}}
-{{- $defaultAgent := dig "aoe" "default_agent" (ternary "freebuff" "aoe-agent" $server) . -}}
-{{- $defaultTool := dig "aoe" "default_tool" (ternary "freebuff" "omp" $server) . -}}
-{{- $structuredView := dig "aoe" "structured_view" (ternary "off" "structured" $server) . -}}
-{{- $agentModel := dig "aoe" "model" "openai-compatible:deepseek-v4.1-flash:free" . -}}
-{{- $allowedAgents := dig "aoe" "allowed_agents" (ternary (list "freebuff") (list "omp" "aoe-agent") $server) . -}}
-{{- if not (has $defaultAgent $allowedAgents) -}}
-{{-   $allowedAgents = append $allowedAgents $defaultAgent -}}
-{{- end -}}
-{{- /*
 aoe's serializer writes a string quoted, a bool bare, and an array with one
 element inline and two or more one per line at four spaces. Every newline below
 is emitted deliberately, so template whitespace never reaches the output.
@@ -106,12 +84,12 @@ environment = {{ template "tomlValue" $environment }}
 
 [acp]
 allow_agent_install = false
-allowed_agents = {{ template "tomlValue" $allowedAgents }}
+allowed_agents = {{ template "tomlValue" (list "omp" "aoe-agent") }}
 auto_stop_idle_secs = 0
 compaction_reminder = false
 compaction_reminder_percent = 75
-default_agent = {{ $defaultAgent | quote }}
-max_concurrent_workers = {{ if $server }}4{{ else }}10{{ end }}
+default_agent = "aoe-agent"
+max_concurrent_workers = 10
 node_path = ""
 notice_display = "persistent"
 notice_timeout_secs = 10
@@ -123,17 +101,14 @@ restrict_agents = false
 show_tool_durations = true
 silent_orphan_grace_secs = 120
 {{- /*
-The macOS profile opens every ACP-capable session in the structured view, so
-both omp and the bundled aoe-agent do; the server profile keeps the terminal
-TUI. The bundled agent runs on an OpenAI-compatible gateway.
+Every ACP-capable session opens in the structured view, so both omp and the
+bundled aoe-agent do. The bundled agent runs on an OpenAI-compatible gateway.
 */}}
-structured_view = {{ $structuredView | quote }}
+structured_view = "structured"
 wrap_tool_output = false
-{{- if not $server }}
 
 [acp.acp_defaults.aoe-agent]
-model = {{ $agentModel | quote }}
-{{- end }}
+model = "openai-compatible:deepseek-v4.1-flash:free"
 
 [auth]
 persist_sessions = true
@@ -145,13 +120,11 @@ split_view = false
 [hooks]
 
 [host_hooks]
-{{- if not $server }}
 before_session = [
     'if [ "$AOE_TOOL" = omp ]; then "$HOME/.local/bin/aoe-omp-environment"; fi',
     '"$HOME/.local/bin/aoe-pr-track"',
 ]
 before_start = ['"$HOME/.local/bin/aoe-pr-track"']
-{{- end }}
 
 [logging]
 default_level = "info"
@@ -271,23 +244,15 @@ organizations and fills the list with other people's trackers.
 {{- end -}}
 {{- $_ := set (index $plugins "agent-of-empires.github") "settings" (mergeOverwrite $githubSettings (dict "ci_required_checks_only" true "dense_row_badge_glyphs" true "ignore_bot_approval_recommendations" true "include_snoozed_sessions" true "ignored_commenters" ($ignoredCommenters | uniq | sortAlpha | join ", ") "suggestion_organizations" ($suggestionOrgs | uniq | sortAlpha | join ", "))) -}}
 {{- $_ := set (index $plugins "agent-of-empires.cron") "settings" (mergeOverwrite $cronExisting $cronSettings) -}}
-{{- /*
-A server declares only the Freebuff plugin. The GitHub, Linear, cron and OMP
-plugins stay in $plugins so the macOS branch renders them unchanged, and so an
-entry already present in the destination (a Freebuff pin and its grant, written
-by `aoe plugin install`) is still preserved by the merge above; they are simply
-not printed on the server. */ -}}
 {{- range $id, $plugin := $plugins -}}
-{{-   if or (not $server) (eq $id "aoe.web") (eq $id "agent-of-empires.aoe-freebuf") -}}
 {{-   printf "\n\n[plugins.%s]" (quote $id) -}}
 {{-   template "tomlTable" (dict "path" (printf "plugins.%s" (quote $id)) "table" $plugin) -}}
-{{-   end -}}
 {{- end }}
 
 [sandbox]
 allow_image_pull = true
 auto_cleanup = true
-container_runtime = {{ if $server }}"docker"{{ else }}"apple_container"{{ end }}
+container_runtime = "apple_container"
 default_image = "ghcr.io/agent-of-empires/aoe-sandbox:latest"
 default_terminal_mode = "host"
 enabled_by_default = false
@@ -337,10 +302,8 @@ confirm_before_quit = true
 confirm_delete = false
 conversation_summary = true
 default_attach_mode = "tmux"
-{{- if not $server }}
 default_instructions = {{ printf "Read %s/.config/omp/agent/APPEND_SYSTEM.md and follow it as your operating instructions. Read the repository's AGENTS.md as well when it exists." .chezmoi.homeDir | quote }}
-{{- end }}
-default_tool = {{ $defaultTool | quote }}
+default_tool = "omp"
 delete_to_trash = false
 hide_snoozed_with_stopped = true
 host_tab_title = true

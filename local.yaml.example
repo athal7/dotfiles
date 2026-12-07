@@ -2,17 +2,6 @@
 # Copy this shape to the private `.chezmoidata/local.yaml` file in your
 # chezmoi source directory and fill in your values.
 
-# AoE session and ACP agent selection. Every key is optional; each falls back to
-# its profile's own default (the server profile uses freebuff in the terminal
-# view, macOS the values below). A default_tool or default_agent outside
-# allowed_agents is appended to it, so this data never fails the allowlist.
-aoe:
-  default_tool: omp
-  default_agent: aoe-agent
-  allowed_agents: [omp, aoe-agent]
-  structured_view: structured
-  model: openai-compatible:deepseek-v4.1-flash:free
-
 # Optional shared Rust cache. Omit rust_cache for local-only caching.
 # Credentials stay in the named local AWS profile, not in this file.
 rust_cache:
