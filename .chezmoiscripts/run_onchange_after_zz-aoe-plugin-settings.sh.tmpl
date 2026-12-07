@@ -1,0 +1,74 @@
+#!/bin/bash
+# Hand applied plugin settings to a running aoe daemon.
+#
+# aoe gives a live plugin worker a settings snapshot and refreshes it only when
+# something emits `plugin.settings.changed`, which just a settings write and a
+# project write do. A chezmoi apply rewrites config.toml underneath a running
+# daemon, so without this the worker keeps the previous values until the next UI
+# save or daemon restart, and a lane can filter itself to empty on a value that
+# is already correct on disk. Re-sending the applied values through the settings
+# API is a no-op for the file (aoe's serializer round-trips this render byte for
+# byte) and is the notification each live worker needs.
+#
+# Runs on a settings change, not on every apply: a daemon that was down comes up
+# reading config.toml directly, so there is nothing stale to correct.
+# config.toml: {{ include "dot_config/agent-of-empires/config.toml.tmpl" | sha256sum }}
+set -euo pipefail
+
+{{ template "brewenv" . }}
+export PATH="$HOME/.local/share/mise/shims:$PATH"
+export XDG_CONFIG_HOME="$HOME/.config"
+
+python3 - <<'PY'
+import json
+import os
+import socket
+import tomllib
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+# Only the managed inventory: a plugin forked or dropped in locally owns its own
+# settings and is not this template's to push.
+managed = [plugin["id"] for plugin in json.loads(r'''{{ .packages.aoe_plugins | toJson }}''')]
+root = Path(os.environ["XDG_CONFIG_HOME"]) / "agent-of-empires"
+config = tomllib.loads((root / "config.toml").read_text())
+
+patch = {}
+for plugin_id in managed:
+    settings = config.get("plugins", {}).get(plugin_id, {}).get("settings")
+    if isinstance(settings, dict) and settings:
+        patch[f"plugin:{plugin_id}"] = settings
+if not patch:
+    print("aoe plugin settings: none rendered; nothing to notify")
+    raise SystemExit(0)
+
+headers = {"Content-Type": "application/json"}
+token_file = root / "serve.token"
+if token_file.is_file():
+    headers["Authorization"] = f"Bearer {token_file.read_text().strip()}"
+request = urllib.request.Request(
+    f"http://127.0.0.1:{config.get('serve', {}).get('port', 4097)}/api/settings",
+    method="PATCH",
+    data=json.dumps(patch).encode(),
+    headers=headers,
+)
+try:
+    with urllib.request.urlopen(request, timeout=15) as response:
+        response.read()
+except urllib.error.HTTPError as error:
+    # A rejected write is the case this script exists to make visible: say which
+    # value aoe refused instead of leaving the daemon on the previous settings.
+    raise SystemExit(
+        f"aoe plugin settings: {error.code} from the settings API: "
+        f"{error.read().decode(errors='replace')[:400]}"
+    )
+except OSError as error:
+    # No daemon, no live worker holding a stale snapshot. A daemon started later
+    # reads config.toml as it stands.
+    if isinstance(getattr(error, "reason", error), (ConnectionError, TimeoutError, socket.gaierror)):
+        print("aoe plugin settings: no daemon listening; skipped")
+        raise SystemExit(0)
+    raise
+print(f"aoe plugin settings: notified {' '.join(sorted(patch))}")
+PY
