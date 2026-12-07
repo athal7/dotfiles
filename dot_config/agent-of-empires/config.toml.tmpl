@@ -91,11 +91,11 @@ environment = {{ template "tomlValue" $environment }}
 
 [acp]
 allow_agent_install = false
-allowed_agents = {{ if $server }}["freebuff"]{{ else }}["omp"]{{ end }}
+allowed_agents = {{ if $server }}["freebuff"]{{ else }}{{ template "tomlValue" (list "omp" "aoe-agent") }}{{ end }}
 auto_stop_idle_secs = 0
 compaction_reminder = false
 compaction_reminder_percent = 75
-default_agent = {{ if $server }}"freebuff"{{ else }}"omp"{{ end }}
+default_agent = {{ if $server }}"freebuff"{{ else }}"aoe-agent"{{ end }}
 max_concurrent_workers = {{ if $server }}4{{ else }}10{{ end }}
 node_path = ""
 notice_display = "persistent"
@@ -107,9 +107,19 @@ replay_events = 0
 restrict_agents = false
 show_tool_durations = true
 silent_orphan_grace_secs = 120
-{{- /* Use the terminal TUI for new sessions and disable the structured-view option. */}}
-structured_view = "off"
+{{- /*
+The macOS profile opens every ACP-capable session in the structured view, so
+both omp and the bundled aoe-agent do; the server profile keeps the terminal
+TUI. The bundled agent runs on Token Harbor, the same OpenAI-compatible
+gateway the oracle instance uses.
+*/}}
+structured_view = {{ if $server }}"off"{{ else }}"structured"{{ end }}
 wrap_tool_output = false
+{{- if not $server }}
+
+[acp.acp_defaults.aoe-agent]
+model = "openai-compatible:deepseek-v4.1-flash:free"
+{{- end }}
 
 [auth]
 persist_sessions = true
@@ -123,6 +133,7 @@ split_view = false
 [host_hooks]
 {{- if not $server }}
 before_session = [
+    'if [ "$AOE_TOOL" = aoe-agent ]; then "$HOME/.local/bin/aoe-token-harbor-environment"; fi',
     'if [ "$AOE_TOOL" = omp ]; then "$HOME/.local/bin/aoe-omp-environment"; fi',
     '"$HOME/.local/bin/aoe-pr-track"',
 ]
@@ -151,7 +162,6 @@ key and serves no route at all. The section default is off, so this is explicit.
 
 [mcp]
 enabled = true
-
 {{- /*
 Manage portable plugin declarations; preserve local plugins and approval
 receipts. The maintenance run is a scheduled session owned here, not a launchd
@@ -314,6 +324,9 @@ confirm_before_quit = true
 confirm_delete = false
 conversation_summary = true
 default_attach_mode = "tmux"
+{{- if not $server }}
+default_instructions = {{ printf "Read %s/.config/omp/agent/APPEND_SYSTEM.md and follow it as your operating instructions. Read the repository's AGENTS.md as well when it exists." .chezmoi.homeDir | quote }}
+{{- end }}
 default_tool = {{ if $server }}"freebuff"{{ else }}"omp"{{ end }}
 delete_to_trash = false
 hide_snoozed_with_stopped = true
@@ -416,6 +429,7 @@ update_check_mode = "notify"
 auto_open_diff_pane = false
 auto_open_plugin_panes = false
 auto_open_terminal_pane = false
+mobile_key_bar = "always"
 notifications_enabled = true
 notify_on_error = true
 notify_on_idle = true
