@@ -5,21 +5,6 @@ set -eu
 # Use AoE's native token auth even if the environment inherited an old passphrase.
 unset AOE_SERVE_PASSPHRASE
 
-# The full Linear plugin resolves LINEAR_API_KEY only from this daemon's
-# environment, so supply it here before the daemon (and its plugin workers)
-# inherit it. linear-api-key covers an exported value, ~/.config/linear/api_key,
-# and Keychain; a failed lookup is logged instead of silently leaving the plugin
-# unauthenticated.
-if [ -z "${LINEAR_API_KEY:-}" ] && [ -z "${LINEAR_TOKEN:-}" ]; then
-  linear_key=$(linear-api-key 2>/dev/null) || linear_key=
-  if [ -n "${linear_key:-}" ]; then
-    LINEAR_API_KEY=$linear_key
-    export LINEAR_API_KEY
-  else
-    printf 'aoe-serve: no Linear API key in the environment, %s/.config/linear/api_key, or Keychain (service chezmoi, account linear_api_key)\n' "$HOME" >&2
-  fi
-fi
-
 # Supply baseline credentials to the daemon for workers without project-specific
 # overrides. Structured OMP workers also run before_session for their own cwd.
 if [ -x "$HOME/.local/bin/aoe-omp-environment" ]; then
@@ -45,8 +30,8 @@ fi
 
 # AoE allows one daemon per app dir, so a daemon started by a TUI, the CLI, or an
 # agent makes this refuse on its own ("daemon already running (PID N)"). Run
-# `aoe serve --stop` first: the daemon whose environment carries LINEAR_API_KEY
-# and the proxy flags is the one this starts.
+# `aoe serve --stop` first, so the daemon this starts is the one that carries the
+# proxy flags.
 #
 # --daemon detaches and records serve.launch, which is what makes `aoe serve
 # --stop` and `aoe update` able to manage this daemon later. A foreground daemon

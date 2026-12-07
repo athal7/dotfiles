@@ -89,7 +89,7 @@ keychain_env MYAPP_API_KEY myapp_api_key
 
 Review it, then run `direnv allow`. Shell startup doesn't load credentials globally. Alternatively, keep 1Password references in an ignored `fnox.local.toml` and use `fnox exec -- <command>` for command-scoped credentials.
 
-One exception to Keychain-only: AoE's Linear plugin reads `LINEAR_API_KEY` from the daemon's environment, and a daemon started from an SSH session cannot read the Keychain item — `security -w` fails with `errSecInteractionNotAllowed` (exit 36) and prints nothing. `linear-api-key` therefore also accepts `~/.config/linear/api_key`, a 0600 one-line file, which is how `gh` answers `gh auth token` over SSH too.
+One exception to Keychain-only: a process started from an SSH session cannot read the Keychain item — `security -w` fails with `errSecInteractionNotAllowed` (exit 36) and prints nothing. Both Linear readers avoid it the way `gh` does: the Linear MCP header reads the Linear CLI's 0600 credential file, and `linear-api-key`, which feeds the zsh `aoe` wrapper, also accepts `~/.config/linear/api_key`, a 0600 one-line file.
 
 OMP uses the same global model preferences for direct and AoE sessions.
 Explicit model choices, project settings, and environment overrides can take
@@ -103,8 +103,7 @@ AoE Serve uses its native token URL for authentication; Tailscale Serve keeps ac
 
 Nothing starts AoE Serve: no LaunchAgent runs it. Run `~/.local/bin/aoe-serve`
 for the daemon the `aoe` MCP server in `.chezmoidata/mcp.yaml` expects on port
-4097, with the Tailscale proxy flags and the Linear key a daemon started from a
-TUI or by an agent does not carry. It starts a detached managed daemon, so it
+4097, with the Tailscale proxy flags. It starts a detached managed daemon, so it
 returns once that daemon answers and `aoe serve --stop` still stops it.
 
 Anything else that needs a daemon starts one itself: the AoE TUI, a CLI command,
@@ -119,24 +118,22 @@ for rather than catching up, so a weekday run is lost unless the TUI, a CLI
 command, an agent, or `aoe-serve` starts a daemon that day.
 
 The zsh `aoe` command supplies the Linear key from Keychain service `chezmoi`,
-account `linear_api_key`, unless a Linear credential is already set. This lets
-zsh-started daemons load Linear issue badges without exporting the key globally.
+account `linear_api_key`, unless a Linear credential is already set. This puts
+the key in a zsh-started daemon's environment without exporting it globally;
+AoE's Linear plugin reads its own `~/.config/linear/api_key` too, so the badge
+does not depend on it.
 
 The rendered MCP configs hold no Linear credential: the Linear server's
-`Authorization` header resolves the key when the connection opens. Each consumer
-uses its own documented mechanism. Inside AoE the header is
-`Bearer ${LINEAR_API_KEY}`, expanded from the daemon's environment, which the
-`aoe()` shell wrapper supplies through `linear-api-key`. A directly launched
-`omp` reads the same Keychain item in its own process through OMP's `!command`
-indirection.
-
-The two paths differ in *where* the read happens, and that difference matters.
-AoE spawns structured-view workers detached, where the login Keychain can read as
-locked (`security` exits 36) even though the same worker reads the item once the
-Keychain is unlocked. Resolving in a `before_session` hook moves the read to
-session launch inside the daemon, so it no longer depends on the lock state at
-connect time. A directly launched `omp` never enters that worker, so it resolves
-in its own process, where the Keychain is available.
+`Authorization` header runs `linear auth token` when the connection opens, the
+same way the github entry runs `gh auth token`. The key itself lives in the
+Linear CLI's own credential file (`~/.config/linear/credentials.toml`, mode 0600,
+written by `linear auth login --plaintext`), so that read needs no Keychain and
+no environment: it behaves the same in a directly launched `omp`, in an AoE
+session whose ACP-declared servers go through the same header resolution, and
+over SSH. It also survives `aoe update`, which restarts the daemon with the
+launch record's flags and no environment. A Keychain-backed CLI login would have
+put the read back on the login Keychain, which AoE's detached structured-view
+workers cannot rely on being unlocked.
 
 ## Naya Create keyboard
 

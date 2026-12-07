@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Print the Linear personal API key for a caller to place in its environment.
 #
-# AoE's Linear plugin reads LINEAR_API_KEY from the daemon's environment and
-# nothing else, and the Linear MCP server resolves `Bearer ${LINEAR_API_KEY}`
-# there too. Both therefore need the key to reach a process started from any
-# shell, including an SSH session.
+# The Linear MCP server does not need this: its header runs `linear auth token`
+# against the Linear CLI's own 0600 credential file. This feeds the zsh `aoe`
+# wrapper, which puts the key in a shell-started daemon's environment for AoE's
+# Linear plugin. That has to work from a process started by any shell, including
+# an SSH session.
 #
 # Keychain alone cannot do that. An item whose access control requires
 # interaction fails from a headless session with errSecInteractionNotAllowed

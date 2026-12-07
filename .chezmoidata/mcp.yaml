@@ -77,26 +77,21 @@
         "transport": "remote",
         "url": "https://mcp.linear.app/mcp",
         "headers": {
-          # Neither form is a credential: both resolve the key when the
-          # connection opens, so no config file holds it and no apply-time copy
-          # can go stale against Keychain.
+          # Not a credential: the value is a shell command the agent runs when
+          # the connection opens, so no rendered config holds the key and no
+          # apply-time copy can go stale. `linear auth token` reads the Linear
+          # CLI's own 0600 credential file, the same way the github entry reads
+          # `gh auth token`. The explicit unset, and the ignored `.env` files,
+          # keep a key inherited from a session or a project from winning over
+          # that store.
           #
-          # AoE expands ${LINEAR_API_KEY} in header values from the daemon
-          # environment, which the `aoe()` shell wrapper supplies through
-          # `linear-api-key`. Reading Keychain at daemon start avoids the
-          # detached-worker read that made an earlier design depend on the
-          # Keychain's lock state at connect time.
-          #
-          # A directly launched `omp` has no such hook, so it uses OMP's
-          # documented `!` command indirection instead, resolved in its own
-          # process where the Keychain is available. A Keychain miss must print
+          # OMP executes a leading "!" value both for a directly launched agent
+          # and inside an AoE session: the ACP client's declared servers go
+          # through the same header resolution. A missing credential must print
           # nothing rather than an empty "Bearer ", because `printf` exits 0
           # regardless: OMP keeps any non-empty header, but omits the server
           # when the command yields no output.
-          "Authorization": {
-            "value": "Bearer ${LINEAR_API_KEY}",
-            "omp": "!k=$(security find-generic-password -s chezmoi -a linear_api_key -w 2>/dev/null) || exit 0; [ -n \"$k\" ] || exit 0; printf 'Bearer %s' \"$k\"",
-          },
+          "Authorization": { "value": "!k=$(env -u LINEAR_API_KEY -u LINEAR_TOKEN LINEAR_IGNORE_ENV_FILE=1 linear auth token 2>/dev/null) || exit 0; [ -n \"$k\" ] || exit 0; printf 'Bearer %s' \"$k\"" },
         },
         "tools":
           [
