@@ -228,11 +228,12 @@
           "resolve_review_thread", "unresolve_review_thread",
           "request_pull_request_reviewers", "update_pull_request",
           "update_pull_request_branch",
-          # Issue comments are routine triage/review narration; the reason to
-          # stay prompted (notifying people) is outweighed by how often it is
-          # used as the normal reporting channel. Review publication is allowed
-          # as a whole, including submitting a pending review.
-          "add_issue_comment", "pull_request_review_write"
+          # Issue comments and replies inside review threads are routine
+          # triage/review narration; the reason to stay prompted (notifying
+          # people) is outweighed by how often they are the normal reporting
+          # channel. Review publication is allowed as a whole, including
+          # submitting a pending review.
+          "add_issue_comment", "add_reply_to_pull_request_comment", "pull_request_review_write"
         ],
         "approval_prompt_globs": [
           "mcp__github_*_write", "mcp__github_*_trigger", "mcp__github_add_*",
