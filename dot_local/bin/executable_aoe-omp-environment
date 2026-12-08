@@ -4,6 +4,15 @@ set -u
 
 [ "${AOE_TOOL:-}" = omp ] || exit 0
 
+# A structured session keeps the omp tool id while running whichever ACP agent
+# was picked, and OMP's provider keys outrank the gateway that agent resolves
+# from its own OPENAI_* pair. Provision them only for a session that runs OMP;
+# an unreadable store or profile leaves the older always-provision behavior.
+session_agent=$(jq -r --arg id "${AOE_SESSION_ID:-}" \
+  '.[] | select(.id == $id) | .agent_name // ""' \
+  "$HOME/.config/agent-of-empires/profiles/${AOE_PROFILE:-main}/sessions.json" 2>/dev/null | head -1)
+[ -z "$session_agent" ] || [ "$session_agent" = omp ] || exit 0
+
 if [ -r "$HOME/.config/direnv/lib/keychain.sh" ]; then
   # shellcheck disable=SC1091
   . "$HOME/.config/direnv/lib/keychain.sh"
