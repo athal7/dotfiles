@@ -16,7 +16,25 @@ template comments, so they document the choices without landing in the output.
 {{-     end -}}
 {{-   end -}}
 {{- end -}}
+{{- /*
+The bundled agent's backend is private: the gateway endpoint, its key, and the
+model id are machine data (`aoe_agent` in the gitignored local.yaml), so the
+public template carries none of them. AoE injects this host `environment` list
+into every session it spawns, which is how aoe-agent receives the pair; both
+entries are written only when set, leaving the agent on its own defaults
+otherwise.
+*/ -}}
+{{- $agentData := dig "aoe_agent" (dict) . -}}
+{{- $agentModel := dig "model" "" $agentData -}}
 {{- $environment := append $runlayerEnvironment (printf "PI_CODING_AGENT_DIR=%s/.config/omp/agent" .chezmoi.homeDir) -}}
+{{- $agentBaseURL := dig "openai_base_url" "" $agentData -}}
+{{- $agentKey := dig "openai_api_key" "" $agentData -}}
+{{- if ne $agentBaseURL "" -}}
+{{-   $environment = append $environment (printf "OPENAI_BASE_URL=%s" $agentBaseURL) -}}
+{{- end -}}
+{{- if ne $agentKey "" -}}
+{{-   $environment = append $environment (printf "OPENAI_API_KEY=%s" $agentKey) -}}
+{{- end -}}
 {{- /*
 aoe's serializer writes a string quoted, a bool bare, and an array with one
 element inline and two or more one per line at four spaces. Every newline below
@@ -102,13 +120,16 @@ show_tool_durations = true
 silent_orphan_grace_secs = 120
 {{- /*
 Every ACP-capable session opens in the structured view, so both omp and the
-bundled aoe-agent do. The bundled agent runs on an OpenAI-compatible gateway.
+bundled aoe-agent do. The bundled agent's model comes from local data, so the
+`[acp.acp_defaults.aoe-agent]` table is emitted only when one is configured.
 */}}
 structured_view = "structured"
 wrap_tool_output = false
+{{- if ne $agentModel "" }}
 
 [acp.acp_defaults.aoe-agent]
-model = "openai-compatible:deepseek-v4.1-flash:free"
+model = {{ quote $agentModel }}
+{{- end }}
 
 [auth]
 persist_sessions = true

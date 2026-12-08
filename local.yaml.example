@@ -27,6 +27,16 @@ orgs:
   your-personal-org:
     kb_eligible: false
 
+# Backend for AoE's bundled aoe-agent. It talks to an OpenAI-compatible
+# gateway, so give it that endpoint, a key for it, and the model id the gateway
+# serves. AoE passes OPENAI_BASE_URL and OPENAI_API_KEY to every session it
+# spawns, and `model` becomes the bundled agent's acp default. Omit the whole
+# block to leave aoe-agent on its own defaults.
+aoe_agent:
+  model: openai-compatible:your-model-id
+  openai_base_url: https://your-gateway.example/v1
+  openai_api_key: ""
+
 # Production service to local repo mapping for scheduled maintenance.
 # Keys are Elastic APM service.name values; values are repo directory names under ~/code.
 prod_services:
