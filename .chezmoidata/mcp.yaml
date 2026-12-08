@@ -228,11 +228,11 @@
           "resolve_review_thread", "unresolve_review_thread",
           "request_pull_request_reviewers", "update_pull_request",
           "update_pull_request_branch",
-          # Issue comments and replies inside review threads are routine
-          # triage/review narration; the reason to stay prompted (notifying
-          # people) is outweighed by how often they are the normal reporting
-          # channel. Review publication is allowed as a whole, including
-          # submitting a pending review.
+          # Issue comments, review-thread replies, and reactions on review
+          # comments are routine triage/review narration; the reason to stay
+          # prompted (notifying people) is outweighed by how often they are the
+          # normal reporting channel. Review publication is allowed as a whole,
+          # including submitting a pending review.
           "add_issue_comment", "add_reply_to_pull_request_comment", "pull_request_review_write"
         ],
         "approval_prompt_globs": [
