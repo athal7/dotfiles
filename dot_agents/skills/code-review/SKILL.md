@@ -9,3 +9,5 @@ license: MIT
 - ALWAYS post the review as `APPROVE` or `REQUEST_CHANGES`; NEVER post `gh pr review --comment` when the review has findings, because a comment review leaves the pull request in `REVIEW_REQUIRED` and a human has to re-read it to know a maintainer looked and found something.
 - ALWAYS use `REQUEST_CHANGES` when any finding meets the target repo's blocking threshold and otherwise use `APPROVE`; ALWAYS list each finding that does not block as non-blocking.
 - ALWAYS name each unreviewed part of a large change in the review body and still give a verdict; partial coverage is a caveat in the body, never a reason to withhold the verdict.
+- For a dependency-update bot's PR (`renovate[bot]`, `dependabot[bot]`, and their org's equivalents), ALWAYS merge it after `APPROVE` with `gh pr merge <PR> --repo <owner/repo>` plus the repository's permitted method; the bot never merges its own PR, so an approval alone leaves it open.
+- When such a PR fails its checks, ALWAYS diagnose and fix the failure on the PR branch, then push and re-check, instead of only reporting it; merge once the checks pass at the new head.
