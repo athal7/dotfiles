@@ -45,8 +45,20 @@ if output=$(run 2>"$WORK/err"); then
   if jq -e '.total == 8 and (.selected|length)==2 and .selected[0].service=="svc-b" and .selected[0].repository=="repo-b" and .selected[0].trace_id=="trace-b" and .highest_unmapped.service=="unmapped"' <<<"$output" >/dev/null && ! grep -q 'MUST_NOT_LEAK' <<<"$output"; then ok "returns mapped and highest-unmapped compact evidence"; else bad "returns mapped and highest-unmapped compact evidence"; fi
 else bad "valid mapped/unmapped response accepted"; fi
 
+jq 'del(.aggregations.services.buckets[0].groups.buckets[0].sample.hits.hits[0]._source.error.exception)
+  | del(.aggregations.services.buckets[0].groups.buckets[0].sample.hits.hits[0]._source.trace)
+  | .aggregations.services.buckets[0].groups.buckets[0].sample.hits.hits[0]._source.error.log = {message:"log-only message"}' \
+  "$WORK/valid.json" >"$WORK/input.json"
+if output=$(run 2>"$WORK/err") && jq -e '(.selected | map(.grouping_key) | index("group-b") | not) and .incomplete_mapped[0].grouping_key=="group-b" and .incomplete_mapped[0].exception_type==null and .incomplete_mapped[0].message=="log-only message" and .incomplete_mapped[0].trace_id==null' <<<"$output" >/dev/null; then ok "excludes mapped log-only samples from selected"; else bad "excludes mapped log-only samples from selected"; fi
+
+jq 'del(.aggregations.services.buckets[1].groups.buckets[0].sample.hits.hits[0]._source.error.exception)
+  | del(.aggregations.services.buckets[1].groups.buckets[0].sample.hits.hits[0]._source.trace)
+  | .aggregations.services.buckets[1].groups.buckets[0].sample.hits.hits[0]._source.error.custom = {message:"custom-only message"}' \
+  "$WORK/valid.json" >"$WORK/input.json"
+if output=$(run 2>"$WORK/err") && jq -e '(.selected | map(.grouping_key) | index("group-x") | not) and .incomplete_mapped==[] and .highest_unmapped.grouping_key=="group-x" and .highest_unmapped.exception_type==null and .highest_unmapped.message=="custom-only message" and .highest_unmapped.log_only==true' <<<"$output" >/dev/null; then ok "reports unmapped log-only samples outside selected"; else bad "reports unmapped log-only samples outside selected"; fi
+
 jq ' .hits.total.value=0 | .aggregations.services.buckets=[]' "$WORK/valid.json" >"$WORK/input.json"
-if output=$(run 2>"$WORK/err") && jq -e ' .window=="now-24h..now" and .total==0 and .selected==[] and .highest_unmapped==null' <<<"$output" >/dev/null; then ok "valid zero hits returns an empty evidence result"; else bad "valid zero hits returns an empty evidence result"; fi
+if output=$(run 2>"$WORK/err") && jq -e ' .window=="now-24h..now" and .total==0 and .selected==[] and .incomplete_mapped==[] and .highest_unmapped==null' <<<"$output" >/dev/null; then ok "valid zero hits returns an empty evidence result"; else bad "valid zero hits returns an empty evidence result"; fi
 
 cp "$WORK/valid.json" "$WORK/input.json"
 jq '.timed_out=true' "$WORK/input.json" >"$WORK/tmp" && mv "$WORK/tmp" "$WORK/input.json"
@@ -63,8 +75,7 @@ jq '.aggregations.services.buckets[0].groups.buckets[0].sample.hits.hits[0]._sou
 expect_fail "sample identity mismatch"
 if grep -q 'sample identity does not match its aggregation bucket' "$WORK/err"; then ok "reports safe identity diagnostic"; else bad "reports safe identity diagnostic"; fi
 jq 'del(.aggregations.services.buckets[0].groups.buckets[0].sample.hits.hits[0]._source.trace.id)' "$WORK/valid.json" >"$WORK/input.json"
-expect_fail "missing trace ID"
-if grep -q 'sample is missing exception type, message, or trace id' "$WORK/err"; then ok "reports safe missing evidence diagnostic"; else bad "reports safe missing evidence diagnostic"; fi
+if output=$(run 2>"$WORK/err") && jq -e '(.selected | map(.grouping_key) | index("group-b") | not) and .incomplete_mapped[0].grouping_key=="group-b" and .incomplete_mapped[0].trace_id==null' <<<"$output" >/dev/null; then ok "excludes a trace-less group from selected evidence"; else bad "excludes a trace-less group from selected evidence"; fi
 jq 'del(.aggregations.services.buckets[0].groups.buckets[0].sample.hits.hits[0]._source.error.exception)' "$WORK/valid.json" >"$WORK/input.json"
 expect_fail "missing exception"
 if grep -q 'sample is missing exception type, message, or trace id' "$WORK/err"; then ok "reports missing exception diagnostic"; else bad "reports missing exception diagnostic"; fi

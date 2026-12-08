@@ -10,7 +10,7 @@ for command_name in jq xh-es-search chezmoi; do
   command -v "$command_name" >/dev/null 2>&1 || fail "required command unavailable: $command_name"
 done
 
-payload=$(jq -cn '{size:0,track_total_hits:true,query:{range:{"@timestamp":{gte:"now-24h",lte:"now"}}},aggs:{services:{terms:{field:"service.name",size:1000,order:{_count:"desc"}},aggs:{groups:{terms:{field:"error.grouping_key",size:1000,order:{_count:"desc"}},aggs:{sample:{top_hits:{size:1,sort:[{"@timestamp":{order:"desc"}}],_source:{includes:["service.name","error.grouping_key","error.exception.type","error.exception.message","trace.id"]}}}}}}}}}')
+payload=$(jq -cn '{size:0,track_total_hits:true,query:{range:{"@timestamp":{gte:"now-24h",lte:"now"}}},aggs:{services:{terms:{field:"service.name",size:1000,order:{_count:"desc"}},aggs:{groups:{terms:{field:"error.grouping_key",size:1000,order:{_count:"desc"}},aggs:{sample:{top_hits:{size:1,sort:[{"@timestamp":{order:"desc"}}],_source:{includes:["service.name","error.grouping_key","error.exception.type","error.exception.message","trace.id","error.log.message","error.custom.message"]}}}}}}}}}')
 error_file=$(mktemp "${TMPDIR:-/tmp}/xh-apm-error-groups.XXXXXX")
 trap 'rm -f "$error_file"' EXIT
 if ! response=$(PAYLOAD="$payload" xh-es-search 'logs-apm.error-*' 2>"$error_file"); then
@@ -40,13 +40,20 @@ jq -e --argjson mapping "$(jq -c '.prod_services' <<<"$services")" '
       | ($group.sample.hits.hits | if type == "array" and length == 1 then .[0]._source else error("sample evidence is missing") end) as $sample
       | if ($sample.service.name != $service.key or $sample.error.grouping_key != $group.key) then error("sample identity does not match its aggregation bucket") else . end
       | ($sample.error.exception | if type == "array" then .[0] else null end) as $exception
-      | if (([$exception.type,$exception.message,$sample.trace.id] | all(.[]; type == "string" and length > 0)) | not) then error("sample is missing exception type, message, or trace id") else . end
-      | {service:$service.key, grouping_key:$group.key, count:$group.doc_count, exception_type:$exception.type, message:$exception.message, trace_id:$sample.trace.id}
+      | ($sample.error.log | if type == "object" then .message elif type == "string" then . else null end) as $log_message
+      | ($sample.error.custom | if type == "object" then .message elif type == "string" then . else null end) as $custom_message
+      | if $exception != null then
+          if (([$exception.type,$exception.message] | all(.[]; type == "string" and length > 0)) | not) then error("sample is missing exception type, message, or trace id") else . end
+        else
+          if (([$log_message,$custom_message] | map(select(type == "string" and length > 0)) | length) == 0) then error("sample is missing exception type, message, or trace id") else . end
+        end
+      | {service:$service.key, grouping_key:$group.key, count:$group.doc_count, exception_type:($exception.type // null), message:($exception.message // $log_message // $custom_message), trace_id:($sample.trace.id // null), log_only:($exception == null), complete:($exception != null and ([$exception.type,$exception.message,$sample.trace.id] | all(.[]; type == "string" and length > 0)))}
     ] as $groups
-  | if (.hits.total.value == 0) then {window:"now-24h..now", total:0, selected:[], highest_unmapped:null} else
-      ($groups | map(select(.service as $service | $mapping | has($service))) | sort_by([-(.count),.service,.grouping_key]) | .[:3]) as $selected
+  | if (.hits.total.value == 0) then {window:"now-24h..now", total:0, selected:[], incomplete_mapped:[], highest_unmapped:null} else
+      ($groups | map(select(.complete and (.service as $service | $mapping | has($service)))) | sort_by([-(.count),.service,.grouping_key]) | .[:3]) as $selected
+      | ($groups | map(select((.complete | not) and (.service as $service | $mapping | has($service)))) | sort_by([-(.count),.service,.grouping_key]) | .[:3]) as $incomplete_mapped
       | ($groups | map(select(.service as $service | $mapping | has($service) | not)) | sort_by([-(.count),.service,.grouping_key]) | .[0] // null) as $unmapped
-      | {window:"now-24h..now", total:$response.hits.total.value, selected:[$selected[] | . + {repository:$mapping[.service]}], highest_unmapped:$unmapped}
+      | {window:"now-24h..now", total:$response.hits.total.value, selected:[$selected[] | . + {repository:$mapping[.service]}], incomplete_mapped:[$incomplete_mapped[] | . + {repository:$mapping[.service]}], highest_unmapped:$unmapped}
     end
 ' <<<"$response" 2>"$error_file" || {
   diagnostic=$(<"$error_file")

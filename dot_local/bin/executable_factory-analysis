@@ -807,7 +807,7 @@ def main() -> int:
     parser.add_argument("--until", type=parse_time)
     parser.add_argument("--lookback", type=lambda value: timedelta(hours=int(value)),
                         default=timedelta(hours=24), metavar="HOURS")
-    parser.add_argument("--max-files", type=int, default=200)
+    parser.add_argument("--max-files", type=int, default=300)
     parser.add_argument("--max-bytes", type=int, default=256 * 1024 * 1024)
     parser.add_argument("--max-file-bytes", type=int, default=64 * 1024 * 1024)
     args = parser.parse_args()

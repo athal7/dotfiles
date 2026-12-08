@@ -8,7 +8,7 @@ not a collection, reconciliation, resumability, or deletion receipt.
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 import hashlib
 import os
@@ -21,6 +21,24 @@ def parse_local_time(value: str) -> datetime:
         return datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError as error:
         raise argparse.ArgumentTypeError(f"invalid ISO-8601 time: {value}") from error
+
+
+def event_occurred(event: dict, path: Path, line_number: int) -> datetime | None:
+    timestamp = event.get("timestamp")
+    if timestamp is not None:
+        if not isinstance(timestamp, str):
+            raise ValueError(f"{path}:{line_number}: invalid event timestamp")
+        try:
+            return datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        except ValueError as error:
+            raise ValueError(f"{path}:{line_number}: invalid event timestamp") from error
+    if event.get("type") == "title":
+        return None
+    at = event.get("at")
+    if isinstance(at, (int, float)) and not isinstance(at, bool):
+        seconds = at / 1000 if at >= 1e11 else at
+        return datetime.fromtimestamp(seconds, tz=timezone.utc)
+    raise ValueError(f"{path}:{line_number}: missing event timestamp")
 
 
 def transcript_paths(root: Path, start: datetime, end: datetime) -> list[Path]:
@@ -52,15 +70,9 @@ def transcript_paths(root: Path, start: datetime, end: datetime) -> list[Path]:
                                 raise ValueError(f"{path}:{line_number}: invalid JSON") from error
                             if not isinstance(event, dict):
                                 raise ValueError(f"{path}:{line_number}: event must be an object")
-                            timestamp = event.get("timestamp")
-                            if timestamp is None and event.get("type") == "title":
+                            occurred = event_occurred(event, path, line_number)
+                            if occurred is None:
                                 continue
-                            if not isinstance(timestamp, str):
-                                raise ValueError(f"{path}:{line_number}: missing event timestamp")
-                            try:
-                                occurred = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-                            except ValueError as error:
-                                raise ValueError(f"{path}:{line_number}: invalid event timestamp") from error
                             event_day = occurred.astimezone().date() if occurred.tzinfo else occurred.date()
                             if start_day <= event_day <= end_day:
                                 in_window = True

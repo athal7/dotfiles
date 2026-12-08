@@ -111,6 +111,38 @@ class OmpKbSessionFilesTest(unittest.TestCase):
             })
             self.assertEqual(transcript.read_bytes(), original)
 
+    def test_accepts_change_journal_epoch_records(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            milliseconds = root / "project-a" / "milliseconds.jsonl"
+            seconds = root / "project-b" / "seconds.jsonl"
+            occurred = datetime.fromisoformat("2026-09-30T12:00:00+00:00")
+            self.write_transcript(
+                milliseconds,
+                {"type": "title", "updatedAt": "2026-09-30T13:00:00Z"},
+                {"type": "change", "at": int(occurred.timestamp() * 1000), "path": "a"},
+            )
+            self.write_transcript(
+                seconds,
+                {"type": "change", "at": int(occurred.timestamp()), "path": "b"},
+            )
+
+            result = self.run_command(root, "2026-09-30", "2026-09-30")
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), sorted(map(str, (milliseconds, seconds))))
+
+    def test_rejects_records_without_any_clock(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            transcript = root / "project" / "clockless.jsonl"
+            self.write_transcript(transcript, {"type": "message", "path": "x"})
+
+            result = self.run_command(root, "2026-09-30", "2026-09-30")
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("missing event timestamp", result.stderr)
+
     def test_fails_instead_of_claiming_coverage_for_malformed_transcripts_or_ranges(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
