@@ -197,6 +197,19 @@ then needs no edit here to restore the glyphs on parked rows.
 {{-   if ne $bot "" }}{{ $ignoredCommenters = append $ignoredCommenters $bot }}{{ end -}}
 {{- end -}}
 {{- /*
+The GitHub plugin's Suggested feed is scoped to the organizations this install
+tracks; left empty it fills from every repository the token can see. Org logins
+are private, so the list lives in the gitignored local.yaml `aoe_github` data and
+is written only when set, in which case it replaces the TUI's value.
+*/ -}}
+{{- $rawSuggestionOrgs := dig "aoe_github" "suggestion_organizations" "" . -}}
+{{- $suggestionOrgs := "" -}}
+{{- if kindIs "slice" $rawSuggestionOrgs -}}
+{{-   $suggestionOrgs = join ", " $rawSuggestionOrgs -}}
+{{- else -}}
+{{-   $suggestionOrgs = toString $rawSuggestionOrgs | trim -}}
+{{- end -}}
+{{- /*
 The Linear plugin's Suggested feed is scoped to the team this install works in,
 so a lane only fills from work you track. The team key is private and comes
 from the gitignored local.yaml `aoe_linear` data, written only when set; the Up
@@ -265,7 +278,11 @@ them.
 {{- if stat $configPath -}}
 {{-   $githubSettings = deepCopy (dig "plugins" "agent-of-empires.github" "settings" (dict) (include $configPath | fromToml)) -}}
 {{- end -}}
-{{- $_ := set (index $plugins "agent-of-empires.github") "settings" (mergeOverwrite $githubSettings (dict "ci_required_checks_only" true "dense_row_badge_glyphs" true "ignore_bot_approval_recommendations" true "include_snoozed_sessions" true "ignored_commenters" ($ignoredCommenters | uniq | sortAlpha | join ", "))) -}}
+{{- $githubDefaults := dict "ci_required_checks_only" true "dense_row_badge_glyphs" true "ignore_bot_approval_recommendations" true "include_snoozed_sessions" true "ignored_commenters" ($ignoredCommenters | uniq | sortAlpha | join ", ") -}}
+{{- if ne $suggestionOrgs "" -}}
+{{-   $_ := set $githubDefaults "suggestion_organizations" $suggestionOrgs -}}
+{{- end -}}
+{{- $_ := set (index $plugins "agent-of-empires.github") "settings" (mergeOverwrite $githubSettings $githubDefaults) -}}
 {{- $_ := set (index $plugins "agent-of-empires.cron") "settings" (mergeOverwrite $cronExisting $cronSettings) -}}
 {{- range $id, $plugin := $plugins -}}
 {{-   printf "\n\n[plugins.%s]" (quote $id) -}}

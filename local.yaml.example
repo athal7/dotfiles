@@ -37,6 +37,13 @@ aoe_agent:
   openai_base_url: https://your-gateway.example/v1
   openai_api_key: ""
 
+# AoE's GitHub plugin fills its Suggested feed only from the organization logins
+# listed here, so an org you do not track does not fill the lane. The org logins
+# are private, so they live here rather than in the public template. Omit the
+# block to leave whatever the TUI saved; a YAML list works too.
+aoe_github:
+  suggestion_organizations: "your-work-org, your-personal-login"
+
 # Production service to local repo mapping for scheduled maintenance.
 # Keys are Elastic APM service.name values; values are repo directory names under ~/code.
 prod_services:
