@@ -93,7 +93,8 @@ launchagents:
   family-digest:
     Label: com.$USER.family-digest
     ProgramArguments:
-      - $HOME/.local/bin/family-digest
+      - /opt/homebrew/bin/cal-automation
+      - digest
     StartCalendarInterval:
       Weekday: 0
       Hour: 17
