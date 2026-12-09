@@ -58,7 +58,7 @@ Also check for these existing-machine risks:
 
 - If `~/.agent-of-empires/` exists, copy its complete contents to `~/.config/agent-of-empires/` before the first apply. AoE switches as soon as the destination exists. Verify `aoe list` and `aoe settings explain session.default_tool` before removing the old tree.
 - If Homebridge uses `~/.homebridge`, stop its LaunchAgent, back up any existing `~/.config/homebridge`, and move the entire legacy directory there. Verify `config.json` parses before restarting.
-- Colima is not auto-started. The managed profile's memory default is 4 GiB, and Colima cannot shrink disks. If the existing VM is larger than the managed 64 GiB default, raise the [profile's disk size](dot_colima/default/colima.yaml) to at least its current size, and reconcile its memory with a planned restart. Review `colima status` and free space before starting it.
+- Colima is not auto-started. The managed profile's memory default is 10 GiB, and Colima cannot shrink disks. If the existing VM is larger than the managed 64 GiB default, raise the [profile's disk size](dot_colima/default/colima.yaml) to at least its current size, and reconcile its memory with a planned restart. Review `colima status` and free space before starting it.
 
 Preview the changes, then apply:
 

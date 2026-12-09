@@ -32,7 +32,8 @@ class ColimaStoragePolicyTest(unittest.TestCase):
     def test_managed_profile_preserves_vm_settings_and_bounds_build_cache(self):
         profile = render()
         self.assertEqual(64, profile["disk"])
-        self.assertEqual(4, profile["memory"])
+        self.assertEqual(6, profile["cpu"])
+        self.assertEqual(10, profile["memory"])
         self.assertEqual("aarch64", profile["arch"])
         self.assertEqual("docker", profile["runtime"])
         self.assertFalse(profile["autoActivate"])
