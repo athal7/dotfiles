@@ -119,11 +119,13 @@ restrict_agents = false
 show_tool_durations = true
 silent_orphan_grace_secs = 120
 {{- /*
-New ACP-capable sessions default to the terminal view. The bundled agent's
-model comes from local data, so the `[acp.acp_defaults.aoe-agent]` table is
-emitted only when one is configured.
+New ACP-capable sessions default to the terminal view, except the bundled
+agent, which uses the Structured view added in this nightly. Its model comes
+from local data, so the `[acp.acp_defaults.aoe-agent]` table is emitted only
+when one is configured.
 */}}
 structured_view = "terminal"
+structured_view_agents = ["aoe-agent"]
 wrap_tool_output = false
 {{- if ne $agentModel "" }}
 
@@ -147,6 +149,17 @@ before_session = [
 ]
 before_start = ['"$HOME/.local/bin/aoe-pr-track"']
 
+{{- /*
+`activate` opens the selected terminal session using `default_attach_mode`
+(`live_send` after migration v074), and `activate-alt` does the other action.
+Move live send onto Tab and tmux attach onto Enter, restoring the pre-migration
+keys without fighting the attach-mode migration.
+*/}}
+
+[keybinds]
+activate = ["Tab"]
+activate-alt = ["Enter"]
+
 [logging]
 default_level = "info"
 file_path = "debug.log"
@@ -168,6 +181,13 @@ key and serves no route at all. The section default is off, so this is explicit.
 */}}
 
 [mcp]
+{{- /*
+The scoped tool credential added in 1.27.1 follows the most specific
+non-inherit setting. Keep the top-level value explicit at inherit, whose
+global fallback is tree, instead of pinning every current and future Session
+to this install's level.
+*/}}
+access = "inherit"
 enabled = true
 {{- /*
 Manage portable plugin declarations; preserve local plugins and approval
@@ -341,7 +361,10 @@ click_action = "live_send"
 confirm_before_quit = true
 confirm_delete = false
 conversation_summary = true
-default_attach_mode = "tmux"
+{{- /* Migration v074 rewrites `default_attach_mode = "tmux"` to `live_send`
+       on a fresh state. Keep the migration target; [keybinds] swaps the
+       activation actions so Tab live-sends and Enter attaches. */}}
+default_attach_mode = "live_send"
 default_instructions = {{ printf "Read %s/.config/omp/agent/APPEND_SYSTEM.md and follow it as your operating instructions. Read the repository's AGENTS.md as well when it exists." .chezmoi.homeDir | quote }}
 default_tool = "omp"
 delete_to_trash = false
