@@ -119,11 +119,11 @@ restrict_agents = false
 show_tool_durations = true
 silent_orphan_grace_secs = 120
 {{- /*
-Every ACP-capable session opens in the structured view, so both omp and the
-bundled aoe-agent do. The bundled agent's model comes from local data, so the
-`[acp.acp_defaults.aoe-agent]` table is emitted only when one is configured.
+New ACP-capable sessions default to the terminal view. The bundled agent's
+model comes from local data, so the `[acp.acp_defaults.aoe-agent]` table is
+emitted only when one is configured.
 */}}
-structured_view = "structured"
+structured_view = "terminal"
 wrap_tool_output = false
 {{- if ne $agentModel "" }}
 
