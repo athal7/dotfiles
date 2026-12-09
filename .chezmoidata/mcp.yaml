@@ -45,11 +45,13 @@
           # connection opens instead of baking it into the rendered config.
           "Authorization": { "value": "!printf 'Bearer %s' \"$(cat ~/.config/agent-of-empires/serve.token)\"" },
         },
-        # Local session work: creating a worker or sending it a prompt reaches no
-        # other person, and `send` itself refuses when the recipient is waiting on
-        # a dialog or approval, so these stay unattended.
-        "tools": ["create_session", "list_sessions", "read_output", "send", "whoami"],
-        "approval_allow": ["create_session", "list_sessions", "read_output", "send", "whoami"],
+        # Local session work: creating a worker, sending it a prompt, or
+        # suggesting one reaches no other person, and `send` itself refuses when
+        # the recipient is waiting on a dialog or approval, so these stay
+        # unattended. `suggest_session` only publishes to this machine's
+        # Suggested sessions; it starts nothing.
+        "tools": ["create_session", "list_sessions", "read_output", "send", "suggest_session", "whoami"],
+        "approval_allow": ["create_session", "list_sessions", "read_output", "send", "suggest_session", "whoami"],
       },
       {
         "name": "codebase-memory",
