@@ -11,3 +11,12 @@ license: MIT
 - ALWAYS name each unreviewed part of a large change in the review body and still give a verdict; partial coverage is a caveat in the body, never a reason to withhold the verdict.
 - For a dependency-update bot's PR (`renovate[bot]`, `dependabot[bot]`, and their org's equivalents), ALWAYS merge it after `APPROVE` with `gh pr merge <PR> --repo <owner/repo>` plus the repository's permitted method; the bot never merges its own PR, so an approval alone leaves it open.
 - When such a PR fails its checks, ALWAYS diagnose and fix the failure on the PR branch, then push and re-check, instead of only reporting it; merge once the checks pass at the new head.
+
+## Implicit state machines
+
+When the diff touches retries, timers, queues, caches, locks, connection pools, or startup/shutdown ordering:
+
+- Enumerate the state machines the code relies on but never declares: writer vs reader order, retry/backoff transitions, slot leases, cache invalidation, teardown.
+- Write each as a small TLA+ model outside the repo and run the pinned checker: `npx everystate@0.4.6`. Treat a version bump as a reviewable change.
+- A counterexample is a hypothesis, not a finding: check it against the code first. A model can encode intended behavior; only a code-grounded counterexample is a bug.
+- When a fix lands, replay the counterexample's event order in a test.

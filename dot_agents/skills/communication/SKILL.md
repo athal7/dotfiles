@@ -32,3 +32,20 @@ When posting a message through an integration on the user's behalf, include this
 ```
 
 Skip it when: relaying the user's words verbatim · titles · commit messages and merge request descriptions (the `Co-Authored-By` trailer already signals it) · Slack (its own send attribution covers it).
+
+## No AI slop
+
+Scan external prose — issue and PR bodies, review comments, Slack, email, docs — for these patterns and rewrite before sending:
+
+- Binary contrast: "It's not X. It's Y."
+- Throat-clearing opener: "Here's the thing", "Let me be clear".
+- Faux-insight setup: "What nobody tells you", "The part everyone misses".
+- Colon reveal: "The best part: it learns."
+- Dramatic fragment: "That's it. That's the whole thing."
+- Superficial analysis: "highlighting the team's commitment to innovation".
+- Importance puffery: "marks a pivotal moment", "a testament to".
+- Weasel attribution: "experts agree", "studies show" with no source.
+- Synonym cycling: "The agent handles your email. The assistant drafts replies."
+- Fake-profound closer: "The future isn't coming. It's already here."
+
+When flagging slop in someone else's text, quote the pattern; do not guess whether AI wrote it. Rewrite to a concrete claim, number, link, or plain sentence. A fragment is fine when it carries a fact; it is slop when it manufactures suspense. Do not flatten the author's vocabulary, cadence, or humor to satisfy these rules.
