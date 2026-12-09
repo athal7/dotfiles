@@ -90,6 +90,20 @@ launchagents:
       PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
 
 
+  family-digest:
+    Label: com.$USER.family-digest
+    ProgramArguments:
+      - $HOME/.local/bin/family-digest
+    StartCalendarInterval:
+      Weekday: 0
+      Hour: 17
+      Minute: 0
+    StandardOutPath: $HOME/Library/Logs/family-digest.log
+    StandardErrorPath: $HOME/Library/Logs/family-digest.error.log
+    EnvironmentVariables:
+      PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
+
+
   family-scheduler:
     Label: com.$USER.family-scheduler
     ProgramArguments:

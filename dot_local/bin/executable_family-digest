@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Weekly digest of family-feed events as a single reminder.
+
+Reads the calendar that `cal-automation family` writes into (the entry carrying
+`family_scheduler_target` in ~/.config/cal/config.json) and files one reminder
+listing the next seven days, replacing the previous digest.
+
+Calendar data comes from the local Calendar SQLite store read-only: `ical` is
+TCC-gated and fails under launchd-adjacent shells, while the store is readable.
+"""
+
+import argparse
+import datetime as dt
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+
+CONFIG = os.path.expanduser("~/.config/cal/config.json")
+STORE = os.path.expanduser(
+    "~/Library/Group Containers/group.com.apple.calendar/Calendar.sqlitedb"
+)
+CORE_DATA_EPOCH = dt.datetime(2001, 1, 1, tzinfo=dt.timezone.utc)
+LOCAL = dt.datetime.now().astimezone().tzinfo
+DIGEST_PREFIX = "Family events:"
+WINDOW_DAYS = 7
+
+
+def load_config():
+    with open(CONFIG) as fh:
+        return json.load(fh)
+
+
+def target_calendar(cfg, override=None):
+    if override:
+        return override
+    for entry in cfg.get("calendars", {}).values():
+        if entry.get("family_scheduler_target"):
+            return entry.get("name")
+    return None
+
+
+def reminder_list(cfg):
+    personal = cfg.get("reminders", {}).get("personal", {})
+    return personal.get("name", "Personal")
+
+
+def fetch_events(calendar, start, end):
+    con = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    try:
+        row = con.execute(
+            "select ROWID from Calendar where title=? order by ROWID", (calendar,)
+        ).fetchone()
+        if row is None:
+            raise SystemExit(f"calendar not found: {calendar}")
+        rows = con.execute(
+            "select summary, start_date, all_day from CalendarItem"
+            " where calendar_id=? and hidden=0 and start_date>=? and start_date<?"
+            " order by start_date",
+            (
+                row["ROWID"],
+                (start - CORE_DATA_EPOCH).total_seconds(),
+                (end - CORE_DATA_EPOCH).total_seconds(),
+            ),
+        ).fetchall()
+    finally:
+        con.close()
+    out = []
+    for r in rows:
+        when = (CORE_DATA_EPOCH + dt.timedelta(seconds=r["start_date"])).astimezone(LOCAL)
+        out.append((when, (r["summary"] or "").strip(), bool(r["all_day"])))
+    return out
+
+
+def format_notes(events):
+    lines = []
+    for when, summary, all_day in events:
+        stamp = when.strftime("%a %b %-d") if all_day else when.strftime("%a %b %-d %H:%M")
+        lines.append(f"{stamp} — {summary}")
+    return "\n".join(lines)
+
+
+def remindctl(*args):
+    return subprocess.run(
+        ["remindctl", *args], capture_output=True, text=True, check=False
+    )
+
+
+def existing_digests():
+    proc = remindctl("show", "all", "--json")
+    if proc.returncode != 0:
+        return []
+    try:
+        items = json.loads(proc.stdout or "[]")
+    except json.JSONDecodeError:
+        return []
+    return [i for i in items if str(i.get("title", "")).startswith(DIGEST_PREFIX)]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--calendar", help="override the target calendar name")
+    args = ap.parse_args()
+
+    cfg = load_config()
+    calendar = target_calendar(cfg, args.calendar)
+    if not calendar:
+        print("no calendar carries family_scheduler_target; nothing to digest")
+        return 0
+
+    start = dt.datetime.now(LOCAL).replace(hour=0, minute=0, second=0, microsecond=0)
+    end = start + dt.timedelta(days=WINDOW_DAYS)
+    events = fetch_events(calendar, start.astimezone(dt.timezone.utc), end.astimezone(dt.timezone.utc))
+    if not events:
+        print(f"no events in {calendar} for the next {WINDOW_DAYS} days")
+        return 0
+
+    title = f"{DIGEST_PREFIX} {start.strftime('%b %-d')}–{(end - dt.timedelta(days=1)).strftime('%b %-d')}"
+    notes = format_notes(events)
+    lst = reminder_list(cfg)
+
+    if args.dry_run:
+        print(f"[dry-run] list={lst} title={title}")
+        print(notes)
+        return 0
+
+    for old in existing_digests():
+        remindctl("delete", str(old.get("id", ""))[:8], "-f", "--no-input")
+
+    proc = remindctl(
+        "add",
+        "--title",
+        title,
+        "--list",
+        lst,
+        "--notes",
+        notes,
+        "--due",
+        start.strftime("%Y-%m-%d"),
+    )
+    if proc.returncode != 0:
+        print(f"remindctl add failed: {proc.stderr.strip()}", file=sys.stderr)
+        return 1
+    print(f"filed '{title}' with {len(events)} event(s) in {lst}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
