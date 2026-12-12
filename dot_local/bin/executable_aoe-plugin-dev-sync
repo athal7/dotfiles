@@ -1,0 +1,59 @@
+#!/bin/sh
+# aoe-plugin-dev-sync - copy a dev plugin's source checkout into its installed
+# copy when the checkout has moved.
+#
+# A dev-installed aoe plugin reads a local directory, but what the host runs is
+# a snapshot of that directory taken at install/update time. `git-worktree-sync`
+# pulls the main checkout on a schedule, so the snapshot goes stale by one
+# commit and keeps running old code with no visible sign.
+#
+# The commit recorded in `.aoe-build/dev-source-commit` (inside the installed
+# copy, outside the tree hash) is what the last sync installed. This script
+# compares it with the source checkout's HEAD and runs `aoe plugin update` only
+# when they differ, so a quiet machine does no work and uncommitted edits in the
+# checkout are not picked up mid-edit.
+#
+# Assumes the source checkout sits on the branch that is meant to run (main for
+# dev-target plugins) and that a pull has already moved it.
+set -u
+
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+# Never start a daemon from a timer; an update needs one to reload the worker.
+export AOE_NO_AUTOSTART=1
+
+AOE="${AOE_BIN:-$(command -v aoe || true)}"
+if [ -z "$AOE" ]; then
+  echo "aoe is not on PATH; nothing to sync"
+  exit 0
+fi
+
+PLUGINS="${XDG_CONFIG_HOME}/agent-of-empires/plugins"
+STAMP_NAME="dev-source-commit"
+status=0
+
+if ! "$AOE" plugin list >/dev/null 2>&1; then
+  echo "no aoe daemon reachable; skipped"
+  exit 0
+fi
+
+for id in $("$AOE" plugin list 2>/dev/null | awk 'NR > 1 && $3 == "dev" { print $1 }'); do
+  src="$("$AOE" plugin info "$id" 2>/dev/null | sed -n 's/^ *source: *//p')"
+  [ -n "$src" ] || continue
+  [ -f "$src/aoe-plugin.toml" ] || continue
+  head="$(git -C "$src" rev-parse HEAD 2>/dev/null)" || continue
+
+  stamp_file="${PLUGINS}/${id}/.aoe-build/${STAMP_NAME}"
+  stamp="$(cat "$stamp_file" 2>/dev/null || true)"
+  [ "$head" != "$stamp" ] || continue
+
+  echo "updating ${id} from ${src} at $(printf '%s' "$head" | cut -c1-8)"
+  if "$AOE" plugin update "$id" --yes >/dev/null 2>&1; then
+    mkdir -p "$(dirname "$stamp_file")" && printf '%s\n' "$head" >"$stamp_file"
+    echo "updated ${id}"
+  else
+    echo "WARN: update of ${id} failed; will retry on the next run" >&2
+    status=1
+  fi
+done
+
+exit "$status"
