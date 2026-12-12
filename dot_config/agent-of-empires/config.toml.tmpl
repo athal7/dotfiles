@@ -26,6 +26,8 @@ otherwise.
 */ -}}
 {{- $agentData := dig "aoe_agent" (dict) . -}}
 {{- $agentModel := dig "model" "" $agentData -}}
+{{- $ompRoles := get . "omp_model_roles" | default dict -}}
+{{- $ompDefaultModel := dig "default" "" $ompRoles -}}
 {{- $environment := append $runlayerEnvironment (printf "PI_CODING_AGENT_DIR=%s/.config/omp/agent" .chezmoi.homeDir) -}}
 {{- $agentBaseURL := dig "openai_base_url" "" $agentData -}}
 {{- $agentKey := dig "openai_api_key" "" $agentData -}}
@@ -131,6 +133,17 @@ wrap_tool_output = false
 
 [acp.acp_defaults.aoe-agent]
 model = {{ quote $agentModel }}
+{{- end }}
+{{- /*
+Structured OMP starts without a model in the create request. Without this
+default, OMP's ACP adapter selects its own fable model instead of the terminal
+`default` role. The before_session hook still supplies PI_CONFIG_DIR, so the
+rest of OMP's role map loads normally.
+*/}}
+{{- if ne $ompDefaultModel "" }}
+
+[acp.acp_defaults.omp]
+model = {{ quote $ompDefaultModel }}
 {{- end }}
 
 [auth]
@@ -488,7 +501,7 @@ auto_open_terminal_pane = false
 mobile_key_bar = "always"
 notifications_enabled = true
 notify_on_error = true
-notify_on_idle = false
+notify_on_idle = true
 notify_on_waiting = true
 notify_on_wake_fire = true
 

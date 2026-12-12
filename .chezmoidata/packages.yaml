@@ -135,10 +135,10 @@ packages:
       id: "agent-of-empires.kanban"
     # Paired OMP integration: its manifest gates which OMP releases may reply
     # through AoE, so a stale copy silently disables the approval dialog.
-    # v0.5.0 declares `detection.mode = "native_only"` and api_version 21, so
-    # the community-id pin is retired. The extension ships inside this plugin's
-    # omp-extension/ directory and is linked into OMP by the sync script, so one
-    # installer owns both halves and they cannot drift.
+    # v0.6.1+ bridges OMP 19 through ctx.resolveToolApproval. The API 39 line
+    # is not installable on AoE 1.28, whose featured index still pins 0.6.0;
+    # this host uses aoe_dev_plugins to install the API 21 v0.6.1 tag until a
+    # host release accepts the newer plugin API.
     - source: "gh:agent-of-empires/plugin-omp"
       id: "agent-of-empires.omp"
       omp_extension: "omp-extension"
@@ -193,18 +193,16 @@ packages:
       executable: true
       refresh_period: 24h
 
-    # Held at 18.16.0, the last release whose extension UI the AoE OMP plugin can
-    # wrap. From 19.x, ctx.ui is a Proxy whose get returns its own cached
-    # wrappers, so the plugin's `ui.approve`/`ui.askDialog` assignment lands on
-    # the target and is never read: approvals and questions stop publishing to
-    # AoE's session list, which then has nothing to reply to. Raise this pin once
-    # the plugin ships a release built on ctx.resolveToolApproval.
+    # OMP 19.4.3+ reports approvals through the runner's broker. Pair this with
+    # agent-of-empires.omp 0.6.1 or newer, whose ctx.resolveToolApproval bridge
+    # preserves AoE approval and question replies after the extension UI proxy
+    # change; older plugin releases only wrap the pre-19.3 UI handlers.
     - name: omp
       repo: can1357/oh-my-pi
       target: .local/bin/omp
-      tag: v18.16.0
+      tag: v19.5.1
       asset: omp-darwin-arm64
-      checksum: d4a10d97488d6054d2b18198bd24f461079952c7e0fb75ba66336ca0df0cb99e
+      checksum: 1aed978fbff8fe8e735f0be59574be14ed9731037dfce09c16c9470ca974401f
       type: file
       executable: true
 
