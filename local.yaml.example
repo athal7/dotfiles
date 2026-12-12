@@ -44,6 +44,14 @@ aoe_agent:
 aoe_github:
   suggestion_organizations: "your-work-org, your-personal-login"
 
+# AoE plugins to run from a local checkout instead of their release (dev
+# targets). Keyed by plugin id; the value is the checkout path. The config
+# template installs each one from a staged copy under
+# ~/.local/share/aoe-dev-sources/<id>, and aoe-plugin-dev-sync re-stages that
+# copy when the checkout's HEAD moves.
+# aoe_dev_plugins:
+#   agent-of-empires.kanban: /Users/you/code/plugin-kanban
+
 # Production service to local repo mapping for scheduled maintenance.
 # Keys are Elastic APM service.name values; values are repo directory names under ~/code.
 prod_services:

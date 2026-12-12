@@ -200,8 +200,25 @@ in. No model_id: the host refuses a model the agent does not advertise, and
 OMP's @smol class is not one of them, so the session runs the agent default.
 */ -}}
 {{- $plugins := dict "aoe.web" (dict "enabled" true) -}}
+{{- /*
+A dev target runs a plugin from a local checkout instead of its release. aoe
+records that as `dev = true` plus the source directory, and it refuses a tree
+that holds a symlink (build artifacts such as node_modules or .venv carry
+some), so the source is a staged copy of the checkout's HEAD rather than the
+checkout itself. `aoe-plugin-dev-sync` rebuilds that copy when HEAD moves.
+The checkout paths are private, so they live in the gitignored local.yaml
+`aoe_dev_plugins` map, keyed by plugin id. A dev entry replaces the release
+entry for that id; the release source stays in packages.yaml so a fresh machine
+that has no local override still installs the plugin.
+*/ -}}
+{{- $devPlugins := get . "aoe_dev_plugins" | default dict -}}
 {{- range .packages.aoe_plugins -}}
-{{-   $_ := set $plugins .id (dict "enabled" true "source" .source) -}}
+{{-   if not (hasKey $devPlugins .id) -}}
+{{-     $_ := set $plugins .id (dict "enabled" true "source" .source) -}}
+{{-   end -}}
+{{- end -}}
+{{- range $id, $checkout := $devPlugins -}}
+{{-   $_ := set $plugins $id (dict "enabled" true "dev" true "source" (joinPath $.chezmoi.homeDir ".local/share/aoe-dev-sources" $id)) -}}
 {{- end -}}
 {{- /*
 Ignore bot-authored review-state signals, not unresolved-thread counts. Keep PR

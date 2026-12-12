@@ -1,20 +1,21 @@
 #!/bin/sh
-# aoe-plugin-dev-sync - copy a dev plugin's source checkout into its installed
-# copy when the checkout has moved.
+# aoe-plugin-dev-sync - refresh a dev plugin when its git checkout moves.
 #
-# A dev-installed aoe plugin reads a local directory, but what the host runs is
-# a snapshot of that directory taken at install/update time. `git-worktree-sync`
-# pulls the main checkout on a schedule, so the snapshot goes stale by one
-# commit and keeps running old code with no visible sign.
+# A dev-installed aoe plugin runs a snapshot taken at install/update time. This
+# script compares each dev plugin's checkout HEAD with the commit recorded in the
+# installed copy's `.aoe-build/dev-source-commit` and runs `aoe plugin update`
+# only when they differ, so a quiet machine does no work and uncommitted edits
+# are not picked up mid-edit.
 #
-# The commit recorded in `.aoe-build/dev-source-commit` (inside the installed
-# copy, outside the tree hash) is what the last sync installed. This script
-# compares it with the source checkout's HEAD and runs `aoe plugin update` only
-# when they differ, so a quiet machine does no work and uncommitted edits in the
-# checkout are not picked up mid-edit.
+# Two shapes of dev install exist:
+#   * the checkout itself is the install source (no build artifacts in the tree)
+#   * the install source is a staged copy under
+#     `${XDG_DATA_HOME:-$HOME/.local/share}/aoe-dev-sources/<id>`, because the
+#     checkout holds symlinks (node_modules, .venv) and aoe refuses a source tree
+#     with a symlink. For those, this script re-stages HEAD before updating.
 #
-# Assumes the source checkout sits on the branch that is meant to run (main for
-# dev-target plugins) and that a pull has already moved it.
+# The id -> checkout map is rendered from the gitignored `aoe_dev_plugins`
+# chezmoi data, so private paths stay out of the public dotfiles.
 set -u
 
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -28,6 +29,7 @@ if [ -z "$AOE" ]; then
 fi
 
 PLUGINS="${XDG_CONFIG_HOME}/agent-of-empires/plugins"
+MAP="${XDG_CONFIG_HOME}/aoe-plugin-dev-sync/sources"
 STAMP_NAME="dev-source-commit"
 status=0
 
@@ -36,17 +38,61 @@ if ! "$AOE" plugin list >/dev/null 2>&1; then
   exit 0
 fi
 
+# checkout_for <id> - print the mapped checkout, or nothing.
+checkout_for() {
+  [ -f "$MAP" ] || return 0
+  awk -v want="$1" '!/^[[:space:]]*#/ && NF >= 2 && $1 == want { print $2; exit }' "$MAP"
+}
+
+stage() {
+  checkout="$1"
+  dst="$2"
+  tmp="${dst}.new.$$"
+  rm -rf "$tmp"
+  mkdir -p "$tmp" || return 1
+  if ! git -C "$checkout" archive HEAD | tar -x -C "$tmp"; then
+    rm -rf "$tmp"
+    return 1
+  fi
+  rm -rf "${dst}.old"
+  if [ -d "$dst" ]; then
+    mv "$dst" "${dst}.old" || { rm -rf "$tmp"; return 1; }
+  fi
+  if ! mv "$tmp" "$dst"; then
+    [ -d "${dst}.old" ] && mv "${dst}.old" "$dst"
+    rm -rf "$tmp"
+    return 1
+  fi
+  rm -rf "${dst}.old"
+  return 0
+}
+
 for id in $("$AOE" plugin list 2>/dev/null | awk 'NR > 1 && $3 == "dev" { print $1 }'); do
   src="$("$AOE" plugin info "$id" 2>/dev/null | sed -n 's/^ *source: *//p')"
   [ -n "$src" ] || continue
-  [ -f "$src/aoe-plugin.toml" ] || continue
-  head="$(git -C "$src" rev-parse HEAD 2>/dev/null)" || continue
 
+  checkout="$(checkout_for "$id")"
+  [ -n "$checkout" ] || checkout="$src"
+  [ -d "$checkout" ] || continue
+
+  head="$(git -C "$checkout" rev-parse HEAD 2>/dev/null)" || continue
   stamp_file="${PLUGINS}/${id}/.aoe-build/${STAMP_NAME}"
   stamp="$(cat "$stamp_file" 2>/dev/null || true)"
   [ "$head" != "$stamp" ] || continue
 
-  echo "updating ${id} from ${src} at $(printf '%s' "$head" | cut -c1-8)"
+  short="$(printf '%s' "$head" | cut -c1-8)"
+
+  # A mapped checkout feeds a staged copy; a direct dev install is its own source.
+  if [ "$checkout" != "$src" ]; then
+    echo "staging ${id} from ${checkout} at ${short}"
+    if ! stage "$checkout" "$src"; then
+      echo "WARN: could not stage ${id} from ${checkout}; will retry on the next run" >&2
+      status=1
+      continue
+    fi
+  fi
+
+  echo "updating ${id} from ${src} at ${short}"
   if "$AOE" plugin update "$id" --yes >/dev/null 2>&1; then
     mkdir -p "$(dirname "$stamp_file")" && printf '%s\n' "$head" >"$stamp_file"
     echo "updated ${id}"
