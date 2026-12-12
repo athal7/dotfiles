@@ -77,6 +77,16 @@ launchagents:
     EnvironmentVariables:
       PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
 
+  aoe-core-dev-sync:
+    Label: com.$USER.aoe-core-dev-sync
+    ProgramArguments:
+      - $HOME/.local/bin/aoe-core-dev-sync
+    StartInterval: 3600
+    StandardOutPath: $HOME/Library/Logs/aoe-core-dev-sync.log
+    StandardErrorPath: $HOME/Library/Logs/aoe-core-dev-sync.error.log
+    EnvironmentVariables:
+      PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
+
   babysitter-check:
     Label: com.$USER.babysitter-check
     ProgramArguments:

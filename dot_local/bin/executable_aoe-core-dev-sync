@@ -1,0 +1,91 @@
+#!/bin/sh
+# aoe-core-dev-sync - rebuild the installed `aoe` binary from the core `main`
+# checkout when that checkout has moved.
+#
+# The plugin sync (`aoe-plugin-dev-sync`) copies a plugin snapshot. The core is
+# different: `aoe` is a compiled binary, so a moved checkout needs a build, a
+# replaced binary and a daemon restart before the host runs the new code.
+#
+# `git-worktree-sync` pulls the core checkout on a schedule. This script builds
+# only when HEAD differs from the commit recorded in
+# `${XDG_STATE_HOME:-$HOME/.local/state}/aoe-core-dev-sync/installed-commit`, so
+# a quiet machine does no work. It refuses to build a dirty checkout or one that
+# is not on `main`, and it keeps the old binary if the build fails.
+set -u
+
+SRC="${AOE_CORE_SRC:-$HOME/code/agent-of-empires}"
+DEST="${AOE_BIN:-$HOME/.local/bin/aoe}"
+CARGO_PROFILE="dev-release"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/aoe-core-dev-sync"
+LOG="${HOME}/Library/Logs/aoe-core-dev-sync.build.log"
+
+# A timer must never start a daemon; this script only stops the running one.
+export AOE_NO_AUTOSTART=1
+
+[ -d "$SRC" ] || { echo "core checkout $SRC not found; nothing to sync"; exit 0; }
+command -v cargo >/dev/null 2>&1 || { echo "cargo is not on PATH; skipped"; exit 0; }
+command -v git >/dev/null 2>&1 || { echo "git is not on PATH; skipped"; exit 0; }
+
+branch="$(git -C "$SRC" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+[ "$branch" = "main" ] || { echo "$SRC is on ${branch:-no branch}, not main; skipped"; exit 0; }
+
+if [ -n "$(git -C "$SRC" status --porcelain 2>/dev/null)" ]; then
+  echo "$SRC has local changes; skipped"
+  exit 0
+fi
+
+head="$(git -C "$SRC" rev-parse HEAD 2>/dev/null)" || { echo "cannot read HEAD of $SRC"; exit 0; }
+short="$(printf '%s' "$head" | cut -c1-8)"
+
+mkdir -p "$STATE" || exit 1
+stamp_file="$STATE/installed-commit"
+stamp="$(cat "$stamp_file" 2>/dev/null || true)"
+[ "$head" = "$stamp" ] && exit 0
+
+# One build at a time: two cargo runs on one tree fight over the target dir.
+if ! mkdir "$STATE/lock" 2>/dev/null; then
+  echo "another core sync is running; skipped"
+  exit 0
+fi
+trap 'rmdir "$STATE/lock" 2>/dev/null || true' EXIT
+trap 'exit 1' HUP INT TERM
+
+echo "building aoe from $SRC at $short (log: $LOG)"
+if ! (cd "$SRC" && cargo build --profile "$CARGO_PROFILE" --features web --bin aoe) >>"$LOG" 2>&1; then
+  echo "WARN: build failed; the installed binary is unchanged. See $LOG" >&2
+  exit 1
+fi
+
+built="$SRC/target/$CARGO_PROFILE/aoe"
+[ -x "$built" ] || { echo "WARN: $built is missing after the build" >&2; exit 1; }
+
+tmp="$DEST.new.$$"
+if ! cp "$built" "$tmp"; then
+  echo "WARN: cannot write $tmp" >&2
+  rm -f "$tmp"
+  exit 1
+fi
+chmod 755 "$tmp" || { rm -f "$tmp"; exit 1; }
+
+# Keep one older binary for a hand-rolled rollback.
+if [ -x "$DEST" ]; then
+  cp -p "$DEST" "$STATE/aoe.prev" 2>/dev/null || true
+fi
+
+if ! mv "$tmp" "$DEST"; then
+  echo "WARN: cannot replace $DEST" >&2
+  rm -f "$tmp"
+  exit 1
+fi
+printf '%s\n' "$head" >"$stamp_file"
+echo "installed $DEST from $short"
+
+# The daemon runs the old image until it restarts; the next aoe command starts
+# the new binary.
+if "$DEST" serve --stop >/dev/null 2>&1; then
+  echo "stopped the daemon; the next aoe command starts the new build"
+else
+  echo "no daemon to stop"
+fi
+
+exit 0
