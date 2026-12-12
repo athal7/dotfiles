@@ -18,6 +18,12 @@ cat > "$HOOK_FILE" << 'HOOK'
 # If repo has a .pre-commit-config.yaml, defer to pre-commit framework
 if [ -f "$(git rev-parse --show-toplevel)/.pre-commit-config.yaml" ]; then
     if command -v pre-commit &> /dev/null; then
+        # mise installs pre-commit as a python zipapp: its `#!/usr/bin/env python3` would
+        # otherwise find the system python, too old to build this repo's hook environments.
+        # Put mise's python first so the launcher and every env it builds use it.
+        if mise_python="$(mise which python3 2>/dev/null)" && [ -n "$mise_python" ]; then
+            PATH="$(dirname "$mise_python"):$PATH"
+        fi
         pre-commit run --hook-stage pre-commit || exit 1
     fi
 else
