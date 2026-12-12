@@ -18,7 +18,7 @@ import tomllib
 # Standing source trust is limited to this inventory, including future
 # capabilities, build steps, UI and agent integrations. Never approve a
 # discovered local plugin or synthesize an AoE capability receipt.
-managed = json.loads(r'''{{ .packages.aoe_plugins | toJson }}''')
+managed = json.loads(r'''{{ includeTemplate "aoe-plugin-inventory" . }}''')
 root = Path(os.environ["XDG_CONFIG_HOME"]) / "agent-of-empires"
 
 

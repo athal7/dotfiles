@@ -1,0 +1,19 @@
+{{- /*
+The effective AoE plugin inventory: packages.yaml with the private dev overrides
+applied. A dev target runs from a staged copy of its checkout, so its source is
+the staging path, not the release source. Scripts that compare config.toml
+against the inventory must use this, or a dev install reads as a source
+mismatch. Emits JSON and nothing else.
+*/ -}}
+{{- $dev := get . "aoe_dev_plugins" | default dict -}}
+{{- $staging := joinPath .chezmoi.homeDir ".local/share/aoe-dev-sources" -}}
+{{- $out := list -}}
+{{- range .packages.aoe_plugins -}}
+{{- $entry := deepCopy . -}}
+{{- if hasKey $dev .id -}}
+{{- $_ := set $entry "source" (joinPath $staging .id) -}}
+{{- $_ := set $entry "dev" true -}}
+{{- end -}}
+{{- $out = append $out $entry -}}
+{{- end -}}
+{{- $out | toJson -}}

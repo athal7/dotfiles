@@ -67,6 +67,26 @@ stage() {
   return 0
 }
 
+STAGING="${XDG_DATA_HOME:-$HOME/.local/share}/aoe-dev-sources"
+
+# A mapped plugin that is not installed at all is a first run on this machine:
+# stage it and install it as a dev plugin. Later runs take the update path below.
+if [ -f "$MAP" ]; then
+  installed="$("$AOE" plugin list 2>/dev/null | awk 'NR > 1 { print $1 }')"
+  awk '!/^[[:space:]]*#/ && NF >= 2 { print $1, $2 }' "$MAP" |
+    while read -r id checkout; do
+      [ -d "$checkout" ] || continue
+      printf '%s\n' "$installed" | grep -qxF "$id" && continue
+      echo "installing ${id} as a dev plugin from ${checkout}"
+      if stage "$checkout" "${STAGING}/${id}" &&
+        "$AOE" plugin install --dev "${STAGING}/${id}" --yes >/dev/null 2>&1; then
+        echo "installed ${id}"
+      else
+        echo "WARN: install of ${id} failed; will retry on the next run" >&2
+      fi
+    done || status=1
+fi
+
 for id in $("$AOE" plugin list 2>/dev/null | awk 'NR > 1 && $3 == "dev" { print $1 }'); do
   src="$("$AOE" plugin info "$id" 2>/dev/null | sed -n 's/^ *source: *//p')"
   [ -n "$src" ] || continue

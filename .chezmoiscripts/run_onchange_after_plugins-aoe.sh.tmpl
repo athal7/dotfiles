@@ -2,7 +2,7 @@
 # Install/update declared aoe (Agent of Empires) plugins.
 # Rerun triggers (chezmoi reruns run_onchange_* scripts whenever their
 # rendered content changes):
-# aoe_plugins: {{ .packages.aoe_plugins | toJson | sha256sum }}
+# aoe_plugins: {{ includeTemplate "aoe-plugin-inventory" . | sha256sum }}
 # aoe_plugins_retired: {{ .packages.aoe_plugins_retired | toJson | sha256sum }}
 {{- range .packages.aoe_plugins }}
 # plugin-present: {{ .id }}={{ if (joinPath $.chezmoi.homeDir ".config/agent-of-empires/plugins" .id | stat) }}1{{ else }}0{{ end }}
@@ -50,13 +50,19 @@ fi
 # forced updates aoe had decided not to make -- including one whose fetched tree
 # the embedded featured index does not verify, which the reserved-namespace gate
 # refuses.
+{{ $dev := get . "aoe_dev_plugins" | default dict -}}
 {{ range .packages.aoe_plugins -}}
+{{ if hasKey $dev .id -}}
+# {{ .id }} is a dev target: aoe-plugin-dev-sync stages its checkout and
+# installs it with --dev, so nothing here may install the release over it.
+{{ else -}}
 PLUGIN_DIR="$XDG_CONFIG_HOME/agent-of-empires/plugins/{{ .id }}"
 if [ ! -d "$PLUGIN_DIR" ]; then
   echo "installing aoe plugin {{ .id }} from {{ .source }}..."
   aoe plugin install {{ .source }} --yes < /dev/null ||
     echo "WARN: aoe plugin install {{ .source }} failed" >&2
 fi
+{{ end -}}
 {{ end -}}
 
 {{ template "aoe-plugin-tree-fix" . }}
