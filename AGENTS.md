@@ -13,6 +13,7 @@ This repo manages `~` via chezmoi. Edit source files here.
 - Authored skills: `dot_agents/skills/` manages `~/.agents/skills/`; externally installed skills own separate siblings.
 - Private machine/org values: gitignored `.chezmoidata/local.yaml`; public shape in `local.yaml.example`.
 - AoE owns `~/.config/agent-of-empires/hooks/pre/aoe-status.ts` and `state.toml`; do not manage them with chezmoi.
+- AoE tool defaults are a privacy boundary, not a cost preference. Keep `[session] default_tool = "omp"`: an unregistered or accidental session must land on the paid provider, because a free gateway may train on prompts. Personal and public-OSS repositories use `default_tool = "aoe-agent"` (`aoe project edit <name> --default-tool aoe-agent`, the ACP-only `aoe-free` gateway, Structured view only); work and organization repositories keep `omp`. Suggested-session auto-start follows the project default, so it inherits the same split.
 
 ## Agent Operating Rules
 

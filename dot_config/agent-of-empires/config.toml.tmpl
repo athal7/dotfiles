@@ -395,7 +395,7 @@ conversation_summary = true
        on a fresh state. Keep the migration target; [keybinds] swaps the
        activation actions so Tab live-sends and Enter attaches. */}}
 default_attach_mode = "live_send"
-default_instructions = {{ printf "Read %s/.config/omp/agent/APPEND_SYSTEM.md and follow it as your operating instructions. Read the repository's AGENTS.md as well when it exists." .chezmoi.homeDir | quote }}
+default_instructions = "Read the repository's AGENTS.md when it exists and follow it as project instructions."
 default_tool = "omp"
 delete_to_trash = false
 hide_snoozed_with_stopped = true
