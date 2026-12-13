@@ -29,6 +29,10 @@ otherwise.
 {{- $ompRoles := get . "omp_model_roles" | default dict -}}
 {{- $ompDefaultModel := dig "default" "" $ompRoles -}}
 {{- $environment := append $runlayerEnvironment (printf "PI_CODING_AGENT_DIR=%s/.config/omp/agent" .chezmoi.homeDir) -}}
+{{- /* Bound each session's Rust build: several sessions compile the same crate
+in separate worktrees, and unbounded parallelism saturates every core and
+starves tmux. */ -}}
+{{- $environment = append $environment "CARGO_BUILD_JOBS=4" -}}
 {{- $agentBaseURL := dig "openai_base_url" "" $agentData -}}
 {{- $agentKey := dig "openai_api_key" "" $agentData -}}
 {{- if ne $agentBaseURL "" -}}
@@ -109,7 +113,7 @@ auto_stop_idle_secs = 0
 compaction_reminder = false
 compaction_reminder_percent = 75
 default_agent = "aoe-agent"
-max_concurrent_workers = 10
+max_concurrent_workers = 4
 node_path = ""
 notice_display = "persistent"
 notice_timeout_secs = 10
