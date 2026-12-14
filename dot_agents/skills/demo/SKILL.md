@@ -1,19 +1,23 @@
 ---
 name: demo
-description: Load when building a cycle or sprint demo deck from tracker issues and QA screenshots, or publishing one to Quick
+description: Load when building a cycle or sprint demo deck from tracker issues and QA screenshots, including a team or pod report-out, or publishing one to Quick
 license: MIT
 ---
 
-Build a static deck of the requester's shipped work. Never claim an image shows something you did not verify.
+Build a static deck of the requester's shipped work, or of a team or pod when the requester reports for the group. Never claim an image shows something you did not verify.
 
 ## Scope
 
-Both entry points mean the requester's own work only. State the resolved scope before gathering.
+State the resolved scope before gathering. Default to the requester's own work; broaden to the pod only when they ask to report for the group.
 
 - **Cycle — default.** Resolve with `list_cycles(teamId, type: "current")`; never infer the cycle id from issue rows. Then `list_issues(team, cycle, assignee: "me", state: "completed")`. Dropping `assignee=me` returns teammates' work; broaden only when asked to.
+- **Sub-teams are separate scopes.** A parent-team cycle can be empty while the child team carries the work. Use `includeSubTeams` or query the child team explicitly, then run a workspace-wide completed sweep for the window to catch work outside the chosen team.
+- **Pod or team report-out.** Resolve the pod from the org or vault, not from the deck title. Include non-Linear work only when the vault, tracker, or another source records it: decisions, design ownership, operational metrics, or in-flight work. Label each as **Shipped**, **Decided**, **In review**, **In progress**, or **Backlog**. Never turn a decision or a backlog item into a shipped claim, and do not invent teammate implementations.
 - **Window — "since the last demo".** Read the marker `vault://kb/last-demo.md` if present — it may not exist yet, so create it on first run; `2w`, `10d`, or an explicit date overrides it, and 7 days is the fallback. Gather `vault://kb/journal/YYYY-MM-DD.md` for activity and diff stats, `vault://kb/projects/<slug>.md` for status, `vault://kb/decisions/cross-cutting.md` for the why, and `qa-*` directories by mtime. Write the marker only after the deck ships. Read these through `vault://`, never the backing files under `~/.local/share/kb/`.
 
-Re-query before delivery: users move issues to Done mid-session (one run went 9 → 20). Read `get_issue` for description and attachments; attachments carry the PR links.
+Re-query before delivery: users move issues to Done mid-session (one run went 9 → 20). Read `get_issue` for description and attachments; attachments carry the PR links. Re-query issue states again before describing “next”, backlog, or in-flight work; those states change too.
+
+For an operational claim such as “the queue has not moved”, query the current production source for the exact proxy used by the risk log and compare like-for-like snapshots. Report the direction and dates, name the proxy, and never substitute the old risk-log number for a current measurement. For week-over-week triage, use the first decision event per submission, not state-transition counts or the queue delta. Show the series as measured, including dips; do not write “rose” over a sequence that fell before it recovered.
 
 Read the requester's previous deck before choosing what is new. Decks are published to Quick under the requester's prefix (`gcloud storage ls gs://<bucket>/ | grep <prefix>`, then `gcloud storage cat gs://<bucket>/<site>/index.html` and `notes.md`; pin `CLOUDSDK_PYTHON` as in Publish to Quick). Drop anything already shown. Compare by issue id and by theme: a different issue on the same theme (last week a per-conversation token for one service, this week a per-run token for another) is new work, but it must be told apart from the earlier slide. Do not decide novelty from the PR merge date or from Linear's cycle alone; an issue can land in this cycle with a PR merged the day before it began. State in the scope statement which prior deck was read.
 
@@ -86,11 +90,13 @@ for o in req.results ?? [] { guard let c = o.topCandidates(1).first else { conti
 
 One self-contained `index.html` plus `img/`, no CDN: the site is static and IAP-gated, and a self-contained file also deep-links and opens from disk. reveal.js from a CDN is the fallback when presenting from a networked browser and you want `<aside class="notes">` speaker notes.
 
-- Title slide: the cycle or window, the requester, and one short line; do not list the contents. Order slides by impact, not chronology; skip pure refactors and chores.
-- One slide per issue or parent, with the outcome as the headline, framed as problem → shipped in plain language rather than a commit list. Several screenshots per slide are allowed when a before/after or `paused` / `running` pair is the story.
-- Keyboard nav (Arrow, Space, PageUp/Down, Home/End), click-to-advance, an `n / total` counter, and `history.replaceState` for deep links. Link each issue id to its tracker URL.
+- Title slide: the cycle or window, the requester or pod, and one short line; do not list the contents. Order slides by impact, not chronology; skip pure refactors, chores, and low-signal implementation details for a meeting audience.
+- One slide per issue or parent, or one slide per product outcome when several issues only make sense together. Name the grouping and keep the headline to the outcome, not the mechanism. A ranking artifact, telemetry change, routing seed, or chart regrouping usually belongs in the notes, not as its own meeting slide.
+- Keyboard nav (Arrow, Space, PageUp/Down, Home/End), click-to-advance, an `n / total` counter, and `history.replaceState` for deep links. Keep the document title and the initial progress width in sync with the final slide count. Link each issue id to its tracker URL.
 - Images: `object-fit: contain; object-position: center top` so full-desktop captures stay legible. Flex children holding images need `min-height: 0` or they overflow. Size type with `%`/`clamp()` so it projects.
 - Keep the talk track out of the slide body — `notes.md` beside the deck (it deploys with the site, so keep it free of anything you would not publish), or reveal's `<aside class="notes">`.
+- For a pod report-out, end with one **What comes next** slide, capped at three workstreams, each with owner, status, and tracker link. Use a warning-colored `.pending` label for Next, Backlog, In review, and In progress; never put those labels in a green `.shipped` paragraph. The queue burn-down and its target belong on the operations slide, not repeated on the next slide.
+- When a fix belongs to an existing surface, name that surface in the eyebrow and headline (for example, “admin scratch chat”), not only in the context or notes.
 - Reveal only: never style `<section>` for layout (it writes an inline `display` and wins), never size with `vh`/`vw` (reveal scales by `transform`), and lay content out in an inner `<div>`; a two-column grid with the screenshot right keeps 4:3 captures visible.
 
 ## Presentation style
@@ -107,7 +113,7 @@ The requester's standing guidance for every deck. It overrides a default look or
 
 ## Verify locally
 
-Serve the directory and assert structure over HTTP: count `class="slide"`, extract issue ids, and `curl -o /dev/null -w '%{http_code} %{size_download}'` every referenced image and clip — an `.mp4` that 404s or was never uploaded otherwise passes. Run the server as a named service on an unused port (a bare background `python3 -m http.server` can hold its port after the call ends, which makes the service fail with `Address already in use`), and curl only after it reports ready. Drive the real page with the Firefox devtools MCP: `get_page_text` for slide copy and the `n / total` counter, `press_key` on a snapshot uid to confirm Arrow and End advance. A fresh `navigate_page` to a `#hash` does not re-run the deck JS, and after an edit it can serve the cached file: reload with a cache-busting query (`index.html?v=2#4`) or press keys.
+Serve the directory and assert structure over HTTP: count `class="slide"`, extract issue ids, and `curl -o /dev/null -w '%{http_code} %{size_download}'` every referenced image and clip — an `.mp4` that 404s or was never uploaded otherwise passes. Run the server as a named service on an unused port (a bare background `python3 -m http.server` can hold its port after the call ends, which makes the service fail with `Address already in use`), and curl only after it reports ready. Drive the real page with the Firefox devtools MCP: `get_page_text` for slide copy and the `n / total` counter, `press_key` on a snapshot uid to confirm Arrow and End advance. A fresh `navigate_page` to a `#hash` does not re-run the deck JS, and after an edit it can serve the cached file: reload with a cache-busting query (`index.html?v=2#4`) or press keys. `screenshot_page` captures the selected tab, not the newest `new_page`; select the tab or use one page with a unique `?v=` per slide before OCR. Never report a slide visually checked because another tab contained the right page text.
 
 ## Publish to Quick
 
