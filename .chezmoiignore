@@ -31,6 +31,7 @@ Applications/
 .chezmoiscripts/xh-sessions.sh
 .chezmoiscripts/z-codebase-memory.sh
 .chezmoiscripts/z-firefox-mcp.sh
+.chezmoiscripts/zz-aoe-plugin-settings.sh
 .chezmoiscripts/zz-launch-agents.sh
 .chezmoiscripts/omp-native-cache.sh
 {{ end -}}
