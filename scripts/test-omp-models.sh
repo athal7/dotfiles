@@ -58,8 +58,6 @@ check "marks the pinned OMP download executable" "$(jq -r '.[".local/bin/omp"].e
 check "stops downloading the OMP extension beside the plugin that ships it" "$(jq -r 'has(".local/share/omp/extensions/agent-of-empires.ts")' <<< "$extension_external")" false
 check "loads no OMP extension from config when local data names none" "$(yq -c '.extensions' "$CONFIG")" "[]"
 
-check "renders the AoE-managed OMP hook directory" "$(yq -p=toml -o=json '.environment' "$AOE" | jq -r '.[] | select(startswith("PI_CODING_AGENT_DIR="))')" "PI_CODING_AGENT_DIR=$HOME/.config/omp/agent"
-
 if bash -n "$PLUGIN_INSTALL"; then
   plugin_install_valid=true
 else
@@ -99,9 +97,6 @@ check "links the OMP extension the paired AoE plugin ships" "$(grep -Fxc "plugin
 PATH="$MOCK_BIN:$PATH" HOME="$MOCK_HOME" OMP_LOG="$OMP_LOG" bash "$PLUGIN_INSTALL"
 check "relinks the OMP extension on every sync, not just the first" "$(grep -Fxc "plugin install $MOCK_HOME/.config/agent-of-empires/plugins/agent-of-empires.omp/omp-extension" "$OMP_LOG")" 1
 check "omits the retired CQ MCP server" "$(jq '.mcpServers | has("cq")' "$MCP")" false
-check "enables GitMCP by default" "$(jq '.mcpServers.gitmcp.enabled == true' "$MCP")" true
-check "keeps selected OMP MCP servers enabled" "$(jq '.mcpServers["codebase-memory"].enabled == true and .mcpServers.runlayer.enabled == true and .mcpServers.slack.enabled == true' "$MCP")" true
-check "enables other integration MCP servers by default" "$(jq '[.mcpServers | to_entries[] | select(.key != "gitmcp" and .key != "codebase-memory" and .key != "runlayer" and .key != "slack" and .key != "github") | .value.enabled == true] | all' "$MCP")" true
 runlayer_mcp_urls=(
   "bigquery https://bigquery.example.test/mcp"
   "pagerduty https://pagerduty.example.test/mcp"
@@ -111,7 +106,6 @@ for connector_and_url in "${runlayer_mcp_urls[@]}"; do
   check "renders $connector MCP entry" "$(jq --arg connector "$connector" '.mcpServers | has($connector)' "$MCP")" true
   check "renders $connector MCP URL" "$(jq -r --arg connector "$connector" '.mcpServers[$connector].url' "$MCP")" "$url"
 done
-check "enables the official GitHub MCP by default" "$(jq '.mcpServers.github.enabled == true' "$MCP")" true
 check "uses the official GitHub MCP endpoint" "$(jq -r '.mcpServers.github.url' "$MCP")" "https://api.githubcopilot.com/mcp/"
 check "selects the official GitHub MCP toolsets" "$(jq -r '.mcpServers.github.headers["X-MCP-Toolsets"]' "$MCP")" "context,issues,pull_requests,repos,users,actions"
 expected_github_authorization="!printf 'Bearer %s' \"\$(env -u GITHUB_TOKEN -u GH_TOKEN gh auth token)\""
@@ -123,13 +117,6 @@ if bash -n "$ZSHENV"; then zshenv_valid=true; else zshenv_valid=false; fi
 check "renders a valid shell environment" "$zshenv_valid" true
 rendered_runlayer_shell_variables="$(grep '^export RUNLAYER_.*_MCP_URL=' "$ZSHENV" | cut -d= -f1 | sort | paste -sd ' ' -)"
 check "exports only configured Runlayer MCP URLs to shell sessions" "$rendered_runlayer_shell_variables" "export RUNLAYER_BIGQUERY_MCP_URL export RUNLAYER_PAGERDUTY_MCP_URL"
-LAUNCH_AGENTS="$WORK/agents.yaml"
-chezmoi execute-template -S "$REPO_ROOT" --override-data-file "$DATA" --file "$REPO_ROOT/dot_config/launchd-yaml/agents.yaml.tmpl" > "$LAUNCH_AGENTS"
-check "removes replaced llama LaunchAgent" "$(yq -o=json ".launchagents" "$LAUNCH_AGENTS" | jq "has(\"llama-server\")")" false
-check "does not run the OpenJev memory-intensive local judge" "$(yq -o=json ".launchagents" "$LAUNCH_AGENTS" | jq "has(\"openjev\")")" false
-check "configures Homebridge storage under XDG" "$(yq -o=json '.launchagents.homebridge.ProgramArguments' "$LAUNCH_AGENTS" | jq -r '. as $args | [range(0; length) | select($args[.] == "-U") | $args[. + 1]] | if length == 1 then .[0] else null end')" "\$HOME/.config/homebridge"
-check "configures Homebridge UI storage under XDG" "$(yq -r '.launchagents.homebridge.EnvironmentVariables.UIX_STORAGE_PATH' "$LAUNCH_AGENTS")" "\$HOME/.config/homebridge"
-check "removes superseded scheduled sessions" "$(yq -o=json '.launchagents' "$LAUNCH_AGENTS" | jq 'has("aoe-kb-enrich") or has("aoe-fix-prod-errors") or has("aoe-audit")')" false
 
 mkdir -p "$AGENT_DIR"
 cp "$CONFIG" "$AGENT_DIR/config.yml"

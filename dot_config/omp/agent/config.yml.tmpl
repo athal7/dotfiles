@@ -204,6 +204,10 @@ task:
 terminal:
   showProgress: false
 tools:
+{{- $toolOverrides := get . "omp_tool_overrides" | default dict }}
+{{- if or (hasKey $toolOverrides "approval") (hasKey $toolOverrides "approvalMode") }}
+  {{- fail "omp_tool_overrides cannot set approval or approvalMode; keep approval policy in config.yml.tmpl" }}
+{{- end }}
   approval:
     bash: allow
     eval: allow
@@ -251,7 +255,9 @@ tools:
     mcp__bigquery_query: prompt
     mcp__pagerduty_query: prompt
   approvalMode: write
-  xdev: true
+{{- if $toolOverrides }}
+{{ $toolOverrides | toYaml | trimSuffix "\n" | indent 2 }}
+{{- end }}
 tui:
   hyperlinks: auto
   renderMermaid: true

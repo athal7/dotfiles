@@ -151,5 +151,12 @@ omp_model_roles:
 #     your-provider/your-default-model:
 #       - your-other-provider/your-fallback-model
 
+# Optional machine-specific, non-policy OMP tool settings rendered under
+# `tools:` in ~/.config/omp/agent/config.yml. Omit the block to use OMP defaults.
+# Approval policy stays in config.yml.tmpl and .chezmoidata/mcp.yaml: local data
+# is trusted operator input, not a prompt-injection or approval-policy boundary.
+omp_tool_overrides:
+  xdev: true
+
 # Optional OMP extension modules.
 omp_approval_extension_paths: []

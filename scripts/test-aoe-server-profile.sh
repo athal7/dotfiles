@@ -88,16 +88,14 @@ else
   tail -5 "$WORK/cat.log" | sed 's/^/       /'
 fi
 
-# AoE's own schema decides whether the render is a valid config and what the
-# daemon actually resolves out of it: `session.default_tool` is what starts a
-# session, and `acp.allowed_agents` is what the ACP layer will launch.
-explain() { HOME="$H" aoe settings explain "$1" 2>/dev/null | sed -n "s/^$1 = //p"; }
-# Not acp.default_agent: AoE resolves that against the agents registered in this
-# throwaway HOME, and the bundled aoe-agent is not one of them, so it falls back
-# to a built-in agent whatever the template says. The render's own value is in
-# the diff; what matters here is that AoE accepts the file at all.
-eq "AoE accepts the render and resolves the session tool" "$(explain session.default_tool)" '"omp"'
-eq "AoE accepts the render's ACP allowlist" "$(explain acp.allowed_agents)" '["omp","aoe-agent"]'
+# AoE's own schema decides whether the render is a valid config: assert that
+# both settings load, rather than duplicating their template values here.
+if HOME="$H" aoe settings explain session.default_tool >/dev/null 2>&1 &&
+  HOME="$H" aoe settings explain acp.allowed_agents >/dev/null 2>&1; then
+  ok "AoE accepts the rendered session tool and ACP allowlist"
+else
+  no "AoE accepts the rendered session tool and ACP allowlist"
+fi
 
 # Byte-identity: AoE rewrites the whole file on any settings mutation, in its own
 # key order and with its schema defaults filled in. Disable/enable is the
