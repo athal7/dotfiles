@@ -401,7 +401,7 @@ conversation_summary = true
        on a fresh state. Keep the migration target; [keybinds] swaps the
        activation actions so Tab live-sends and Enter attaches. */}}
 default_attach_mode = "live_send"
-default_instructions = "Read the repository's AGENTS.md when it exists and follow it as project instructions. Your shell starts in this session's worktree, and the Read and Write tools serve only paths inside it: use relative paths, never cd to the primary checkout, and use Bash for anything outside."
+default_instructions = "Read the repository's AGENTS.md when it exists and follow it as project instructions. Your shell starts in this session's worktree, and the Read and Write tools serve only paths inside it: use relative paths, never cd to the primary checkout, and use Bash for anything outside. Skills live in ~/.agents/skills/<name>/SKILL.md: when a task matches one of those names, read its file with Bash and follow it."
 default_tool = "omp"
 delete_to_trash = false
 hide_snoozed_with_stopped = true
