@@ -152,9 +152,10 @@ omp_model_roles:
 #       - your-other-provider/your-fallback-model
 
 # Optional Freebuff CLI default model, rendered into
-# ~/.config/manicode/settings.json by the modify script. `catalog_row` pins a
-# catalog-only row; omit it to use the public model id alone. Omit the block
-# to leave Freebuff's saved choice alone.
+# ~/.config/manicode/settings.json by the modify script and restored before
+# each AoE Freebuff session starts. `catalog_row` pins a catalog-only row; omit
+# it to use the public model id alone. Omit the block to leave Freebuff's saved
+# choice alone.
 # freebuff_model:
 #   model: your-provider/your-model
 #   catalog_row: your-catalog-row

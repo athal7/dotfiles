@@ -28,6 +28,16 @@ otherwise.
 {{- $agentModel := dig "model" "" $agentData -}}
 {{- $ompRoles := get . "omp_model_roles" | default dict -}}
 {{- $ompDefaultModel := dig "default" "" $ompRoles -}}
+{{- $freebuffModel := get . "freebuff_model" | default dict -}}
+{{- $freebuffModelID := dig "model" "" $freebuffModel -}}
+{{- $freebuffCatalogRow := dig "catalog_row" "" $freebuffModel -}}
+{{- /*
+A `/model` pick in one Freebuff session rewrites its shared settings file, so
+the next AoE session would inherit that pick instead of the configured default.
+Restore the model from local data before a freebuff session starts, keeping
+other settings untouched. The hook is a no-op for other agents.
+*/ -}}
+{{- $freebuffModelHook := printf "if [ \"$AOE_TOOL\" = freebuff ]; then d=\"${FREEBUFF_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/manicode}\"; mkdir -p \"$d\"; [ -f \"$d/settings.json\" ] || printf \"{}\\n\" > \"$d/settings.json\"; t=$(mktemp \"$d/.settings.XXXXXX\"); jq --arg m '%s' --arg k '%s' '.freebuffModel=$m | if $k == \"\" then del(.[\"freebuffModel\" + \"K\" + \"ey\"]) else .[\"freebuffModel\" + \"K\" + \"ey\"]=$k end' \"$d/settings.json\" > \"$t\" && chmod 600 \"$t\" && mv \"$t\" \"$d/settings.json\" || rm -f \"$t\"; fi" $freebuffModelID $freebuffCatalogRow -}}
 {{- $environment := append $runlayerEnvironment (printf "PI_CODING_AGENT_DIR=%s/.config/omp/agent" .chezmoi.homeDir) -}}
 {{- /* Bound each session's Rust build: several sessions compile the same crate
 in separate worktrees, and unbounded parallelism saturates every core and
@@ -164,6 +174,9 @@ split_view = false
 [host_hooks]
 before_session = [
     'if [ "$AOE_TOOL" = omp ]; then "$HOME/.local/bin/aoe-omp-environment"; fi',
+{{- if ne $freebuffModelID "" }}
+    {{ quote $freebuffModelHook }},
+{{- end }}
     '"$HOME/.local/bin/aoe-pr-track"',
 ]
 before_start = ['"$HOME/.local/bin/aoe-pr-track"']

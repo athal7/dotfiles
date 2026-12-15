@@ -95,9 +95,11 @@ OMP uses the same global model preferences for direct and AoE sessions.
 Explicit model choices, project settings, and environment overrides can take
 precedence.
 
-Freebuff CLI defaults to Solar Mini 4 in direct and AoE sessions.
-Its unlimited pricing is promotional and account-dependent; an explicit
-selection can change the saved preference until the next chezmoi apply.
+Freebuff CLI uses the model chosen in local data for direct and AoE sessions.
+AoE restores that choice before each Freebuff session starts, because an
+explicit `/model` pick in another Freebuff session rewrites the shared settings
+file; a direct session keeps an explicit selection until the next chezmoi apply.
+Its unlimited pricing is promotional and account-dependent.
 
 AoE Serve uses its native token URL for authentication; Tailscale Serve keeps access on the tailnet but does not replace AoE authentication.
 
