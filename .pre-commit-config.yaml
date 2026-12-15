@@ -4,9 +4,9 @@ repos:
     rev: v5.0.0
     hooks:
       - id: check-json
-        exclude: (^|/)modify_[^/]*\.json$
+        exclude: (^|/)modify_[^/]*\.json(\.tmpl)?$
       - id: check-toml
-        exclude: (^|/)modify_[^/]*\.toml$
+        exclude: (^|/)modify_[^/]*\.toml(\.tmpl)?$
       - id: check-yaml
       - id: end-of-file-fixer
       - id: trailing-whitespace

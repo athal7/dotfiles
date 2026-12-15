@@ -151,6 +151,14 @@ omp_model_roles:
 #     your-provider/your-default-model:
 #       - your-other-provider/your-fallback-model
 
+# Optional Freebuff CLI default model, rendered into
+# ~/.config/manicode/settings.json by the modify script. `catalog_row` pins a
+# catalog-only row; omit it to use the public model id alone. Omit the block
+# to leave Freebuff's saved choice alone.
+# freebuff_model:
+#   model: your-provider/your-model
+#   catalog_row: your-catalog-row
+
 # Optional machine-specific, non-policy OMP tool settings rendered under
 # `tools:` in ~/.config/omp/agent/config.yml. Omit the block to use OMP defaults.
 # Approval policy stays in config.yml.tmpl and .chezmoidata/mcp.yaml: local data
