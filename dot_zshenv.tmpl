@@ -1,5 +1,10 @@
 {{ template "brewenv" . }}
 
+# zsh leaves SHELL unset when its parent did not export one. AoE and OMP
+# spawn daemons and child tools from this environment; without this, an
+# environment-less start makes AoE fall back to bash for host terminals.
+export SHELL="${SHELL:-/bin/zsh}"
+
 # XDG Base Directory paths — asserted unconditionally, not defaulted with
 # ${VAR:-...}. Sandboxed parent processes can export their own XDG_* overrides
 # for subprocess isolation, and those can leak into and persist in long-lived
