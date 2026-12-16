@@ -43,6 +43,10 @@ other settings untouched. The hook is a no-op for other agents.
 in separate worktrees, and unbounded parallelism saturates every core and
 starves tmux. */ -}}
 {{- $environment = append $environment "CARGO_BUILD_JOBS=4" -}}
+{{- /* A daemon started from an environment without SHELL makes AoE's host
+terminal fallback choose bash. Keep SHELL on every spawned session so an
+agent-launched `aoe serve` does not lose the operator's login shell. */ -}}
+{{- $environment = append $environment "SHELL=/bin/zsh" -}}
 {{- $agentBaseURL := dig "openai_base_url" "" $agentData -}}
 {{- $agentKey := dig "openai_api_key" "" $agentData -}}
 {{- if ne $agentBaseURL "" -}}
