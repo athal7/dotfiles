@@ -77,12 +77,12 @@ class ScheduledSessionTest(unittest.TestCase):
         self.assertFalse((self.base / "SHOULD_NOT_EXIST").exists())
 
     def test_extra_args_carry_only_the_model(self):
-        self.env["AOE_OMP_MODEL"] = "otari/deepseek/deepseek-v4.1-flash-1017"
+        self.env["AOE_OMP_MODEL"] = "test/model-value"
         result = self.launch()
         self.assertEqual(result.returncode, 0, result.stderr)
         creation = json.loads((self.base / "args.json").read_text())
         extra = creation[creation.index("--extra-args") + 1]
-        self.assertEqual(extra, "--model otari/deepseek/deepseek-v4.1-flash-1017")
+        self.assertEqual(extra, "--model test/model-value")
         self.assertEqual(len((self.base / "sends.log").read_text().splitlines()), 1)
 
     def test_failed_send_reports_task_file_without_retrying_start(self):
