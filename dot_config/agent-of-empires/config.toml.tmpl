@@ -125,8 +125,10 @@ environment = {{ template "tomlValue" $environment }}
 [acp]
 allow_agent_install = false
 allowed_agents = {{ template "tomlValue" (list "omp" "aoe-agent") }}
-# Idle workers hold a structured-view slot, so a pool of finished sessions
-# starves new starts; stop them after half an hour and let a prompt resume them.
+{{- /*
+Idle workers hold a structured-view slot, so a pool of finished sessions
+starves new starts; stop them after half an hour and let a prompt resume them.
+*/}}
 auto_stop_idle_secs = 1800
 compaction_reminder = false
 compaction_reminder_percent = 75
@@ -180,7 +182,7 @@ split_view = false
 [host_hooks]
 before_session = [
 {{- if ne $freebuffModelID "" }}
-    {{ quote $freebuffModelHook }},
+    '''{{ $freebuffModelHook }}''',
 {{- end }}
     '"$HOME/.local/bin/aoe-pr-track"',
 ]
