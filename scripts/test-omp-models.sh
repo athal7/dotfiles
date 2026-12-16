@@ -31,8 +31,13 @@ cat > "$BIN/security" <<'EOF'
 exit 44
 EOF
 chmod +x "$BIN/security"
+cat > "$BIN/spacelift-mcp-url" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' 'https://spacelift.example.test/mcp'
+EOF
+chmod +x "$BIN/spacelift-mcp-url"
 cp "$REPO_ROOT/local.yaml.example" "$DATA"
-chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/omp/agent/mcp.json" > "$EMPTY_MCP"
+PATH="$BIN:$PATH" chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/omp/agent/mcp.json" > "$EMPTY_MCP"
 yq -i '
   .runlayer.bigquery_mcp_url = "https://bigquery.example.test/mcp" |
   .runlayer.pagerduty_mcp_url = "https://pagerduty.example.test/mcp" |
@@ -42,7 +47,7 @@ yq -i '
 PATH="$BIN:$PATH" chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/omp/agent/config.yml" > "$CONFIG"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/agent-of-empires/config.toml" > "$AOE"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.zshenv" > "$ZSHENV"
-chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/omp/agent/mcp.json" > "$MCP"
+PATH="$BIN:$PATH" chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/omp/agent/mcp.json" > "$MCP"
 PLUGIN_INSTALL="$WORK/plugins-aoe.sh"
 chezmoi execute-template -S "$REPO_ROOT" --override-data-file "$DATA" --file "$REPO_ROOT/.chezmoiscripts/run_onchange_after_plugins-aoe.sh.tmpl" > "$PLUGIN_INSTALL"
 chezmoi execute-template -S "$REPO_ROOT" --override-data-file "$DATA" --file "$REPO_ROOT/.chezmoiexternal.toml.tmpl" > "$EXTERNAL"
@@ -97,6 +102,7 @@ check "links the OMP extension the paired AoE plugin ships" "$(grep -Fxc "plugin
 PATH="$MOCK_BIN:$PATH" HOME="$MOCK_HOME" OMP_LOG="$OMP_LOG" bash "$PLUGIN_INSTALL"
 check "relinks the OMP extension on every sync, not just the first" "$(grep -Fxc "plugin install $MOCK_HOME/.config/agent-of-empires/plugins/agent-of-empires.omp/omp-extension" "$OMP_LOG")" 1
 check "omits the retired CQ MCP server" "$(jq '.mcpServers | has("cq")' "$MCP")" false
+check "renders the Spacelift MCP URL at apply time" "$(jq -r '.mcpServers.spacelift.url' "$MCP")" "https://spacelift.example.test/mcp"
 runlayer_mcp_urls=(
   "bigquery https://bigquery.example.test/mcp"
   "pagerduty https://pagerduty.example.test/mcp"
@@ -112,7 +118,7 @@ expected_github_authorization="!printf 'Bearer %s' \"\$(env -u GITHUB_TOKEN -u G
 check "resolves the GitHub token from gh in OMP" "$(jq -r '.mcpServers.github.headers.Authorization' "$MCP")" "$expected_github_authorization"
 check "removes the two Runlayer GitHub connectors" "$(jq -r '[.mcpServers | has("github-orgs"), has("github-other-orgs")] | any' "$MCP")" false
 rendered_runlayer_environment="$(yq -p=toml -o=json '.environment' "$AOE" | jq -r '.[]' | sort | paste -sd ' ' -)"
-check "exports configured Runlayer URLs and the OMP agent directory to AoE sessions" "$rendered_runlayer_environment" "PI_CODING_AGENT_DIR=$HOME/.config/omp/agent RUNLAYER_BIGQUERY_MCP_URL=https://bigquery.example.test/mcp RUNLAYER_PAGERDUTY_MCP_URL=https://pagerduty.example.test/mcp"
+check "exports OMP paths, shell settings, and configured Runlayer URLs to AoE sessions" "$rendered_runlayer_environment" "CARGO_BUILD_JOBS=4 OPENAI_BASE_URL=https://your-gateway.example/v1 PI_CODING_AGENT_DIR=$HOME/.config/omp/agent PI_CONFIG_DIR=.config/omp RUNLAYER_BIGQUERY_MCP_URL=https://bigquery.example.test/mcp RUNLAYER_PAGERDUTY_MCP_URL=https://pagerduty.example.test/mcp SHELL=/bin/zsh XDG_DATA_HOME=$HOME/.local/share"
 if bash -n "$ZSHENV"; then zshenv_valid=true; else zshenv_valid=false; fi
 check "renders a valid shell environment" "$zshenv_valid" true
 rendered_runlayer_shell_variables="$(grep '^export RUNLAYER_.*_MCP_URL=' "$ZSHENV" | cut -d= -f1 | sort | paste -sd ' ' -)"

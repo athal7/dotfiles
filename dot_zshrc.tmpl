@@ -61,17 +61,6 @@ aoe() {
   command aoe "$@"
 }
 
-# Give only OMP its Spacelift MCP URL, not every shell and child process. GitHub
-# credentials stay out: the github MCP resolves its own token from gh's keyring.
-omp() {
-  local spacelift_mcp_url
-  if command -v spacectl >/dev/null 2>&1 && command -v spacelift-mcp-url >/dev/null 2>&1; then
-    spacelift_mcp_url=$(spacelift-mcp-url 2>/dev/null) || spacelift_mcp_url=
-  fi
-  SPACELIFT_MCP_URL="$spacelift_mcp_url" command omp "$@"
-}
-
-
 # plugins
   eval "$(starship init zsh)"
   export DIRENV_LOG_FORMAT=

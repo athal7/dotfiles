@@ -39,6 +39,8 @@ other settings untouched. The hook is a no-op for other agents.
 */ -}}
 {{- $freebuffModelHook := printf "if [ \"$AOE_TOOL\" = freebuff ]; then d=\"${FREEBUFF_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/manicode}\"; mkdir -p \"$d\"; [ -f \"$d/settings.json\" ] || printf \"{}\\n\" > \"$d/settings.json\"; t=$(mktemp \"$d/.settings.XXXXXX\"); jq --arg m '%s' --arg k '%s' '.freebuffModel=$m | if $k == \"\" then del(.[\"freebuffModel\" + \"K\" + \"ey\"]) else .[\"freebuffModel\" + \"K\" + \"ey\"]=$k end' \"$d/settings.json\" > \"$t\" && chmod 600 \"$t\" && mv \"$t\" \"$d/settings.json\" || rm -f \"$t\"; fi" $freebuffModelID $freebuffCatalogRow -}}
 {{- $environment := append $runlayerEnvironment (printf "PI_CODING_AGENT_DIR=%s/.config/omp/agent" .chezmoi.homeDir) -}}
+{{- $environment = append $environment "PI_CONFIG_DIR=.config/omp" -}}
+{{- $environment = append $environment (printf "XDG_DATA_HOME=%s/.local/share" .chezmoi.homeDir) -}}
 {{- /* Bound each session's Rust build: several sessions compile the same crate
 in separate worktrees, and unbounded parallelism saturates every core and
 starves tmux. */ -}}
@@ -157,8 +159,8 @@ model = {{ quote $agentModel }}
 {{- /*
 Structured OMP starts without a model in the create request. Without this
 default, OMP's ACP adapter selects its own fable model instead of the terminal
-`default` role. The before_session hook still supplies PI_CONFIG_DIR, so the
-rest of OMP's role map loads normally.
+`default` role. AoE's static environment supplies PI_CONFIG_DIR, so the rest of
+OMP's role map loads normally.
 */}}
 {{- if ne $ompDefaultModel "" }}
 
@@ -177,7 +179,6 @@ split_view = false
 
 [host_hooks]
 before_session = [
-    'if [ "$AOE_TOOL" = omp ]; then "$HOME/.local/bin/aoe-omp-environment"; fi',
 {{- if ne $freebuffModelID "" }}
     {{ quote $freebuffModelHook }},
 {{- end }}
