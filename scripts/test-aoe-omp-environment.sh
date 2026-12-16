@@ -3,28 +3,26 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-mkdir -p "$WORK/home/.config/direnv/lib" "$WORK/bin"
-cat >"$WORK/home/.config/direnv/lib/keychain.sh" <<'EOF'
-keychain_env() {
-  case "$2" in
-    anthropic_api_key) export "$1=work-anthropic-key" ;;
-    otari_api_key) export "$1=work-otari-key" ;;
-    *) return 1 ;;
-  esac
-}
-EOF
+mkdir -p "$WORK/bin"
 git init -q "$WORK/repo"
 git -C "$WORK/repo" -c user.name=Test -c user.email=test@example.invalid -c core.hooksPath=/dev/null commit -q --allow-empty -m init
 git -C "$WORK/repo" remote add origin https://github.com/work-org/project.git
 git -C "$WORK/repo" worktree add -q -b test "$WORK/tree"
 hook="$ROOT/dot_local/bin/executable_aoe-omp-environment"
 run_hook() { env -i HOME="$WORK/home" PATH="$WORK/bin:/usr/bin:/bin" AOE_TOOL=omp AOE_PROJECT_PATH="$1" "${@:2}" /bin/sh "$hook"; }
+assert_no_provider_keys() {
+  case "$1" in
+    *"ANTHROPIC_API_KEY="*|*"OTARI_API_KEY="*|*"OPENROUTER_API_KEY="*) return 1 ;;
+  esac
+}
 work=$(run_hook "$WORK/tree")
-[[ "$work" == *'ANTHROPIC_API_KEY=work-anthropic-key'* ]]
-[[ "$work" != *'OTARI_API_KEY='* && "$work" != *'OPENROUTER_API_KEY='* ]]
+assert_no_provider_keys "$work"
+[[ "$work" == *'PI_CODING_AGENT_DIR='* ]]
+with_keys=$(env -i HOME="$WORK/home" PATH="$WORK/bin:/usr/bin:/bin" AOE_TOOL=omp AOE_PROJECT_PATH="$WORK/tree" \
+  ANTHROPIC_API_KEY=present OTARI_API_KEY=present /bin/sh "$hook")
+assert_no_provider_keys "$with_keys"
 # A structured session carries the omp tool id while running whichever ACP
-# agent was picked; OMP's keys are for OMP, so a session running another agent
-# gets none of them and keeps its own gateway pair.
+# agent was picked; only a session that runs OMP gets its path setup.
 ln -s "$(command -v jq)" "$WORK/bin/jq"
 mkdir -p "$WORK/home/.config/agent-of-empires/profiles/main"
 cat >"$WORK/home/.config/agent-of-empires/profiles/main/sessions.json" <<'EOF'
@@ -35,14 +33,16 @@ cat >"$WORK/home/.config/agent-of-empires/profiles/main/sessions.json" <<'EOF'
 ]
 EOF
 bundled=$(run_hook "$WORK/tree" AOE_PROFILE=main AOE_SESSION_ID=bundled)
-[[ "$bundled" != *'OTARI_API_KEY='* && "$bundled" != *'ANTHROPIC_API_KEY='* ]]
+assert_no_provider_keys "$bundled"
 for session in structured-omp terminal; do
   out=$(run_hook "$WORK/tree" AOE_PROFILE=main AOE_SESSION_ID=$session)
-  [[ "$out" == *'ANTHROPIC_API_KEY=work-anthropic-key'* && "$out" != *'OTARI_API_KEY='* ]]
+  assert_no_provider_keys "$out"
+  [[ "$out" == *'PI_CODING_AGENT_DIR='* ]]
 done
-# An unknown id, profile or missing store keeps the keys rather than guessing.
+# An unknown id, profile or missing store still gets path setup, never credentials.
 out=$(run_hook "$WORK/tree" AOE_PROFILE=absent AOE_SESSION_ID=bundled)
-[[ "$out" == *'ANTHROPIC_API_KEY=work-anthropic-key'* && "$out" != *'OTARI_API_KEY='* ]]
+assert_no_provider_keys "$out"
+[[ "$out" == *'PI_CODING_AGENT_DIR='* ]]
 primary=$(run_hook "$WORK/repo" PI_CONFIG_FILES=/existing.yml)
 [[ "$primary" != *'PI_CONFIG_FILES='* ]]
 [[ ! -e "$WORK/repo/.omp" ]]

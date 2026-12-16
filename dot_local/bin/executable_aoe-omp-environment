@@ -1,28 +1,18 @@
 #!/bin/sh
-# Emit OMP paths and only its named credentials for AoE sessions.
+# Emit OMP paths for AoE sessions. Provider credentials stay out of the launch environment.
 set -u
 
 [ "${AOE_TOOL:-}" = omp ] || exit 0
 
 # A structured session keeps the omp tool id while running whichever ACP agent
-# was picked, and OMP's provider keys outrank the gateway that agent resolves
-# from its own OPENAI_* pair. Provision them only for a session that runs OMP;
-# an unreadable store or profile leaves the older always-provision behavior.
+# was picked; keep OMP's path setup only for a session that runs OMP.
 session_agent=$(jq -r --arg id "${AOE_SESSION_ID:-}" \
   '.[] | select(.id == $id) | .agent_name // ""' \
   "$HOME/.config/agent-of-empires/profiles/${AOE_PROFILE:-main}/sessions.json" 2>/dev/null | head -1)
 [ -z "$session_agent" ] || [ "$session_agent" = omp ] || exit 0
 
-if [ -r "$HOME/.config/direnv/lib/keychain.sh" ]; then
-  # shellcheck disable=SC1091
-  . "$HOME/.config/direnv/lib/keychain.sh"
-  keychain_env ANTHROPIC_API_KEY anthropic_api_key 2>/dev/null || :
-fi
-
 printf 'PI_CONFIG_DIR=.config/omp\nPI_CODING_AGENT_DIR=%s\nXDG_DATA_HOME=%s\n' \
   "$HOME/.config/omp/agent" "$HOME/.local/share"
-
-[ -z "${ANTHROPIC_API_KEY:-}" ] || printf 'ANTHROPIC_API_KEY=%s\n' "$ANTHROPIC_API_KEY"
 # The github MCP resolves its own token from gh's keyring, so no GITHUB_TOKEN is
 # forwarded into the OMP process or the shells and workers it starts.
 if command -v spacectl >/dev/null 2>&1 && command -v spacelift-mcp-url >/dev/null 2>&1; then
