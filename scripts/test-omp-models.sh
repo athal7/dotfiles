@@ -118,7 +118,7 @@ expected_github_authorization="!printf 'Bearer %s' \"\$(env -u GITHUB_TOKEN -u G
 check "resolves the GitHub token from gh in OMP" "$(jq -r '.mcpServers.github.headers.Authorization' "$MCP")" "$expected_github_authorization"
 check "removes the two Runlayer GitHub connectors" "$(jq -r '[.mcpServers | has("github-orgs"), has("github-other-orgs")] | any' "$MCP")" false
 rendered_runlayer_environment="$(yq -p=toml -o=json '.environment' "$AOE" | jq -r '.[]' | sort | paste -sd ' ' -)"
-check "exports OMP paths, shell settings, and configured Runlayer URLs to AoE sessions" "$rendered_runlayer_environment" "CARGO_BUILD_JOBS=4 OPENAI_BASE_URL=https://your-gateway.example/v1 PI_CODING_AGENT_DIR=$HOME/.config/omp/agent PI_CONFIG_DIR=.config/omp RUNLAYER_BIGQUERY_MCP_URL=https://bigquery.example.test/mcp RUNLAYER_PAGERDUTY_MCP_URL=https://pagerduty.example.test/mcp SHELL=/bin/zsh XDG_DATA_HOME=$HOME/.local/share"
+check "exports OMP paths, shell settings, and configured Runlayer URLs to AoE sessions" "$rendered_runlayer_environment" "AOE_AGENT_MAX_STEPS=200 CARGO_BUILD_JOBS=4 OPENAI_BASE_URL=https://your-gateway.example/v1 PI_CODING_AGENT_DIR=$HOME/.config/omp/agent PI_CONFIG_DIR=.config/omp RUNLAYER_BIGQUERY_MCP_URL=https://bigquery.example.test/mcp RUNLAYER_PAGERDUTY_MCP_URL=https://pagerduty.example.test/mcp SHELL=/bin/zsh XDG_DATA_HOME=$HOME/.local/share"
 if bash -n "$ZSHENV"; then zshenv_valid=true; else zshenv_valid=false; fi
 check "renders a valid shell environment" "$zshenv_valid" true
 rendered_runlayer_shell_variables="$(grep '^export RUNLAYER_.*_MCP_URL=' "$ZSHENV" | cut -d= -f1 | sort | paste -sd ' ' -)"

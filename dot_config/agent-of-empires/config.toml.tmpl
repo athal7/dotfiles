@@ -26,6 +26,7 @@ otherwise.
 */ -}}
 {{- $agentData := dig "aoe_agent" (dict) . -}}
 {{- $agentModel := dig "model" "" $agentData -}}
+{{- $agentMaxSteps := dig "max_steps" 0 $agentData -}}
 {{- $ompRoles := get . "omp_model_roles" | default dict -}}
 {{- $ompDefaultModel := dig "default" "" $ompRoles -}}
 {{- $freebuffModel := get . "freebuff_model" | default dict -}}
@@ -41,6 +42,9 @@ other settings untouched. The hook is a no-op for other agents.
 {{- $environment := append $runlayerEnvironment (printf "PI_CODING_AGENT_DIR=%s/.config/omp/agent" .chezmoi.homeDir) -}}
 {{- $environment = append $environment "PI_CONFIG_DIR=.config/omp" -}}
 {{- $environment = append $environment (printf "XDG_DATA_HOME=%s/.local/share" .chezmoi.homeDir) -}}
+{{- if gt (int $agentMaxSteps) 0 -}}
+{{-   $environment = append $environment (printf "AOE_AGENT_MAX_STEPS=%d" (int $agentMaxSteps)) -}}
+{{- end -}}
 {{- /* Bound each session's Rust build: several sessions compile the same crate
 in separate worktrees, and unbounded parallelism saturates every core and
 starves tmux. */ -}}
