@@ -1,0 +1,21 @@
+{{- /*
+Resolve one MCP header spec. OMP keeps its literal `!command` form and runs it
+at connect time; other consumers either use a literal value or run the command
+at render time. Returns an empty string when the header should be omitted.
+Call with (dict "spec" $headerSpec "allowOmp" true/false).
+*/ -}}
+{{- $spec := .spec -}}
+{{- $value := "" -}}
+{{- if and .allowOmp (hasKey $spec "omp") -}}
+{{/* Never `output` here: that runs at chezmoi render time and would bake the
+     secret into the rendered file. */}}
+{{-   $value = $spec.omp | toString -}}
+{{- else if hasKey $spec "value" -}}
+{{-   $value = $spec.value | toString -}}
+{{- else -}}
+{{-   $value = output "sh" "-c" $spec.cmd | trim -}}
+{{-   if ne $value "" -}}
+{{-     $value = printf $spec.format $value -}}
+{{-   end -}}
+{{- end -}}
+{{- $value -}}

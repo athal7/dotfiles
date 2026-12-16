@@ -10,14 +10,13 @@ fails the whole render when the binary is missing, so the lookup is gated on
 {{- if and (not (eq (dig "profile" "macos" .) "server")) (stat "/opt/homebrew/bin/gh") -}}
 {{-   $gh = "/opt/homebrew/bin/gh" -}}
 {{- end -}}
-{{- $name := "" -}}
-{{- $id := "" -}}
-{{- $login := "" -}}
+{{- $me := dict -}}
 {{- if $gh -}}
-{{-   $name = output "gh" "api" "user" "--jq" ".name" | trim -}}
-{{-   $id = output "gh" "api" "user" "--jq" ".id" | trim -}}
-{{-   $login = output "gh" "api" "user" "--jq" ".login" | trim -}}
+{{-   $me = output "gh" "api" "user" | fromJson -}}
 {{- end -}}
+{{- $name := dig "name" "" $me | default "" | toString | trim -}}
+{{- $id := dig "id" "" $me | default "" | toString | trim -}}
+{{- $login := dig "login" "" $me | default "" | toString | trim -}}
 {{- if not $name }}{{ $name = dig "fullName" "" . }}{{ end -}}
 {{- if not $name }}{{ $name = .chezmoi.username }}{{ end -}}
 {{- $email := printf "%s+%s@users.noreply.github.com" $id $login -}}

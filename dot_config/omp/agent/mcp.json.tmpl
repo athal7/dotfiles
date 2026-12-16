@@ -11,21 +11,9 @@
 {{-     $_ := set $entry "transport" "http" -}}
 {{-     $url := $server.url -}}
 {{-     if kindIs "map" $url -}}
-{{-       if and (hasKey $url "from") (eq (index $url "from") "command") -}}
-{{-         $command := index $url "cmd" -}}
-{{-         $url = output "sh" "-c" (printf "command -v %s >/dev/null 2>&1 && %s 2>/dev/null || true" $command $command) | trim -}}
-{{-         if eq $url "" -}}
-{{-           $skip = true -}}
-{{-         end -}}
-{{-       else -}}
-{{-         $environmentName := index $url "name" -}}
-{{-         $url = printf "${%s}" $environmentName -}}
-{{-         if and (hasPrefix "RUNLAYER_" $environmentName) (hasSuffix "_MCP_URL" $environmentName) (hasKey $ "runlayer") -}}
-{{-           $localKey := printf "%s_mcp_url" (lower (trimSuffix "_MCP_URL" (trimPrefix "RUNLAYER_" $environmentName))) -}}
-{{-           if and (hasKey $.runlayer $localKey) (ne (index $.runlayer $localKey) "") -}}
-{{-             $url = index $.runlayer $localKey -}}
-{{-           end -}}
-{{-         end -}}
+{{-       $url = includeTemplate "mcp-url" (dict "url" $url "root" $) -}}
+{{-       if eq $url "" -}}
+{{-         $skip = true -}}
 {{-       end -}}
 {{-     end -}}
 {{-     if not $skip -}}
@@ -33,20 +21,7 @@
 {{-       if hasKey $server "headers" -}}
 {{-         $headers := dict -}}
 {{-         range $headerName, $headerSpec := $server.headers -}}
-{{-           $value := "" -}}
-{{-           if hasKey $headerSpec "omp" -}}
-{{/* Emit the literal `!command` form; OMP runs it at connect time. Never
-     `output` here: that runs at chezmoi render time and would bake the
-     secret into the rendered file. */}}
-{{-             $value = $headerSpec.omp | toString -}}
-{{-           else if hasKey $headerSpec "value" -}}
-{{-             $value = $headerSpec.value | toString -}}
-{{-           else -}}
-{{-             $value = output "sh" "-c" $headerSpec.cmd | trim -}}
-{{-             if ne $value "" -}}
-{{-               $value = printf $headerSpec.format $value -}}
-{{-             end -}}
-{{-           end -}}
+{{-           $value := includeTemplate "mcp-header" (dict "spec" $headerSpec "allowOmp" true) -}}
 {{-           if ne $value "" -}}
 {{-             $_ := set $headers $headerName $value -}}
 {{-           end -}}

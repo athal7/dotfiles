@@ -3,9 +3,7 @@
 # configuration writes can invalidate a receipt without changing this script.
 set -euo pipefail
 
-{{ template "brewenv" . }}
-export PATH="$HOME/.local/share/mise/shims:$PATH"
-export XDG_CONFIG_HOME="$HOME/.config"
+{{ template "aoe-script-env" . }}
 
 python3 - <<'PY'
 import hashlib

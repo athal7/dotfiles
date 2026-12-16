@@ -23,14 +23,7 @@ or a shell-only variable are omitted rather than written unauthenticated. */}}
 {{-       if and (hasKey $url "from") (eq (index $url "from") "command") -}}
 {{-         $skip = true -}}
 {{-       else -}}
-{{-         $environmentName := index $url "name" -}}
-{{-         $url = printf "${%s}" $environmentName -}}
-{{-         if and (hasPrefix "RUNLAYER_" $environmentName) (hasSuffix "_MCP_URL" $environmentName) (hasKey $ "runlayer") -}}
-{{-           $localKey := printf "%s_mcp_url" (lower (trimSuffix "_MCP_URL" (trimPrefix "RUNLAYER_" $environmentName))) -}}
-{{-           if and (hasKey $.runlayer $localKey) (ne (index $.runlayer $localKey) "") -}}
-{{-             $url = index $.runlayer $localKey -}}
-{{-           end -}}
-{{-         end -}}
+{{-         $url = includeTemplate "mcp-url" (dict "url" $url "root" $) -}}
 {{-       end -}}
 {{-     end -}}
 {{-     if not $skip -}}
@@ -38,15 +31,7 @@ or a shell-only variable are omitted rather than written unauthenticated. */}}
 {{-       $headersComplete := true -}}
 {{-       if hasKey $server "headers" -}}
 {{-         range $headerName, $headerSpec := $server.headers -}}
-{{-           $value := "" -}}
-{{-           if hasKey $headerSpec "value" -}}
-{{-             $value = $headerSpec.value | toString -}}
-{{-           else -}}
-{{-             $value = output "sh" "-c" $headerSpec.cmd | trim -}}
-{{-             if ne $value "" -}}
-{{-               $value = printf $headerSpec.format $value -}}
-{{-             end -}}
-{{-           end -}}
+{{-           $value := includeTemplate "mcp-header" (dict "spec" $headerSpec "allowOmp" false) -}}
 {{-           if and (ne $value "") (not (contains "${" $value)) (not (hasPrefix "!" $value)) -}}
 {{-             $_ := set $headers $headerName $value -}}
 {{-           end -}}

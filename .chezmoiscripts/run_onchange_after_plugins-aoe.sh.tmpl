@@ -3,7 +3,6 @@
 # Rerun triggers (chezmoi reruns run_onchange_* scripts whenever their
 # rendered content changes):
 # aoe_plugins: {{ includeTemplate "aoe-plugin-inventory" . | sha256sum }}
-# aoe_plugins_retired: {{ .packages.aoe_plugins_retired | toJson | sha256sum }}
 {{- range .packages.aoe_plugins }}
 # plugin-present: {{ .id }}={{ if (joinPath $.chezmoi.homeDir ".config/agent-of-empires/plugins" .id | stat) }}1{{ else }}0{{ end }}
 {{- end }}
@@ -14,11 +13,9 @@
 # grants and approved manifest hashes stay in the local AoE configuration.
 set -uo pipefail
 
-{{ template "brewenv" . }}
+{{ template "aoe-script-env" . }}
 # Prepend mise shims so the python3 aoe shells out to for its build step is
 # the repo-managed mise one, not a stray system Python.
-export PATH="$HOME/.local/share/mise/shims:$PATH"
-export XDG_CONFIG_HOME="$HOME/.config"
 
 if ! command -v aoe >/dev/null 2>&1; then
   echo "aoe not found on PATH — skipping aoe plugin install/update" >&2
@@ -29,20 +26,6 @@ if ! command -v python3 >/dev/null 2>&1; then
   echo "python3 not found on PATH — skipping aoe plugin install/update" >&2
   exit 0
 fi
-
-# Ids upstream renamed. Remove the old copy so it does not load beside its
-# replacement; config.toml.tmpl drops the matching settings entry.
-{{ range .packages.aoe_plugins_retired -}}
-if [ -d "$XDG_CONFIG_HOME/agent-of-empires/plugins/{{ .id }}" ]; then
-  echo "removing retired aoe plugin {{ .id }} (replaced by {{ .replaced_by }})..."
-  # uninstall only knows external plugins; a plugin that was dropped into the
-  # directory by hand is listed as local and has to be removed directly.
-  if ! aoe plugin uninstall {{ .id }} < /dev/null 2>/dev/null &&
-    ! rm -rf "$XDG_CONFIG_HOME/agent-of-empires/plugins/{{ .id }}"; then
-    echo "WARN: could not remove retired aoe plugin {{ .id }}" >&2
-  fi
-fi
-{{ end -}}
 
 # Install what is missing and nothing more: aoe updates its own plugins under
 # updates.auto_update_plugins, applying only the updates that need no new

@@ -15,9 +15,7 @@
 # config.toml: {{ include "dot_config/agent-of-empires/config.toml.tmpl" | sha256sum }}
 set -euo pipefail
 
-{{ template "brewenv" . }}
-export PATH="$HOME/.local/share/mise/shims:$PATH"
-export XDG_CONFIG_HOME="$HOME/.config"
+{{ template "aoe-script-env" . }}
 
 python3 - <<'PY'
 import json

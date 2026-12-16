@@ -1,0 +1,23 @@
+{{- /*
+Resolve an MCP server URL spec against chezmoi data. Returns a literal URL, a
+${VAR} placeholder for loaders that expand environment variables, or an empty
+string when a command yields nothing and the server should be omitted.
+Call with (dict "url" $server.url "root" $).
+*/ -}}
+{{- $url := .url -}}
+{{- if kindIs "map" $url -}}
+{{-   if and (hasKey $url "from") (eq (index $url "from") "command") -}}
+{{-     $command := index $url "cmd" -}}
+{{-     $url = output "sh" "-c" (printf "command -v %s >/dev/null 2>&1 && %s 2>/dev/null || true" $command $command) | trim -}}
+{{-   else -}}
+{{-     $environmentName := index $url "name" -}}
+{{-     $url = printf "${%s}" $environmentName -}}
+{{-     if and (hasPrefix "RUNLAYER_" $environmentName) (hasSuffix "_MCP_URL" $environmentName) (hasKey .root "runlayer") -}}
+{{-       $localKey := printf "%s_mcp_url" (lower (trimSuffix "_MCP_URL" (trimPrefix "RUNLAYER_" $environmentName))) -}}
+{{-       if and (hasKey .root.runlayer $localKey) (ne (index .root.runlayer $localKey) "") -}}
+{{-         $url = index .root.runlayer $localKey -}}
+{{-       end -}}
+{{-     end -}}
+{{-   end -}}
+{{- end -}}
+{{- $url -}}

@@ -105,10 +105,6 @@ custom = "retained"
 manifest_hash = "sha256:second"
 capabilities = ["fs.read"]
 granted_at = "2026-01-02T00:00:00Z"
-[plugins."community.linear".grant]
-manifest_hash = "sha256:third"
-capabilities = ["fs.read"]
-granted_at = "2026-01-03T00:00:00Z"
 [plugins."local.example".settings]
 custom = "untouched"
 ''')
@@ -118,8 +114,6 @@ custom = "untouched"
         for plugin in ('agent-of-empires.github', 'agent-of-empires.linear'):
             self.assertEqual(plugins[plugin]['grant'], before[plugin]['grant'])
         self.assertEqual(plugins['local.example'], before['local.example'])
-        # Retired inventory ids are dropped, not kept as local plugins.
-        self.assertNotIn('community.linear', plugins)
 
 
 if __name__ == '__main__':

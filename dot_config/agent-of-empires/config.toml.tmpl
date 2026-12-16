@@ -316,48 +316,38 @@ them.
   "enabled" true -}}
 {{- $cronSettings := dict "jobs" (list $maintenanceJob) -}}
 {{- $cronExisting := dict -}}
-{{- $retiredPlugins := dict -}}
-{{- range .packages.aoe_plugins_retired -}}
-{{-   $_ := set $retiredPlugins .id .replaced_by -}}
-{{- end -}}
 {{- $configPath := joinPath .chezmoi.homeDir ".config/agent-of-empires/config.toml" -}}
+{{- $existing := dict -}}
 {{- if stat $configPath -}}
-{{-   $existing := include $configPath | fromToml -}}
-{{-   range $id, $plugin := (dig "plugins" (dict) $existing) -}}
-{{-     if hasKey $retiredPlugins $id -}}
-{{- /* Upstream renamed this plugin into the namespace its replacement
-            claims; drop the entry instead of preserving it as a local plugin,
-            or both load. */ -}}
-{{-     else if hasKey $plugins $id -}}
-{{-       if hasKey $plugin "grant" -}}
-{{-         $_ := set (index $plugins $id) "grant" $plugin.grant -}}
-{{-       end -}}
-{{-       if hasKey $plugin "settings" -}}
-{{-         if eq $id "agent-of-empires.linear" -}}
-{{-           $linearSettings = mergeOverwrite (deepCopy $plugin.settings) $linearSettings -}}
-{{-         else if eq $id "agent-of-empires.github" -}}
-{{-         else if eq $id "agent-of-empires.cron" -}}
-{{-           $cronExisting = deepCopy $plugin.settings -}}
-{{-         else -}}
-{{-           $_ := set (index $plugins $id) "settings" $plugin.settings -}}
-{{-         end -}}
-{{-       end -}}
-{{-       if eq $id "agent-of-empires.github" -}}
-{{-         range $login := regexSplit "[,[:space:]]+" (dig "settings" "ignored_commenters" "" $plugin) -1 -}}
-{{-           $bot := $login | trim | lower | trimSuffix "[bot]" -}}
-{{-           if ne $bot "" }}{{ $ignoredCommenters = append $ignoredCommenters $bot }}{{ end -}}
-{{-         end -}}
-{{-       end -}}
-{{-     else -}}
-{{-       $_ := set $plugins $id $plugin -}}
+{{-   $existing = include $configPath | fromToml -}}
+{{- end -}}
+{{- range $id, $plugin := (dig "plugins" (dict) $existing) -}}
+{{-   if hasKey $plugins $id -}}
+{{-     if hasKey $plugin "grant" -}}
+{{-       $_ := set (index $plugins $id) "grant" $plugin.grant -}}
 {{-     end -}}
+{{-     if hasKey $plugin "settings" -}}
+{{-       if eq $id "agent-of-empires.linear" -}}
+{{-         $linearSettings = mergeOverwrite (deepCopy $plugin.settings) $linearSettings -}}
+{{-       else if eq $id "agent-of-empires.github" -}}
+{{-       else if eq $id "agent-of-empires.cron" -}}
+{{-         $cronExisting = deepCopy $plugin.settings -}}
+{{-       else -}}
+{{-         $_ := set (index $plugins $id) "settings" $plugin.settings -}}
+{{-       end -}}
+{{-     end -}}
+{{-     if eq $id "agent-of-empires.github" -}}
+{{-       range $login := regexSplit "[,[:space:]]+" (dig "settings" "ignored_commenters" "" $plugin) -1 -}}
+{{-         $bot := $login | trim | lower | trimSuffix "[bot]" -}}
+{{-         if ne $bot "" }}{{ $ignoredCommenters = append $ignoredCommenters $bot }}{{ end -}}
+{{-       end -}}
+{{-     end -}}
+{{-   else -}}
+{{-     $_ := set $plugins $id $plugin -}}
 {{-   end -}}
 {{- end -}}
 {{- $_ := set (index $plugins "agent-of-empires.linear") "settings" $linearSettings -}}
-{{- $githubSettings := dict -}}
-{{- if stat $configPath -}}
-{{-   $githubSettings = deepCopy (dig "plugins" "agent-of-empires.github" "settings" (dict) (include $configPath | fromToml)) -}}
-{{- end -}}
+{{- $githubSettings := deepCopy (dig "plugins" "agent-of-empires.github" "settings" (dict) $existing) -}}
 {{- $githubDefaults := dict "ci_required_checks_only" true "dense_row_badge_glyphs" true "ignore_bot_approval_recommendations" true "include_snoozed_sessions" true "ignored_commenters" ($ignoredCommenters | uniq | sortAlpha | join ", ") -}}
 {{- if ne $suggestionOrgs "" -}}
 {{-   $_ := set $githubDefaults "suggestion_organizations" $suggestionOrgs -}}

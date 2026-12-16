@@ -108,9 +108,7 @@ packages:
     # v2.4.0 ships the one-character row-badge marks (dense_row_badge_glyphs).
     - source: "gh:agent-of-empires/plugin-github"
       id: "agent-of-empires.github"
-    # Featured as of the aoe 1.24.0 index, so the renamed manifest installs. It
-    # replaced the pinned community.linear install; that id is retired in the
-    # plugin sync script and its settings carry over in config.toml.tmpl.
+    # Featured as of the aoe 1.24.0 index, so the managed manifest installs.
     - source: "gh:agent-of-empires/plugin-linear"
       id: "agent-of-empires.linear"
     # Owns the weekday maintenance schedule that was a launchd job. Installing or
@@ -142,17 +140,6 @@ packages:
     - source: "gh:agent-of-empires/plugin-omp"
       id: "agent-of-empires.omp"
       omp_extension: "omp-extension"
-
-  # AoE plugin ids upstream renamed. The sync script uninstalls each one so it
-  # stops loading beside its replacement, and config.toml.tmpl drops its
-  # settings entry instead of preserving it as a local plugin.
-  aoe_plugins_retired:
-    - id: "community.linear"
-      replaced_by: "agent-of-empires.linear"
-    - id: "dev.example.aoe-freebuf"
-      replaced_by: "agent-of-empires.aoe-freebuf"
-    - id: "omp.agent-of-empires"
-      replaced_by: "agent-of-empires.omp"
 
   casks:
     - name: firefox
