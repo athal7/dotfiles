@@ -17,14 +17,12 @@ if [ -r "$HOME/.config/direnv/lib/keychain.sh" ]; then
   # shellcheck disable=SC1091
   . "$HOME/.config/direnv/lib/keychain.sh"
   keychain_env ANTHROPIC_API_KEY anthropic_api_key 2>/dev/null || :
-  keychain_env OTARI_API_KEY otari_api_key 2>/dev/null || :
 fi
 
 printf 'PI_CONFIG_DIR=.config/omp\nPI_CODING_AGENT_DIR=%s\nXDG_DATA_HOME=%s\n' \
   "$HOME/.config/omp/agent" "$HOME/.local/share"
 
 [ -z "${ANTHROPIC_API_KEY:-}" ] || printf 'ANTHROPIC_API_KEY=%s\n' "$ANTHROPIC_API_KEY"
-[ -z "${OTARI_API_KEY:-}" ] || printf 'OTARI_API_KEY=%s\n' "$OTARI_API_KEY"
 # The github MCP resolves its own token from gh's keyring, so no GITHUB_TOKEN is
 # forwarded into the OMP process or the shells and workers it starts.
 if command -v spacectl >/dev/null 2>&1 && command -v spacelift-mcp-url >/dev/null 2>&1; then

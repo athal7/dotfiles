@@ -20,8 +20,8 @@ git -C "$WORK/repo" worktree add -q -b test "$WORK/tree"
 hook="$ROOT/dot_local/bin/executable_aoe-omp-environment"
 run_hook() { env -i HOME="$WORK/home" PATH="$WORK/bin:/usr/bin:/bin" AOE_TOOL=omp AOE_PROJECT_PATH="$1" "${@:2}" /bin/sh "$hook"; }
 work=$(run_hook "$WORK/tree")
-[[ "$work" == *'ANTHROPIC_API_KEY=work-anthropic-key'* && "$work" == *'OTARI_API_KEY=work-otari-key'* ]]
-[[ "$work" != *'OPENROUTER_API_KEY='* ]]
+[[ "$work" == *'ANTHROPIC_API_KEY=work-anthropic-key'* ]]
+[[ "$work" != *'OTARI_API_KEY='* && "$work" != *'OPENROUTER_API_KEY='* ]]
 # A structured session carries the omp tool id while running whichever ACP
 # agent was picked; OMP's keys are for OMP, so a session running another agent
 # gets none of them and keeps its own gateway pair.
@@ -38,11 +38,11 @@ bundled=$(run_hook "$WORK/tree" AOE_PROFILE=main AOE_SESSION_ID=bundled)
 [[ "$bundled" != *'OTARI_API_KEY='* && "$bundled" != *'ANTHROPIC_API_KEY='* ]]
 for session in structured-omp terminal; do
   out=$(run_hook "$WORK/tree" AOE_PROFILE=main AOE_SESSION_ID=$session)
-  [[ "$out" == *'OTARI_API_KEY=work-otari-key'* ]]
+  [[ "$out" == *'ANTHROPIC_API_KEY=work-anthropic-key'* && "$out" != *'OTARI_API_KEY='* ]]
 done
 # An unknown id, profile or missing store keeps the keys rather than guessing.
 out=$(run_hook "$WORK/tree" AOE_PROFILE=absent AOE_SESSION_ID=bundled)
-[[ "$out" == *'OTARI_API_KEY=work-otari-key'* ]]
+[[ "$out" == *'ANTHROPIC_API_KEY=work-anthropic-key'* && "$out" != *'OTARI_API_KEY='* ]]
 primary=$(run_hook "$WORK/repo" PI_CONFIG_FILES=/existing.yml)
 [[ "$primary" != *'PI_CONFIG_FILES='* ]]
 [[ ! -e "$WORK/repo/.omp" ]]
