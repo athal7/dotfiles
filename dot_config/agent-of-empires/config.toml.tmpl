@@ -129,6 +129,7 @@ environment = {{ template "tomlValue" $environment }}
 [acp]
 allow_agent_install = false
 allowed_agents = {{ template "tomlValue" (list "omp" "aoe-agent") }}
+auto_install_adapters = true
 {{- /*
 Idle workers hold a structured-view slot, so a pool of finished sessions
 starves new starts; stop them after half an hour and let a prompt resume them.
@@ -184,8 +185,6 @@ split_view = false
 [hooks]
 
 [host_hooks]
-before_session = []
-before_start = []
 
 {{- /*
 `activate` opens the selected terminal session using `default_attach_mode`
@@ -197,7 +196,6 @@ keys without fighting the attach-mode migration.
 [keybinds]
 activate = ["Tab"]
 activate-alt = ["Enter"]
-toggle-needs-you = ["w"]
 
 [logging]
 default_level = "info"
@@ -516,10 +514,12 @@ auto_open_plugin_panes = false
 auto_open_terminal_pane = false
 mobile_key_bar = "always"
 notifications_enabled = true
+notify_muted_plugins = []
 notify_on_error = true
 notify_on_idle = true
 notify_on_waiting = true
 notify_on_wake_fire = true
+notify_wait_for_response_secs = 10
 
 [worktree]
 auto_cleanup = true
