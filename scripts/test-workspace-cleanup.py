@@ -5,6 +5,7 @@ import contextlib
 import importlib.machinery
 import importlib.util
 import io
+import json
 from types import SimpleNamespace
 import os
 from pathlib import Path
@@ -417,6 +418,85 @@ class KacheCacheCleanupTest(unittest.TestCase):
         run_mock.assert_not_called()
 
 
+class CbmIndexCleanupTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.missing = self.root / "missing"
+        self.existing = self.root / "existing"
+        self.existing.mkdir()
+        self.file = self.root / "replacement"
+        self.file.write_text("not a directory")
+        self.denied = self.root / "denied"
+
+    def test_dry_run_and_apply_preserve_directories_and_uninspectable_roots(self):
+        page = {
+            "projects": [
+                {"name": "missing", "root_path": str(self.missing)},
+                {"name": "existing", "root_path": str(self.existing)},
+                {"name": "replacement", "root_path": str(self.file)},
+                {"name": "denied", "root_path": str(self.denied)},
+            ],
+            "has_more": False,
+        }
+        deleted = []
+
+        def fake_run(*args, check=True):
+            if args[:3] == ("codebase-memory-mcp", "cli", "list_projects"):
+                return SimpleNamespace(stdout=json.dumps(page))
+            deleted.append(args)
+            return SimpleNamespace(returncode=0, stderr="")
+
+        original_stat = Path.stat
+
+        def path_stat(path, *args, **kwargs):
+            if path == self.denied:
+                raise PermissionError("denied")
+            return original_stat(path, *args, **kwargs)
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with patch.object(cleanup.shutil, "which", return_value="/usr/local/bin/codebase-memory-mcp"), \
+             patch.object(cleanup, "run", side_effect=fake_run), \
+             patch.object(Path, "stat", path_stat), \
+             contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            cleanup.codebase_memory_indexes(True)
+            cleanup.codebase_memory_indexes(False)
+
+        self.assertIn(f"CBM index (root is missing or not a directory): {self.missing}", stdout.getvalue())
+        self.assertIn(f"CBM index (root is missing or not a directory): {self.file}", stdout.getvalue())
+        self.assertNotIn(str(self.existing), stdout.getvalue())
+        self.assertIn(f"Preserving CBM index {self.denied}: cannot inspect root: denied", stderr.getvalue())
+        self.assertEqual(
+            deleted,
+            [
+                ("codebase-memory-mcp", "cli", "delete_project", "--project", "missing"),
+                ("codebase-memory-mcp", "cli", "delete_project", "--project", "replacement"),
+            ],
+        )
+
+    def test_missing_binary_is_skipped_without_running_commands(self):
+        with patch.object(cleanup.shutil, "which", return_value=None), \
+             patch.object(cleanup, "run") as run_mock:
+            cleanup.codebase_memory_indexes(False)
+        run_mock.assert_not_called()
+
+    def test_non_advancing_pagination_aborts_before_deletion(self):
+        page = {
+            "projects": [{"name": "missing", "root_path": str(self.missing)}],
+            "has_more": True,
+            "next_offset": 0,
+        }
+        stderr = io.StringIO()
+        with patch.object(cleanup.shutil, "which", return_value="/usr/local/bin/codebase-memory-mcp"), \
+             patch.object(cleanup, "run", return_value=SimpleNamespace(stdout=json.dumps(page))) as run_mock, \
+             contextlib.redirect_stderr(stderr):
+            cleanup.codebase_memory_indexes(False)
+        self.assertIn("project pagination did not advance", stderr.getvalue())
+        run_mock.assert_called_once()
+
+
 class CleanupCommandTest(unittest.TestCase):
     def test_database_cleanup_requires_explicit_opt_in(self):
         with tempfile.TemporaryDirectory() as home, \
@@ -424,6 +504,7 @@ class CleanupCommandTest(unittest.TestCase):
              patch.object(cleanup, "CODE", Path(home)), \
              patch.object(cleanup, "worktrees") as worktrees, \
              patch.object(cleanup, "tmp_entries") as tmp_entries, \
+             patch.object(cleanup, "codebase_memory_indexes") as codebase_memory, \
              patch.object(cleanup, "kache_targets") as kache_targets, \
              patch.object(cleanup, "kache_cache") as kache_cache, \
              patch.object(cleanup, "chrome_clones") as clones, \
@@ -433,6 +514,7 @@ class CleanupCommandTest(unittest.TestCase):
             cleanup.main()
             worktrees.assert_called_once_with(False)
             tmp_entries.assert_called_once_with(False)
+            codebase_memory.assert_called_once_with(False)
             kache_targets.assert_called_once_with(False)
             kache_cache.assert_called_once_with(False)
             clones.assert_called_once_with(False)
@@ -440,6 +522,7 @@ class CleanupCommandTest(unittest.TestCase):
             with patch("sys.argv", ["workspace-cleanup", "--database-only", "--apply"]):
                 cleanup.main()
             tmp_entries.assert_called_once_with(False)
+            codebase_memory.assert_called_once_with(False)
             kache_targets.assert_called_once_with(False)
             kache_cache.assert_called_once_with(False)
             databases.assert_called_once_with(False)

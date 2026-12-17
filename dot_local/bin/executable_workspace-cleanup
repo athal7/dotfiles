@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reclaim unused worktrees, stale ~/tmp scratch entries, pressure-triggered Kache targets and cache, and stale Chrome signing clones; report remaining build output."""
+"""Reclaim unused worktrees, missing-root CBM indexes, stale ~/tmp scratch entries, pressure-triggered Kache targets and cache, and stale Chrome signing clones; report remaining build output."""
 
 import argparse
 import fcntl
@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -309,11 +310,74 @@ def tmp_entries(dry_run):
         except OSError as error:
             print(f"Cannot remove {path}: {error}", file=sys.stderr)
 
+def codebase_memory_indexes(dry_run):
+    """Delete CBM indexes whose local root has disappeared.
+
+    List every page before deleting so pagination cannot shift under the
+    deletion loop. A directory root that still exists or cannot be inspected
+    keeps its index.
+    """
+    if shutil.which("codebase-memory-mcp") is None:
+        return
+    projects = []
+    offset = 0
+    try:
+        for _ in range(100):
+            result = run(
+                "codebase-memory-mcp", "cli", "list_projects",
+                "--format", "json", "--limit", "100", "--offset", str(offset),
+            )
+            page = json.loads(result.stdout)
+            projects.extend(page["projects"])
+            if not page["has_more"]:
+                break
+            next_offset = page.get("next_offset")
+            if type(next_offset) is not int or next_offset <= offset:
+                raise ValueError("project pagination did not advance")
+            offset = next_offset
+        else:
+            raise ValueError("project pagination exceeded 100 pages")
+    except (
+        OSError,
+        subprocess.CalledProcessError,
+        ValueError,
+        KeyError,
+        TypeError,
+    ) as error:
+        print(f"Skipping CBM indexes: cannot list projects: {error}", file=sys.stderr)
+        return
+
+    for project in projects:
+        root = Path(project["root_path"])
+        try:
+            metadata = root.stat()
+        except FileNotFoundError:
+            pass
+        except OSError as error:
+            print(f"Preserving CBM index {root}: cannot inspect root: {error}", file=sys.stderr)
+            continue
+        else:
+            if stat.S_ISDIR(metadata.st_mode):
+                continue
+        print(f"CBM index (root is missing or not a directory): {root}")
+        if dry_run:
+            continue
+        try:
+            removed = run(
+                "codebase-memory-mcp", "cli", "delete_project",
+                "--project", project["name"], check=False,
+            )
+        except OSError as error:
+            print(f"Cannot remove CBM index {root}: {error}", file=sys.stderr)
+            continue
+        if removed.returncode:
+            print(f"Cannot remove CBM index {root}: {removed.stderr.strip()}", file=sys.stderr)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="remove eligible resources (default: dry-run)")
-    parser.add_argument("--database-only", action="store_true", help="explicitly opt into database cleanup; skip worktrees, ~/tmp entries, Kache targets and cache, and Chrome clones")
+    parser.add_argument("--database-only", action="store_true", help="explicitly opt into database cleanup; skip worktrees, CBM indexes, ~/tmp entries, Kache targets and cache, and Chrome clones")
     args = parser.parse_args()
     state = Path.home() / ".local/state"
     state.mkdir(parents=True, exist_ok=True)
@@ -327,6 +391,7 @@ def main():
             before = shutil.disk_usage(CODE).free
             print(f"Free space before: {before / 1024**3:.1f} GiB; pressure trigger: 100 GiB; recovery goal: 150 GiB")
             worktrees(not args.apply)
+            codebase_memory_indexes(not args.apply)
             tmp_entries(not args.apply)
             kache_targets(not args.apply)
             kache_cache(not args.apply)
