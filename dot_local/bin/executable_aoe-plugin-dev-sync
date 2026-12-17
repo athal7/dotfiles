@@ -22,6 +22,10 @@ export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 # Never start a daemon from a timer; an update needs one to reload the worker.
 export AOE_NO_AUTOSTART=1
 
+# A deleted cwd makes the daemon's plugin build resolver fail to locate tools
+# such as python3. Keep this script and the daemon it restarts in a stable dir.
+cd "$HOME" 2>/dev/null || cd / || exit 1
+
 AOE="${AOE_BIN:-$(command -v aoe || true)}"
 if [ -z "$AOE" ]; then
   echo "aoe is not on PATH; nothing to sync"
@@ -32,6 +36,28 @@ PLUGINS="${XDG_CONFIG_HOME}/agent-of-empires/plugins"
 MAP="${XDG_CONFIG_HOME}/aoe-plugin-dev-sync/sources"
 STAMP_NAME="dev-source-commit"
 status=0
+
+aoe_update() {
+  id="$1"
+  out="$("$AOE" plugin update "$id" --yes 2>&1)"
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    return 0
+  fi
+  case "$out" in
+    *'was not found on PATH'*)
+      # The running daemon may have been started in a deleted worktree. Restart
+      # it from $HOME so worker program lookups resolve, then retry once.
+      if "$AOE" serve --restart >/dev/null 2>&1; then
+        out="$("$AOE" plugin update "$id" --yes 2>&1)"
+        rc=$?
+      fi
+      ;;
+  esac
+  [ "$rc" -eq 0 ] && return 0
+  printf '%s\n' "$out" >&2
+  return 1
+}
 
 if ! "$AOE" plugin list >/dev/null 2>&1; then
   echo "no aoe daemon reachable; skipped"
@@ -78,11 +104,27 @@ if [ -f "$MAP" ]; then
       [ -d "$checkout" ] || continue
       printf '%s\n' "$installed" | grep -qxF "$id" && continue
       echo "installing ${id} as a dev plugin from ${checkout}"
-      if stage "$checkout" "${STAGING}/${id}" &&
-        "$AOE" plugin install --dev "${STAGING}/${id}" --yes >/dev/null 2>&1; then
-        echo "installed ${id}"
+      if stage "$checkout" "${STAGING}/${id}"; then
+        out="$("$AOE" plugin install --dev "${STAGING}/${id}" --yes 2>&1)"
+        rc=$?
+        if [ "$rc" -ne 0 ]; then
+          case "$out" in
+            *'was not found on PATH'*)
+              if "$AOE" serve --restart >/dev/null 2>&1; then
+                out="$("$AOE" plugin install --dev "${STAGING}/${id}" --yes 2>&1)"
+                rc=$?
+              fi
+              ;;
+          esac
+        fi
+        if [ "$rc" -eq 0 ]; then
+          echo "installed ${id}"
+        else
+          printf '%s\n' "$out" >&2
+          echo "WARN: install of ${id} failed; will retry on the next run" >&2
+        fi
       else
-        echo "WARN: install of ${id} failed; will retry on the next run" >&2
+        echo "WARN: could not stage ${id} from ${checkout}; will retry on the next run" >&2
       fi
     done || status=1
 fi
@@ -113,7 +155,7 @@ for id in $("$AOE" plugin list 2>/dev/null | awk 'NR > 1 && $3 == "dev" { print 
   fi
 
   echo "updating ${id} from ${src} at ${short}"
-  if "$AOE" plugin update "$id" --yes >/dev/null 2>&1; then
+  if aoe_update "$id"; then
     mkdir -p "$(dirname "$stamp_file")" && printf '%s\n' "$head" >"$stamp_file"
     echo "updated ${id}"
   else

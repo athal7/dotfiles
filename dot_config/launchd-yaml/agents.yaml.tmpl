@@ -71,6 +71,7 @@ launchagents:
     Label: com.$USER.aoe-plugin-dev-sync
     ProgramArguments:
       - $HOME/.local/bin/aoe-plugin-dev-sync
+    WorkingDirectory: $HOME
     StartInterval: 900
     StandardOutPath: $HOME/Library/Logs/aoe-plugin-dev-sync.log
     StandardErrorPath: $HOME/Library/Logs/aoe-plugin-dev-sync.error.log
@@ -81,6 +82,7 @@ launchagents:
     Label: com.$USER.aoe-core-dev-sync
     ProgramArguments:
       - $HOME/.local/bin/aoe-core-dev-sync
+    WorkingDirectory: $HOME
     StartInterval: 3600
     StandardOutPath: $HOME/Library/Logs/aoe-core-dev-sync.log
     StandardErrorPath: $HOME/Library/Logs/aoe-core-dev-sync.error.log

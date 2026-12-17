@@ -19,7 +19,11 @@ CARGO_PROFILE="dev-release"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/aoe-core-dev-sync"
 LOG="${HOME}/Library/Logs/aoe-core-dev-sync.build.log"
 
-# A timer must never start a daemon; this script only stops the running one.
+# Never run from a deleted checkout or worktree: a missing cwd makes child
+# process setup fail, including the plugin build steps and daemon restarts.
+cd "$HOME" 2>/dev/null || cd / || exit 1
+
+# A timer must never start a daemon; this script only restarts a running one.
 export AOE_NO_AUTOSTART=1
 
 [ -d "$SRC" ] || { echo "core checkout $SRC not found; nothing to sync"; exit 0; }
@@ -40,7 +44,38 @@ short="$(printf '%s' "$head" | cut -c1-8)"
 mkdir -p "$STATE" || exit 1
 stamp_file="$STATE/installed-commit"
 stamp="$(cat "$stamp_file" 2>/dev/null || true)"
-[ "$head" = "$stamp" ] && exit 0
+sha_file="$STATE/installed-sha"
+
+sha256() {
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" 2>/dev/null | awk '{print $1}'
+  elif command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" 2>/dev/null | awk '{print $1}'
+  fi
+}
+
+# `aoe update` replaces ~/.local/bin/aoe with a release binary without moving
+# the recorded commit stamp. Compare the installed binary with the build
+# artifact (and the recorded SHA) so a replaced binary is reinstalled too.
+built="$SRC/target/$CARGO_PROFILE/aoe"
+dest_sha=""
+[ -x "$DEST" ] && dest_sha="$(sha256 "$DEST")"
+artifact_sha=""
+[ -x "$built" ] && artifact_sha="$(sha256 "$built")"
+stamp_sha="$(cat "$sha_file" 2>/dev/null || true)"
+artifact_matches=0
+[ -n "$artifact_sha" ] && [ "$dest_sha" = "$artifact_sha" ] && artifact_matches=1
+stamp_matches=0
+[ -n "$dest_sha" ] && [ "$dest_sha" = "$stamp_sha" ] && stamp_matches=1
+if [ "$head" = "$stamp" ]; then
+  if [ -n "$artifact_sha" ] && [ "$artifact_matches" = 1 ]; then
+    exit 0
+  fi
+  if [ -z "$artifact_sha" ] && [ "$stamp_matches" = 1 ]; then
+    exit 0
+  fi
+  echo "$DEST does not match the build from $short; reinstalling"
+fi
 
 # One build at a time: two cargo runs on one tree fight over the target dir.
 if ! mkdir "$STATE/lock" 2>/dev/null; then
@@ -56,7 +91,6 @@ if ! (cd "$SRC" && cargo build --profile "$CARGO_PROFILE" --features web --bin a
   exit 1
 fi
 
-built="$SRC/target/$CARGO_PROFILE/aoe"
 [ -x "$built" ] || { echo "WARN: $built is missing after the build" >&2; exit 1; }
 
 tmp="$DEST.new.$$"
@@ -78,14 +112,16 @@ if ! mv "$tmp" "$DEST"; then
   exit 1
 fi
 printf '%s\n' "$head" >"$stamp_file"
+sha256 "$DEST" >"$sha_file"
 echo "installed $DEST from $short"
 
-# The daemon runs the old image until it restarts; the next aoe command starts
-# the new binary.
-if "$DEST" serve --stop >/dev/null 2>&1; then
-  echo "stopped the daemon; the next aoe command starts the new build"
+# Restart rather than stop: `serve --stop` drops the tailscale serve route,
+# while `--restart` replays the recorded launch (tailnet, port, profile) using
+# the new binary. It starts nothing when no daemon is running.
+if "$DEST" serve --restart >>"$LOG" 2>&1; then
+  echo "restarted the daemon on the new build"
 else
-  echo "no daemon to stop"
+  echo "no daemon to restart (or restart failed; see $LOG); the next aoe command starts the new build"
 fi
 
 exit 0

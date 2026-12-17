@@ -133,10 +133,8 @@ packages:
       id: "agent-of-empires.kanban"
     # Paired OMP integration: its manifest gates which OMP releases may reply
     # through AoE, so a stale copy silently disables the approval dialog.
-    # v0.6.1+ bridges OMP 19 through ctx.resolveToolApproval. The API 39 line
-    # is not installable on AoE 1.28, whose featured index still pins 0.6.0;
-    # this host uses aoe_dev_plugins to install the API 21 v0.6.1 tag until a
-    # host release accepts the newer plugin API.
+    # v0.6.1+ bridges OMP 19 through ctx.resolveToolApproval. A local checkout
+    # can override the release through aoe_dev_plugins in local.yaml.
     - source: "gh:agent-of-empires/plugin-omp"
       id: "agent-of-empires.omp"
       omp_extension: "omp-extension"
