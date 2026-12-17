@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reclaim worktrees no AOE session is using, pressure-triggered Kache targets and cache, and stale Chrome signing clones; report remaining build output."""
+"""Reclaim unused worktrees, stale ~/tmp scratch entries, pressure-triggered Kache targets and cache, and stale Chrome signing clones; report remaining build output."""
 
 import argparse
 import fcntl
@@ -19,6 +19,7 @@ TARGET_PRESSURE_STALE_DAYS = 2
 TARGET_PRESSURE_MIN_FREE_BYTES = 100 * 1024**3
 TARGET_PRESSURE_GOAL_BYTES = 150 * 1024**3
 CHROME_CLONE_STALE_SECONDS = 24 * 60 * 60
+TMP_STALE_DAYS = 7
 
 
 def run(*args, check=True):
@@ -37,14 +38,15 @@ def active_sessions():
     return {str(Path(entry["path"]).resolve()) for entry in json.loads(result.stdout) if entry.get("path")}
 
 
-def worktree_is_idle(path):
+def path_is_idle(path, kind):
+    args = ["/usr/sbin/lsof", "-nP", "+D", str(path)] if path.is_dir() else ["/usr/sbin/lsof", "-nP", str(path)]
     try:
-        opened = run("/usr/sbin/lsof", "-nP", "+D", str(path), check=False)
+        opened = run(*args, check=False)
     except OSError as error:
-        print(f"Skipping {path}: cannot check for active use: {error}", file=sys.stderr)
+        print(f"Skipping {kind} {path}: cannot check for active use: {error}", file=sys.stderr)
         return False
     if opened.returncode not in (0, 1) or opened.stdout.strip() or opened.stderr.strip():
-        print(f"Skipping {path}: cannot establish that the worktree is unused", file=sys.stderr)
+        print(f"Skipping {kind} {path}: cannot establish that it is unused", file=sys.stderr)
         return False
     return True
 
@@ -126,12 +128,12 @@ def worktrees(dry_run):
                             if pressure and usage.free >= TARGET_PRESSURE_GOAL_BYTES:
                                 continue
                             recent = run("find", str(target), "-mtime", f"-{stale_days}", "-print", "-quit", check=False)
-                            if not recent.returncode and not recent.stdout and worktree_is_idle(path):
+                            if not recent.returncode and not recent.stdout and path_is_idle(path, "worktree"):
                                 print(f"build artifacts (manual review only): {target}")
 
             if registered:
                 continue
-            if not worktree_is_idle(path):
+            if not path_is_idle(path, "worktree"):
                 continue
             lost = [name for name, present in (("unmerged commits", not merged), ("uncommitted files", dirty)) if present]
             loss = f"; discarding {', '.join(lost)}" if lost else ""
@@ -257,10 +259,61 @@ def chrome_clones(dry_run):
                 print(f"Cannot remove {path}: {error}", file=sys.stderr)
 
 
+def newest_mtime(path):
+    try:
+        newest = path.lstat().st_mtime
+        if path.is_symlink() or not path.is_dir():
+            return newest
+        pending = [path]
+        while pending:
+            directory = pending.pop()
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    newest = max(newest, entry.stat(follow_symlinks=False).st_mtime)
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(Path(entry.path))
+        return newest
+    except OSError as error:
+        print(f"Skipping temporary entry {path}: cannot inspect contents: {error}", file=sys.stderr)
+        return None
+
+
+def tmp_entries(dry_run):
+    root = Path.home() / "tmp"
+    if root.is_symlink() or not root.is_dir():
+        return
+    cutoff = time.time() - TMP_STALE_DAYS * 24 * 60 * 60
+    try:
+        entries = list(root.iterdir())
+    except OSError as error:
+        print(f"Skipping temporary entries: cannot inspect {root}: {error}", file=sys.stderr)
+        return
+    candidates = []
+    for path in entries:
+        if path.is_symlink() or not (path.is_file() or path.is_dir()):
+            continue
+        mtime = newest_mtime(path)
+        if mtime is not None and mtime <= cutoff:
+            candidates.append(path)
+    for path in sorted(candidates):
+        if not path_is_idle(path, "temporary entry"):
+            continue
+        print(f"stale temporary entry: {path}")
+        if dry_run:
+            continue
+        try:
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+        except OSError as error:
+            print(f"Cannot remove {path}: {error}", file=sys.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="remove eligible resources (default: dry-run)")
-    parser.add_argument("--database-only", action="store_true", help="explicitly opt into database cleanup; skip worktrees, Kache targets and cache, and Chrome clones")
+    parser.add_argument("--database-only", action="store_true", help="explicitly opt into database cleanup; skip worktrees, ~/tmp entries, Kache targets and cache, and Chrome clones")
     args = parser.parse_args()
     state = Path.home() / ".local/state"
     state.mkdir(parents=True, exist_ok=True)
@@ -274,6 +327,7 @@ def main():
             before = shutil.disk_usage(CODE).free
             print(f"Free space before: {before / 1024**3:.1f} GiB; pressure trigger: 100 GiB; recovery goal: 150 GiB")
             worktrees(not args.apply)
+            tmp_entries(not args.apply)
             kache_targets(not args.apply)
             kache_cache(not args.apply)
             chrome_clones(not args.apply)

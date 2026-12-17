@@ -423,6 +423,7 @@ class CleanupCommandTest(unittest.TestCase):
              patch.object(Path, "home", return_value=Path(home)), \
              patch.object(cleanup, "CODE", Path(home)), \
              patch.object(cleanup, "worktrees") as worktrees, \
+             patch.object(cleanup, "tmp_entries") as tmp_entries, \
              patch.object(cleanup, "kache_targets") as kache_targets, \
              patch.object(cleanup, "kache_cache") as kache_cache, \
              patch.object(cleanup, "chrome_clones") as clones, \
@@ -431,15 +432,154 @@ class CleanupCommandTest(unittest.TestCase):
              contextlib.redirect_stdout(io.StringIO()):
             cleanup.main()
             worktrees.assert_called_once_with(False)
+            tmp_entries.assert_called_once_with(False)
             kache_targets.assert_called_once_with(False)
             kache_cache.assert_called_once_with(False)
             clones.assert_called_once_with(False)
             databases.assert_not_called()
             with patch("sys.argv", ["workspace-cleanup", "--database-only", "--apply"]):
                 cleanup.main()
+            tmp_entries.assert_called_once_with(False)
             kache_targets.assert_called_once_with(False)
             kache_cache.assert_called_once_with(False)
             databases.assert_called_once_with(False)
+
+
+class TmpEntriesCleanupTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        base = Path(self.temp.name)
+        self.home = base / "home"
+        self.home.mkdir()
+        self.root = self.home / "tmp"
+        self.root.mkdir()
+        self.outside = base / "outside"
+        self.outside.mkdir()
+        old = time.time() - cleanup.TMP_STALE_DAYS * 86400 - 60
+        self.stale_dir = self.root / "stale-dir"
+        self.stale_dir.mkdir()
+        (self.stale_dir / "artifact").write_text("old output")
+        self.stale_file = self.root / "stale.log"
+        self.stale_file.write_text("old log")
+        self.recent_dir = self.root / "recent-dir"
+        self.recent_dir.mkdir()
+        self.recent_file = self.root / "recent.log"
+        self.recent_file.write_text("new output")
+        for path in (self.stale_dir, self.stale_dir / "artifact", self.stale_file):
+            os.utime(path, (old, old))
+        self.link = self.root / "stale-link"
+        self.link.symlink_to(self.outside, target_is_directory=True)
+        os.utime(self.link, (old, old), follow_symlinks=False)
+        home_patch = patch.object(Path, "home", return_value=self.home)
+        home_patch.start()
+        self.addCleanup(home_patch.stop)
+        run_patch = patch.object(cleanup, "run", side_effect=self.no_open_files)
+        self.run_mock = run_patch.start()
+        self.addCleanup(run_patch.stop)
+
+    @staticmethod
+    def no_open_files(*args, **kwargs):
+        return subprocess.CompletedProcess(args, 1, "", "")
+
+    def clean(self, dry_run):
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            cleanup.tmp_entries(dry_run)
+        return stdout.getvalue(), stderr.getvalue()
+
+    def test_dry_run_lists_only_old_real_entries(self):
+        stdout, error = self.clean(True)
+        self.assertIn(f"stale temporary entry: {self.stale_dir}", stdout)
+        self.assertIn(f"stale temporary entry: {self.stale_file}", stdout)
+        self.assertNotIn(str(self.recent_dir), stdout)
+        self.assertNotIn(str(self.recent_file), stdout)
+        self.assertNotIn(str(self.link), stdout)
+        self.assertEqual("", error)
+        self.assertTrue(self.stale_dir.exists())
+        self.assertTrue(self.stale_file.exists())
+        self.assertEqual(self.run_mock.call_count, 2)
+
+    def test_recent_nested_descendant_preserves_old_directory(self):
+        directory = self.root / "edited-dir"
+        nested = directory / "nested"
+        nested.mkdir(parents=True)
+        artifact = nested / "artifact"
+        artifact.write_text("recent edit")
+        old = time.time() - cleanup.TMP_STALE_DAYS * 86400 - 60
+        os.utime(directory, (old, old))
+        os.utime(nested, (old, old))
+        stdout, error = self.clean(False)
+        self.assertNotIn(str(directory), stdout)
+        self.assertEqual("", error)
+        self.assertTrue(directory.exists())
+        self.assertTrue(artifact.exists())
+
+    def test_descendant_symlink_target_is_not_followed(self):
+        directory = self.root / "linked-dir"
+        directory.mkdir()
+        artifact = directory / "artifact"
+        artifact.write_text("old output")
+        target = self.outside / "recent-target"
+        target.write_text("recent target")
+        link = directory / "target-link"
+        link.symlink_to(target)
+        old = time.time() - cleanup.TMP_STALE_DAYS * 86400 - 60
+        for path in (directory, artifact):
+            os.utime(path, (old, old))
+        os.utime(link, (old, old), follow_symlinks=False)
+        self.clean(False)
+        self.assertFalse(directory.exists())
+        self.assertTrue(target.exists())
+
+    def test_apply_removes_only_old_real_entries(self):
+        self.clean(False)
+        self.assertFalse(self.stale_dir.exists())
+        self.assertFalse(self.stale_file.exists())
+        self.assertTrue(self.recent_dir.exists())
+        self.assertTrue(self.recent_file.exists())
+        self.assertTrue(self.link.is_symlink())
+        self.assertTrue(self.outside.exists())
+
+    def test_open_or_uncheckable_entries_are_preserved(self):
+        failures = (
+            subprocess.CompletedProcess([], 0, "COMMAND PID NAME\nprocess 1 file", ""),
+            subprocess.CompletedProcess([], 2, "", "lsof failed"),
+            FileNotFoundError("lsof"),
+        )
+        for failure in failures:
+            with self.subTest(failure=failure):
+                self.run_mock.reset_mock()
+                if isinstance(failure, Exception):
+                    self.run_mock.side_effect = failure
+                else:
+                    self.run_mock.side_effect = lambda *args, result=failure, **kwargs: result
+                stdout, error = self.clean(False)
+                self.assertEqual("", stdout)
+                self.assertIn("Skipping temporary entry", error)
+                self.assertTrue(self.stale_dir.exists())
+                self.assertTrue(self.stale_file.exists())
+
+    def test_removal_failure_is_reported_and_nonfatal(self):
+        with patch.object(cleanup.shutil, "rmtree", side_effect=OSError("permission denied")):
+            stdout, error = self.clean(False)
+        self.assertIn(f"stale temporary entry: {self.stale_dir}", stdout)
+        self.assertIn(f"Cannot remove {self.stale_dir}: permission denied", error)
+        self.assertTrue(self.stale_dir.exists())
+        self.assertFalse(self.stale_file.exists())
+
+    def test_symlinked_scratch_root_is_not_followed(self):
+        linked_home = Path(self.temp.name) / "linked-home"
+        linked_home.mkdir()
+        (linked_home / "tmp").symlink_to(self.root, target_is_directory=True)
+        with patch.object(Path, "home", return_value=linked_home):
+            stdout, error = self.clean(False)
+        self.assertEqual("", stdout)
+        self.assertEqual("", error)
+        self.run_mock.assert_not_called()
+        self.assertTrue(self.stale_dir.exists())
+        self.assertTrue(self.stale_file.exists())
 
 
 class ChromeCloneCleanupTest(unittest.TestCase):
