@@ -185,9 +185,6 @@ split_view = false
 
 [host_hooks]
 before_session = [
-{{- if ne $freebuffModelID "" }}
-    '''{{ $freebuffModelHook }}''',
-{{- end }}
     '"$HOME/.local/bin/aoe-pr-track"',
 ]
 before_start = ['"$HOME/.local/bin/aoe-pr-track"']
