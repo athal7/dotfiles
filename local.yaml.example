@@ -52,7 +52,7 @@ aoe_github:
 # from a staged copy under ~/.local/share/aoe-dev-sources/<id>, and
 # aoe-plugin-dev-sync re-stages that copy when the checkout's HEAD moves.
 # aoe_dev_plugins:
-#   agent-of-empires.kanban: /Users/you/code/plugin-kanban
+#   example.plugin: /Users/you/code/example-plugin
 
 # Production service to local repo mapping for scheduled maintenance.
 # Keys are Elastic APM service.name values; values are repo directory names under ~/code.

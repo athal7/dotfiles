@@ -126,11 +126,6 @@ packages:
     # left the plugin unable to own its own tool.
     - source: "gh:agent-of-empires/plugin-freebuf"
       id: "agent-of-empires.aoe-freebuf"
-    # Featured in the stable v1.28 index and already enabled locally. Manage the
-    # source here so a fresh machine installs it instead of relying on a
-    # hand-dropped plugin directory.
-    - source: "gh:agent-of-empires/plugin-kanban"
-      id: "agent-of-empires.kanban"
     # Paired OMP integration: its manifest gates which OMP releases may reply
     # through AoE, so a stale copy silently disables the approval dialog.
     # v0.6.1+ bridges OMP 19 through ctx.resolveToolApproval. A local checkout
