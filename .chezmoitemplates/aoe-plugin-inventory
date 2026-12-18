@@ -18,7 +18,7 @@ reads as a source mismatch. Emits JSON and nothing else.
 {{- end -}}
 {{- $out = append $out $entry -}}
 {{- end -}}
-{{- range $id := $dev -}}
+{{- range $id, $_ := $dev -}}
 {{- if not (hasKey $seen $id) -}}
 {{- $out = append $out (dict "id" $id "source" (joinPath $staging $id) "dev" true) -}}
 {{- end -}}
