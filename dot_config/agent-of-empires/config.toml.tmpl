@@ -135,6 +135,7 @@ notice_timeout_secs = 10
 rate_limit_auto_resume = false
 rate_limit_failover = false
 rate_limit_failover_accounts = []
+rate_limit_prefer_first_account = false
 replay_events = 0
 restrict_agents = false
 show_tool_durations = true
@@ -388,17 +389,20 @@ no_tailscale = false
 port = 4097
 remote = false
 
+{{- /*
+Agent hooks are AoE-injected status and identity hooks, separate from the empty
+host_hooks tables above. Keep both the native-store and selected-agent injection
+paths off; status_hooks is independently disabled below.
+*/}}
+
 [session]
-agent_hooks = true
+agent_hooks = false
 auto_resume_on_restart = true
 auto_stop_idle_secs = 0
 click_action = "live_send"
 confirm_before_quit = true
 confirm_delete = false
 conversation_summary = true
-{{- /* Migration v074 rewrites `default_attach_mode = "tmux"` to `live_send`
-       on a fresh state. Keep the migration target; [keybinds] swaps the
-       activation actions so Tab live-sends and Enter attaches. */}}
 default_attach_mode = "live_send"
 default_instructions = "Read the repository's AGENTS.md when it exists and follow it as project instructions. Your shell starts in this session's worktree, and the Read and Write tools serve only paths inside it: use relative paths, never cd to the primary checkout, and use Bash for anything outside. Skills live in ~/.agents/skills/<name>/SKILL.md: when a task matches one of those names, read its file with Bash and follow it."
 default_tool = "omp"
@@ -409,7 +413,7 @@ inherit_host_environment = false
 live_send_exit_chord = "C-q"
 live_send_leader = "C-b"
 live_send_on_view_switch = true
-merge_hooks_into_selected_agent = true
+merge_hooks_into_selected_agent = false
 mouse_capture = true
 name_agent_session = false
 {{- /* Keep one column of panes in a narrow terminal instead of stacking them;

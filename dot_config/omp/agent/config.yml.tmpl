@@ -28,10 +28,7 @@ bash:
     # Review-thread resolution and review dismissal are PR-internal
     # maintenance: they reach no one and destroy no shared state. The
     # consolidated MCP tool that resolves threads also publishes reviews, so
-    # it is gated; this script is the unattended path for just those
-    # operations. An allow rule cannot approve a compound line, so a raw
-    # `gh api ... review thread` mutation would be prompted as soon as it is
-    # joined to a prefix or a pipe; the script has no such prompt rule.
+    # it is gated; this script handles just those operations.
     - match: "pr-review *"
       approval: allow
     # Person-visible GitHub writes notify reviewers, assignees, or watchers.
@@ -77,19 +74,10 @@ bash:
       approval: prompt
     - match: "gh repo delete*"
       approval: prompt
-    # gh api writes are argument-shaped; only the read shapes stay silent.
-    - match: "gh api*--method *"
-      approval: prompt
-    - match: "gh api*-X *"
-      approval: prompt
-    - match: "gh api*--field*"
-      approval: prompt
-    - match: "gh api*-f *"
-      approval: prompt
-    - match: "gh api*-F *"
-      approval: prompt
-    - match: "gh api*--input*"
-      approval: prompt
+    # Explicit operator exception: allow every gh api invocation, including
+    # argument-shaped writes, without changing the other gh subcommand rules.
+    - match: "gh api*"
+      approval: allow
     # Interactive submit defaults new PRs to ready; --auto keeps them draft.
     - match: "gh stack submit*"
       approval: prompt
