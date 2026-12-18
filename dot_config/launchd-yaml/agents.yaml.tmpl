@@ -62,11 +62,9 @@ launchagents:
     EnvironmentVariables:
       PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin
 
-  # A dev-installed aoe plugin runs a snapshot of its source checkout, and
-  # git-worktree-sync pulls that checkout every 15 minutes. This copies the new
-  # commit in when the checkout has moved, and does nothing otherwise. It is a
-  # launchd job rather than a git hook because the pull is a `reset --hard`,
-  # which runs no hooks at all.
+  # A dev-installed aoe plugin runs a snapshot of its source checkout.
+  # Fast-forward a clean main checkout, stage HEAD when the checkout moved, and
+  # update the plugin only when its installed commit differs.
   aoe-plugin-dev-sync:
     Label: com.$USER.aoe-plugin-dev-sync
     ProgramArguments:
@@ -149,7 +147,7 @@ launchagents:
   git-worktree-sync:
     Label: com.$USER.git-worktree-sync
     ProgramArguments:
-      - $HOME/.local/bin/git-worktree-sync
+      - /opt/homebrew/bin/git-worktree-sync
     StartInterval: 900
     StandardOutPath: $HOME/Library/Logs/git-worktree-sync.log
     StandardErrorPath: $HOME/Library/Logs/git-worktree-sync.error.log
