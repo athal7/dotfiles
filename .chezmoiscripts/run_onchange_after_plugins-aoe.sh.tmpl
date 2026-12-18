@@ -3,7 +3,8 @@
 # Rerun triggers (chezmoi reruns run_onchange_* scripts whenever their
 # rendered content changes):
 # aoe_plugins: {{ includeTemplate "aoe-plugin-inventory" . | sha256sum }}
-{{- range .packages.aoe_plugins }}
+{{- $inventory := includeTemplate "aoe-plugin-inventory" . | fromJson -}}
+{{- range $inventory }}
 # plugin-present: {{ .id }}={{ if (joinPath $.chezmoi.homeDir ".config/agent-of-empires/plugins" .id | stat) }}1{{ else }}0{{ end }}
 {{- end }}
 
@@ -33,9 +34,8 @@ fi
 # forced updates aoe had decided not to make -- including one whose fetched tree
 # the embedded featured index does not verify, which the reserved-namespace gate
 # refuses.
-{{ $dev := get . "aoe_dev_plugins" | default dict -}}
-{{ range .packages.aoe_plugins -}}
-{{ if hasKey $dev .id -}}
+{{ range $inventory -}}
+{{ if get . "dev" -}}
 # {{ .id }} is a dev target: aoe-plugin-dev-sync stages its checkout and
 # installs it with --dev, so nothing here may install the release over it.
 {{ else -}}
@@ -53,7 +53,7 @@ fi
 # AoE manifest. Link it into the provider's own plugin manager so one installer
 # owns both halves: OMP loads it from there, and the link survives `aoe plugin
 # update` because that replaces the plugin directory the link resolves into.
-{{ range .packages.aoe_plugins }}{{ if index . "omp_extension" -}}
+{{ range $inventory }}{{ if index . "omp_extension" -}}
 if command -v omp >/dev/null 2>&1; then
   omp_extension_dir="$XDG_CONFIG_HOME/agent-of-empires/plugins/{{ .id }}/{{ .omp_extension }}"
   if [ -d "$omp_extension_dir" ]; then
@@ -69,7 +69,7 @@ fi
 # not evidence of a skip, so stay quiet when it produces nothing.
 plugin_list=$(aoe plugin list 2>/dev/null) || plugin_list=
 if [ -n "$plugin_list" ]; then
-{{ range .packages.aoe_plugins }}  if ! grep -qE '^{{ .id }}[[:space:]]' <<< "$plugin_list"; then
+{{ range $inventory }}  if ! grep -qE '^{{ .id }}[[:space:]]' <<< "$plugin_list"; then
     echo "WARN: aoe plugin {{ .id }} is installed but did not load" >&2
   fi
 {{ end }}fi

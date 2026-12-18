@@ -28,7 +28,7 @@ from pathlib import Path
 
 # Only the managed inventory: a plugin forked or dropped in locally owns its own
 # settings and is not this template's to push.
-managed = [plugin["id"] for plugin in json.loads(r'''{{ .packages.aoe_plugins | toJson }}''')]
+managed = [plugin["id"] for plugin in json.loads(r'''{{ includeTemplate "aoe-plugin-inventory" . }}''')]
 root = Path(os.environ["XDG_CONFIG_HOME"]) / "agent-of-empires"
 config = tomllib.loads((root / "config.toml").read_text())
 

@@ -40,8 +40,10 @@ for plugin in managed:
         if config.get("plugins", {}).get(plugin["id"], {}).get("source") != plugin["source"]:
             raise RuntimeError(f'{plugin["id"]}: source differs from managed inventory; refusing install')
         print(f'Installing managed AoE plugin {plugin["id"]} from {plugin["source"]}', flush=True)
-        subprocess.run(["aoe", "plugin", "install", plugin["source"], "--yes"],
-                       stdin=subprocess.DEVNULL, check=True)
+        args = ["aoe", "plugin", "install", plugin["source"], "--yes"]
+        if plugin.get("dev"):
+            args.append("--dev")
+        subprocess.run(args, stdin=subprocess.DEVNULL, check=True)
         if not check(plugin):
             raise RuntimeError(f'{plugin["id"]}: install left an invalid capability receipt')
         continue
