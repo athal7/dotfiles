@@ -1,0 +1,9 @@
+{{- $pi := dig "pi_agent" (dict) . -}}
+{{- $model := dig "model" "" $pi -}}
+{{- $modelID := last (splitList ":" $model) -}}
+{{- $baseURL := dig "openai_base_url" "" $pi -}}
+{{- $providers := dict -}}
+{{- if and (ne $modelID "") (ne $baseURL "") -}}
+{{-   $_ := set $providers "otari" (dict "baseUrl" $baseURL "api" "openai-completions" "models" (list (dict "id" $modelID))) -}}
+{{- end -}}
+{{ dict "$schema" "https://pi.dev/schemas/models.schema.json" "providers" $providers | toPrettyJson }}

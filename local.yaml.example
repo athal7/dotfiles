@@ -39,7 +39,7 @@ aoe_session:
   default_tool: ""
 
 # Pi's personal Otari connection, rendered into ~/.pi/agent/settings.json,
-# auth.json, and otari-profile.sh by the pi-otari extension. Keep the model id,
+# auth.json, and models.json by the pi-otari extension. Keep the model id,
 # endpoint, and key in local.yaml; the public template ships no model names.
 pi_agent:
   model: ""

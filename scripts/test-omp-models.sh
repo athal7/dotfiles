@@ -24,7 +24,7 @@ EXTERNAL="$WORK/external.toml"
 AOE="$WORK/aoe.toml"
 ZSHENV="$WORK/zshenv"
 PI_SETTINGS="$WORK/pi-settings.json"
-PI_ENV="$WORK/pi-otari-profile.sh"
+PI_MODELS="$WORK/pi-models.json"
 AGENT_DIR="$WORK/agent"
 BIN="$WORK/bin"
 mkdir -p "$BIN"
@@ -45,13 +45,14 @@ yq -i '
   .runlayer.pagerduty_mcp_url = "https://pagerduty.example.test/mcp" |
   .orgs.your-personal-org.automated_review.bot_login = "CodeRabbitAI[bot]" |
   .omp_model_roles.smol = "test-provider/test-smol" |
-  .pi_agent.model = "openai-compatible:test-model"
+  .pi_agent.model = "openai-compatible:test-model" |
+  .pi_agent.openai_base_url = "https://otari.example.test/api/v1"
 ' "$DATA"
 PATH="$BIN:$PATH" chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/omp/agent/config.yml" > "$CONFIG"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/agent-of-empires/config.toml" > "$AOE"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.zshenv" > "$ZSHENV"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.pi/agent/settings.json" > "$PI_SETTINGS"
-chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.pi/agent/otari-profile.sh" > "$PI_ENV"
+chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.pi/agent/models.json" > "$PI_MODELS"
 PATH="$BIN:$PATH" chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/omp/agent/mcp.json" > "$MCP"
 PLUGIN_INSTALL="$WORK/plugins-aoe.sh"
 chezmoi execute-template -S "$REPO_ROOT" --override-data-file "$DATA" --file "$REPO_ROOT/.chezmoiscripts/run_onchange_after_plugins-aoe.sh.tmpl" > "$PLUGIN_INSTALL"
@@ -126,8 +127,7 @@ rendered_runlayer_environment="$(yq -p=toml -o=json '.environment' "$AOE" | jq -
 check "exports OMP paths, shell settings, and configured Runlayer URLs to AoE sessions" "$rendered_runlayer_environment" "CARGO_BUILD_JOBS=4 PI_CODING_AGENT_DIR=$HOME/.config/omp/agent PI_CONFIG_DIR=.config/omp RUNLAYER_BIGQUERY_MCP_URL=https://bigquery.example.test/mcp RUNLAYER_PAGERDUTY_MCP_URL=https://pagerduty.example.test/mcp SHELL=/bin/zsh XDG_DATA_HOME=$HOME/.local/share"
 check "selects Otari as Pi's default provider and model" "$(jq -r '[.defaultProvider, .defaultModel] | join("/")' "$PI_SETTINGS")" "otari/test-model"
 check "installs the Pi Otari package in Pi" "$(jq -r '.packages == ["npm:@mozilla-ai/pi-otari"]' "$PI_SETTINGS")" true
-expected_pi_env="export OTARI_MODELS=\"\${OTARI_MODELS:-test-model}\""
-check "keeps Pi's model selection in private local data" "$(grep -Fx "$expected_pi_env" "$PI_ENV")" "$expected_pi_env"
+check "keeps Pi's model selection in private models.json data" "$(jq -r '[.providers.otari.api, .providers.otari.baseUrl, .providers.otari.models[0].id] | join(" ")' "$PI_MODELS")" "openai-completions https://otari.example.test/api/v1 test-model"
 if bash -n "$ZSHENV"; then zshenv_valid=true; else zshenv_valid=false; fi
 check "renders a valid shell environment" "$zshenv_valid" true
 rendered_runlayer_shell_variables="$(grep '^export RUNLAYER_.*_MCP_URL=' "$ZSHENV" | cut -d= -f1 | sort | paste -sd ' ' -)"
