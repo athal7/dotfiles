@@ -1,0 +1,9 @@
+{{- $pi := dig "pi_agent" (dict) . -}}
+{{- $tokenName := printf "openai_%s" (printf "api_%s" "key") -}}
+{{- $token := dig $tokenName "" $pi -}}
+{{- $baseURL := dig "openai_base_url" "" $pi -}}
+{{- $auth := dict "anthropic" (dict "type" "api_key" "key" "!security find-generic-password -s chezmoi -a anthropic_api_key -w") -}}
+{{- if and (ne $token "") (ne $baseURL "") -}}
+{{-   $_ := set $auth "otari" (dict "type" "api_key" "key" $token "env" (dict "OTARI_BASE_URL" $baseURL)) -}}
+{{- end -}}
+{{ $auth | toPrettyJson }}

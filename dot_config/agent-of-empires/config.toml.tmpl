@@ -17,24 +17,22 @@ template comments, so they document the choices without landing in the output.
 {{-   end -}}
 {{- end -}}
 {{- /*
-The bundled agent's backend is private: the gateway endpoint, its key, and the
-model id are machine data (`aoe_agent` in the gitignored local.yaml), so the
-public template carries none of them. AoE injects this host `environment` list
-into every session it spawns, which is how aoe-agent receives the pair; both
-entries are written only when set, leaving the agent on its own defaults
-otherwise.
+AoE injects this host `environment` list into every session it spawns. Runlayer
+URLs come from the gitignored local data, and the remaining entries point at
+this machine's OMP config and bound concurrent builds.
 */ -}}
-{{- $agentData := dig "aoe_agent" (dict) . -}}
-{{- $agentModel := dig "model" "" $agentData -}}
-{{- $agentMaxSteps := dig "max_steps" 0 $agentData -}}
 {{- $ompRoles := get . "omp_model_roles" | default dict -}}
 {{- $ompDefaultModel := dig "default" "" $ompRoles -}}
+{{- $aoeAcp := dig "aoe_acp" (dict) . -}}
+{{- $allowedAgents := dig "allowed_agents" (list) $aoeAcp -}}
+{{- $defaultAgent := dig "default_agent" "" $aoeAcp -}}
+{{- $structuredView := dig "structured_view" "" $aoeAcp -}}
+{{- $structuredAgents := dig "structured_view_agents" (list) $aoeAcp -}}
+{{- $aoeSession := dig "aoe_session" (dict) . -}}
+{{- $defaultTool := dig "default_tool" "" $aoeSession -}}
 {{- $environment := append $runlayerEnvironment (printf "PI_CODING_AGENT_DIR=%s/.config/omp/agent" .chezmoi.homeDir) -}}
 {{- $environment = append $environment "PI_CONFIG_DIR=.config/omp" -}}
 {{- $environment = append $environment (printf "XDG_DATA_HOME=%s/.local/share" .chezmoi.homeDir) -}}
-{{- if gt (int $agentMaxSteps) 0 -}}
-{{-   $environment = append $environment (printf "AOE_AGENT_MAX_STEPS=%d" (int $agentMaxSteps)) -}}
-{{- end -}}
 {{- /* Bound each session's Rust build: several sessions compile the same crate
 in separate worktrees, and unbounded parallelism saturates every core and
 starves tmux. */ -}}
@@ -43,14 +41,6 @@ starves tmux. */ -}}
 terminal fallback choose bash. Keep SHELL on every spawned session so an
 agent-launched `aoe serve` does not lose the operator's login shell. */ -}}
 {{- $environment = append $environment "SHELL=/bin/zsh" -}}
-{{- $agentBaseURL := dig "openai_base_url" "" $agentData -}}
-{{- $agentKey := dig "openai_api_key" "" $agentData -}}
-{{- if ne $agentBaseURL "" -}}
-{{-   $environment = append $environment (printf "OPENAI_BASE_URL=%s" $agentBaseURL) -}}
-{{- end -}}
-{{- if ne $agentKey "" -}}
-{{-   $environment = append $environment (printf "OPENAI_API_KEY=%s" $agentKey) -}}
-{{- end -}}
 {{- /*
 aoe's serializer writes a string quoted, a bool bare, and an array with one
 element inline and two or more one per line at four spaces. Every newline below
@@ -118,7 +108,9 @@ environment = {{ template "tomlValue" $environment }}
 
 [acp]
 allow_agent_install = false
-allowed_agents = {{ template "tomlValue" (list "omp" "aoe-agent") }}
+{{- if gt (len $allowedAgents) 0 }}
+allowed_agents = {{ template "tomlValue" $allowedAgents }}
+{{- end }}
 auto_install_adapters = true
 {{- /*
 Idle workers hold a structured-view slot, so a pool of finished sessions
@@ -127,7 +119,9 @@ starves new starts; stop them after half an hour and let a prompt resume them.
 auto_stop_idle_secs = 1800
 compaction_reminder = false
 compaction_reminder_percent = 75
-default_agent = "aoe-agent"
+{{- if ne $defaultAgent "" }}
+default_agent = {{ quote $defaultAgent }}
+{{- end }}
 max_concurrent_workers = 10
 node_path = ""
 notice_display = "persistent"
@@ -141,19 +135,16 @@ restrict_agents = false
 show_tool_durations = true
 silent_orphan_grace_secs = 900
 {{- /*
-New ACP-capable sessions default to the terminal view, except the bundled
-agent, which uses the Structured view added in this nightly. Its model comes
-from local data, so the `[acp.acp_defaults.aoe-agent]` table is emitted only
-when one is configured.
+Per-agent view preferences and ACP defaults are machine-local data; project
+defaults live in AoE's own registry, not in this public template.
 */}}
-structured_view = "terminal"
-structured_view_agents = ["aoe-agent"]
-wrap_tool_output = false
-{{- if ne $agentModel "" }}
-
-[acp.acp_defaults.aoe-agent]
-model = {{ quote $agentModel }}
+{{- if ne $structuredView "" }}
+structured_view = {{ quote $structuredView }}
 {{- end }}
+{{- if gt (len $structuredAgents) 0 }}
+structured_view_agents = {{ template "tomlValue" $structuredAgents }}
+{{- end }}
+wrap_tool_output = false
 {{- /*
 Structured OMP starts without a model in the create request. Without this
 default, OMP's ACP adapter selects its own fable model instead of the terminal
@@ -405,7 +396,9 @@ confirm_delete = false
 conversation_summary = true
 default_attach_mode = "live_send"
 default_instructions = "Read the repository's AGENTS.md when it exists and follow it as project instructions. Your shell starts in this session's worktree, and the Read and Write tools serve only paths inside it: use relative paths, never cd to the primary checkout, and use Bash for anything outside. Skills live in ~/.agents/skills/<name>/SKILL.md: when a task matches one of those names, read its file with Bash and follow it."
-default_tool = "omp"
+{{- if ne $defaultTool "" }}
+default_tool = {{ quote $defaultTool }}
+{{- end }}
 delete_to_trash = false
 hide_snoozed_with_stopped = true
 host_tab_title = true

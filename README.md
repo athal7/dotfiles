@@ -7,11 +7,12 @@ A personal macOS development environment managed with [chezmoi](https://chezmoi.
 - [Zsh](dot_zshrc.tmpl), [Neovim](dot_config/nvim/), Git, and Ghostty.
 - [One package registry](.chezmoidata/packages.yaml) for Homebrew, mise, and release downloads.
 - [OMP](dot_config/omp/agent/), [MCP servers](.chezmoidata/mcp.yaml), [shared skills](dot_agents/skills/), and [AoE session management](dot_config/agent-of-empires/config.toml.tmpl).
+- Pi (`pi-coding-agent` and `pi-acp`) in `~/.pi/agent/` with the `pi-otari` extension and its own Otari credential.
 - [Freebuff Desktop](.chezmoidata/packages.yaml) as a pinned release download, sharing the same skills and MCP registry through `~/.agents/`.
 - [LaunchAgents](dot_config/launchd-yaml/agents.yaml.tmpl) for maintenance, updates, and local services.
 - [Colima containers](dot_colima/default/colima.yaml), [Homebridge](dot_config/homebridge/), and Naya Create keyboard settings.
 
-`pr-track [number]` aligns a clean worktree with a PR head branch; AoE attempts this automatically at worktree startup. Each registered AoE project carries the agent its sessions start (`default_tool`), so a work project runs on omp and a personal or open-source one on freebuff — including sessions started from AoE's suggestions.
+`pr-track [number]` aligns a clean worktree with a PR head branch; AoE attempts this at worktree startup. Each registered AoE project carries the agent its sessions start (`default_tool`). Project-to-agent defaults, per-agent view preferences, and model selections are machine-local configuration in AoE's registry and gitignored local data, not checked into this repository.
 
 ## Shared Firefox automation
 

@@ -10,10 +10,11 @@ This repo manages `~` via chezmoi. Edit source files here.
 
 - Packages: edit only `.chezmoidata/packages.yaml`; install scripts and `.chezmoiexternal.toml.tmpl` are generated from it.
 - OMP: `dot_config/omp/agent/config.yml.tmpl` renders agent config; `APPEND_SYSTEM.md` in that directory owns its system prompt. `PI_CONFIG_DIR=.config/omp` selects the global root and `PI_CODING_AGENT_DIR` selects the agent path for shells, AoE, and LaunchAgents. MCP server data lives in `.chezmoidata/mcp.yaml`.
+- Pi: `dot_pi/private_agent/` renders `~/.pi/agent/` settings, `pi-otari` package selection, model env, and its own Otari credential from local data; `dot_local/bin/executable_pi` clears OMP's `PI_*` overrides before execing Homebrew's `pi`.
 - Authored skills: `dot_agents/skills/` manages `~/.agents/skills/`; externally installed skills own separate siblings.
 - Private machine/org values: gitignored `.chezmoidata/local.yaml`; public shape in `local.yaml.example`.
 - AoE owns `~/.config/agent-of-empires/hooks/pre/aoe-status.ts` and `state.toml`; do not manage them with chezmoi.
-- AoE tool defaults are a privacy boundary, not a cost preference. Keep `[session] default_tool = "omp"`: an unregistered or accidental session must land on the paid provider, because a free gateway may train on prompts. Personal and public-OSS repositories use `default_tool = "aoe-agent"` (`aoe project edit <name> --default-tool aoe-agent`, the ACP-only `aoe-free` gateway, Structured view only); work and organization repositories keep `omp`. Suggested-session auto-start follows the project default, so it inherits the same split.
+- AoE project-to-agent defaults, per-agent view preferences, and model selections are private machine configuration: keep them in the local AoE project registry and gitignored `.chezmoidata/local.yaml`, not in checked-in templates, docs, prompts, tests, or `local.yaml.example` values. The checked-in AoE template only renders fields that private data supplies; project defaults are read from AoE's own registry. Pi uses its own Otari credential (`~/.pi/agent/auth.json`), separate from OMP's stored Otari credential.
 
 ## Agent Operating Rules
 

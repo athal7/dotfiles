@@ -1,0 +1,18 @@
+{{- $pi := dig "pi_agent" (dict) . -}}
+{{- $model := dig "model" "" $pi -}}
+{{- $modelID := last (splitList ":" $model) -}}
+{{- $settings := dict
+  "$schema" "https://pi.dev/schemas/settings.schema.json"
+  "packages" (list "npm:@mozilla-ai/pi-otari")
+  "defaultTools" (list "read" "bash" "edit" "write" "grep" "find" "ls")
+  "steeringMode" "all"
+  "followUpMode" "all"
+  "hideThinkingBlock" true
+  "quietStartup" true
+  "notices" (dict "cacheMisses" true)
+-}}
+{{- if ne $modelID "" -}}
+{{-   $_ := set $settings "defaultProvider" "otari" -}}
+{{-   $_ := set $settings "defaultModel" $modelID -}}
+{{- end -}}
+{{ $settings | toPrettyJson }}

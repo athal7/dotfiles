@@ -1,0 +1,9 @@
+#!/bin/sh
+# OMP uses PI_* to relocate its own config; upstream Pi must use ~/.pi/agent.
+unset PI_CONFIG_DIR PI_CODING_AGENT_DIR
+# Model selection is private local data rendered into otari-profile.sh; none is checked in here.
+if [ -f "$HOME/.pi/agent/otari-profile.sh" ]; then
+  # shellcheck disable=SC1090,SC1091
+  . "$HOME/.pi/agent/otari-profile.sh"
+fi
+exec /opt/homebrew/bin/pi "$@"
