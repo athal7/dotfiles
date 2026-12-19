@@ -144,7 +144,7 @@ plan:
   defaultOnStartup: false
   autosave: true
 prewalk:
-  enabled: true
+  enabled: {{ if hasKey . "omp_prewalk" }}{{ .omp_prewalk }}{{ else }}true{{ end }}
 providers:
   openai-codex:
     codeMode: auto
@@ -187,7 +187,7 @@ task:
   agentAdvisor:
     task: "off"
   disabledAgents: []
-  prewalk: true
+  prewalk: {{ if hasKey . "omp_prewalk" }}{{ .omp_prewalk }}{{ else }}true{{ end }}
   showResolvedModelBadge: false
 terminal:
   showProgress: false
