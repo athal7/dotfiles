@@ -1,8 +1,0 @@
-# Rendered from private local data; Pi uses its configured model when empty.
-{{- $pi := dig "pi_agent" (dict) . -}}
-{{- $model := dig "model" "" $pi -}}
-{{- $modelID := last (splitList ":" $model) -}}
-{{- if ne $modelID "" }}
-export OTARI_MODELS="${OTARI_MODELS:-{{ $modelID }}}"
-export OTARI_MODELS_ONLY="${OTARI_MODELS_ONLY:-1}"
-{{- end }}
