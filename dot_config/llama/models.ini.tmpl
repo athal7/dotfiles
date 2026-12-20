@@ -1,0 +1,24 @@
+; llama.cpp router presets served to Pi's built-in llama.cpp provider.
+; Files live under ~/.local/share/llama/models and are downloaded from
+; meta-models/Muse-Glimmer-1.5-30B-GGUF.
+version = 1
+
+[*]
+dedup-cache-models = true
+
+[muse-glimmer-1.5]
+model = {{ .chezmoi.homeDir }}/.local/share/llama/models/muse-glimmer-1.5/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+mmproj = {{ .chezmoi.homeDir }}/.local/share/llama/models/muse-glimmer-1.5/mmproj-Muse-Glimmer-1.5-30B-INT4.gguf
+image-max-tokens = 4096
+model-draft = {{ .chezmoi.homeDir }}/.local/share/llama/models/muse-glimmer-1.5/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+spec-type = draft-dflash
+spec-draft-n-max = 15
+ngld = 999
+ngl = 999
+fa = on
+c = 65536
+jinja = true
+; Recommended sampling settings from the Muse Glimmer 1.5 model card.
+temp = 1.0
+top-p = 0.95
+top-k = 64

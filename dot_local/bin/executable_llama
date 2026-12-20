@@ -1,0 +1,4 @@
+#!/bin/sh
+# llama.cpp release archive lives under ~/.local/share/llama-cpp so the binary
+# finds its dylibs by @loader_path; keep ~/.local/bin/llama as the stable entry.
+exec "$HOME/.local/share/llama-cpp/llama" "$@"

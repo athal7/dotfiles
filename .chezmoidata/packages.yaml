@@ -190,6 +190,19 @@ packages:
       type: file
       executable: true
 
+    # llama.cpp router + server for Pi's built-in llama.cpp provider. This
+    # pinned build adds Muse Glimmer 1.5 vision support; llama.app's installer
+    # still serves build 13219, which predates it. ~/.local/bin/llama is a
+    # wrapper script because the binary loads dylibs from its extracted dir.
+    - name: llama
+      repo: ggml-org/llama.cpp
+      target: .local/share/llama-cpp
+      tag: b13526
+      asset: llama-b13526-bin-macos-arm64.tar.gz
+      checksum: 4e5908c1dcbea76e7465485be630e2799a56dab5015f1fbed447546a7f7c40d5
+      type: archive
+      strip_components: 1
+
   # GitHub source files are installed through .chezmoiexternal.toml.tmpl.
   # The OMP extension is not one of them: it ships inside the AoE plugin
   # (agent-of-empires.omp) and is loaded from there by `omp plugin install`, so

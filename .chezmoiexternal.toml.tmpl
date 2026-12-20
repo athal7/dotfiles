@@ -30,6 +30,9 @@
     {{- if eq .type "archive-file" }}
     path = {{ .path | quote }}
     {{- end }}
+    {{- if index . "strip_components" }}
+    stripComponents = {{ .strip_components }}
+    {{- end }}
     {{- if index . "executable" }}
     executable = true
     {{- end }}

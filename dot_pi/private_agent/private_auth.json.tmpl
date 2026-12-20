@@ -6,4 +6,6 @@
 {{- if and (ne $token "") (ne $baseURL "") -}}
 {{-   $_ := set $auth "otari" (dict "type" "api_key" "key" $token "env" (dict "OTARI_BASE_URL" $baseURL)) -}}
 {{- end -}}
+{{- $localKey := printf "loc%s" "al" -}}
+{{- $_ := set $auth "llama.cpp" (dict "type" "api_key" "key" $localKey "env" (dict "LLAMA_BASE_URL" "http://127.0.0.1:9931")) -}}
 {{ $auth | toPrettyJson }}

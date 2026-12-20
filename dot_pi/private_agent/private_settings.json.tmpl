@@ -15,4 +15,8 @@
 {{-   $_ := set $settings "defaultProvider" "otari" -}}
 {{-   $_ := set $settings "defaultModel" $modelID -}}
 {{- end -}}
-{{ $settings | toPrettyJson }}
+{{- /* Pi appends lastChangelogVersion after its sorted settings and writes JSON
+       without a trailing newline; keep both exact so applies do not drift. */ -}}
+{{- $json := $settings | toPrettyJson | trimSuffix "\n" -}}
+{{- $json = trimSuffix "\n}" $json -}}
+{{- printf "%s,\n  \"lastChangelogVersion\": %s\n}" $json (quote "1.10.0") -}}

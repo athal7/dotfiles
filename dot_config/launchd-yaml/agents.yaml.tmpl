@@ -191,6 +191,30 @@ launchagents:
 
 
 
+  llama-router:
+    Label: com.$USER.llama-router
+    # Router mode (no model flag): loads preset models on demand for Pi's
+    # llama.cpp provider on 127.0.0.1:9931 and sleeps idle workers after 30m.
+    ProgramArguments:
+      - $HOME/.local/bin/llama
+      - serve
+      - --host
+      - 127.0.0.1
+      - --port
+      - "9931"
+      - --models-preset
+      - $HOME/.config/llama/models.ini
+      - --sleep-idle-seconds
+      - "1800"
+    RunAtLoad: true
+    KeepAlive: true
+    WorkingDirectory: $HOME
+    StandardOutPath: $HOME/Library/Logs/llama-router.log
+    StandardErrorPath: $HOME/Library/Logs/llama-router.error.log
+    EnvironmentVariables:
+      PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin
+      HOME: $HOME
+
   companion-config-sync:
     Label: com.$USER.companion-config-sync
     ProgramArguments:
