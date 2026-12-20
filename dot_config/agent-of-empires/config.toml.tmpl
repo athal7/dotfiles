@@ -170,10 +170,10 @@ split_view = false
 [host_hooks]
 
 {{- /*
-`activate` opens the selected terminal session using `default_attach_mode`
-(`live_send` after migration v074), and `activate-alt` does the other action.
-Move live send onto Tab and tmux attach onto Enter, restoring the pre-migration
-keys without fighting the attach-mode migration.
+`activate` opens the selected terminal session in the live view and
+`activate-alt` attaches to its tmux session; migration v084 removed the
+settings that used to choose between them. Keep live send on Tab and tmux
+attach on Enter.
 */}}
 
 [keybinds]
@@ -391,11 +391,9 @@ paths off; status_hooks is independently disabled below.
 agent_hooks = false
 auto_resume_on_restart = true
 auto_stop_idle_secs = 0
-click_action = "live_send"
 confirm_before_quit = true
 confirm_delete = false
 conversation_summary = true
-default_attach_mode = "live_send"
 default_instructions = "Read the repository's AGENTS.md when it exists and follow it as project instructions. Your shell starts in this session's worktree, and the Read and Write tools serve only paths inside it: use relative paths, never cd to the primary checkout, and use Bash for anything outside. Skills live in ~/.agents/skills/<name>/SKILL.md: when a task matches one of those names, read its file with Bash and follow it."
 {{- if ne $defaultTool "" }}
 default_tool = {{ quote $defaultTool }}
@@ -406,7 +404,6 @@ host_tab_title = true
 inherit_host_environment = false
 live_send_exit_chord = "C-q"
 live_send_leader = "C-b"
-live_send_on_view_switch = true
 merge_hooks_into_selected_agent = false
 mouse_capture = true
 name_agent_session = false
@@ -415,7 +412,6 @@ name_agent_session = false
        reverts a dashboard choice. */}}
 narrow_breakpoint = 120
 narrow_layout = "one_pane"
-new_session_mode = "live_send"
 opencode_preassign_session_id = false
 plugin_staging_sandbox = false
 pre_trust_agent_folders = false
@@ -509,6 +505,7 @@ notify_on_idle = true
 notify_on_waiting = true
 notify_on_wake_fire = true
 notify_wait_for_response_secs = 10
+show_sidebar_counts = true
 
 [worktree]
 auto_cleanup = true
