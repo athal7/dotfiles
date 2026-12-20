@@ -1,6 +1,7 @@
 {{- $pi := dig "pi_agent" (dict) . -}}
 {{- $model := dig "model" "" $pi -}}
 {{- $modelID := last (splitList ":" $model) -}}
+{{- $enabledModels := dig "enabled_models" (list) $pi -}}
 {{- $settings := dict
   "$schema" "https://pi.dev/schemas/settings.schema.json"
   "packages" (list "npm:@mozilla-ai/pi-otari")
@@ -14,6 +15,14 @@
 {{- if ne $modelID "" -}}
 {{-   $_ := set $settings "defaultProvider" "otari" -}}
 {{-   $_ := set $settings "defaultModel" $modelID -}}
+{{- end -}}
+{{- /*
+Pi offers every model with usable credentials in the /model picker; this list,
+not the picker, is what narrows Ctrl+P and the picker's Scoped view. Model
+patterns are machine data, so they come from the gitignored local.yaml.
+*/ -}}
+{{- if gt (len $enabledModels) 0 -}}
+{{-   $_ := set $settings "enabledModels" $enabledModels -}}
 {{- end -}}
 {{- /* Pi appends lastChangelogVersion after its sorted settings and writes JSON
        without a trailing newline; keep both exact so applies do not drift. */ -}}

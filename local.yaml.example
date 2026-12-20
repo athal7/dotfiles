@@ -39,12 +39,17 @@ aoe_session:
   default_tool: ""
 
 # Pi's personal Otari connection, rendered into ~/.pi/agent/settings.json,
-# auth.json, and models.json by the pi-otari extension. Keep the model id,
-# endpoint, and key in local.yaml; the public template ships no model names.
+# models.json, otari-profile.sh, and auth.json. Keep the model id, endpoint, and
+# key in local.yaml; the public template ships no model names. `model` is the
+# Otari model Pi starts on and the one the Otari picker is scoped to.
+# `enabled_models` is what Ctrl+P cycles and the picker's Scoped view shows, as
+# provider/modelId patterns (or bare ids); empty means every model Pi can
+# authenticate.
 pi_agent:
   model: ""
   openai_base_url: ""
   openai_api_key: ""
+  enabled_models: []
 
 # AoE's GitHub plugin fills its Suggested feed only from the organization logins
 # listed here, so an org you do not track does not fill the lane. The org logins
