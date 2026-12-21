@@ -333,6 +333,9 @@ them.
 {{-   if hasKey $desksData "cap_review" -}}
 {{-     $_ := set $desksSettings "cap_review" $desksData.cap_review -}}
 {{-   end -}}
+{{-   if hasKey $desksData "orchestrator_acp" -}}
+{{-     $_ := set $desksSettings "orchestrator_acp" $desksData.orchestrator_acp -}}
+{{-   end -}}
 {{-   $_ := set (index $plugins "agent-of-empires.desks") "settings" $desksSettings -}}
 {{- end -}}
 {{- $_ := set (index $plugins "agent-of-empires.linear") "settings" $linearSettings -}}

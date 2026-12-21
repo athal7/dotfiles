@@ -44,6 +44,7 @@ aoe_session:
 #   review_priority: "work PRs over open-source PRs"
 #   cap_build: 3
 #   cap_review: 5
+#   orchestrator_acp: true
 
 # Pi's personal Otari connection, rendered into ~/.pi/agent/settings.json,
 # models.json, otari-profile.sh, and auth.json. Keep the model id, endpoint, and
