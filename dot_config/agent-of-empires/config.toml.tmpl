@@ -324,6 +324,14 @@ them.
 {{-     $_ := set $plugins $id $plugin -}}
 {{-   end -}}
 {{- end -}}
+{{- if hasKey $plugins "agent-of-empires.desks" -}}
+{{-   $desksSettings := deepCopy (dig "plugins" "agent-of-empires.desks" "settings" (dict) $existing) -}}
+{{-   $desksData := get . "aoe_desks" | default dict -}}
+{{-   if hasKey $desksData "cap_build" -}}
+{{-     $_ := set $desksSettings "cap_build" $desksData.cap_build -}}
+{{-   end -}}
+{{-   $_ := set (index $plugins "agent-of-empires.desks") "settings" $desksSettings -}}
+{{- end -}}
 {{- $_ := set (index $plugins "agent-of-empires.linear") "settings" $linearSettings -}}
 {{- $githubSettings := deepCopy (dig "plugins" "agent-of-empires.github" "settings" (dict) $existing) -}}
 {{- $githubDefaults := dict "ci_required_checks_only" true "dense_row_badge_glyphs" true "ignore_bot_approval_recommendations" true "include_snoozed_sessions" true "ignored_commenters" ($ignoredCommenters | uniq | sortAlpha | join ", ") -}}

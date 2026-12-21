@@ -38,9 +38,10 @@ aoe_acp:
 aoe_session:
   default_tool: ""
 
-# Optional build desk preferences rendered into the build desk instructions.
+# Optional desk preferences rendered into the build desk instructions and settings.
 # aoe_desks:
 #   build_priority: "myapp over mylib"
+#   cap_build: 3
 
 # Pi's personal Otari connection, rendered into ~/.pi/agent/settings.json,
 # models.json, otari-profile.sh, and auth.json. Keep the model id, endpoint, and
