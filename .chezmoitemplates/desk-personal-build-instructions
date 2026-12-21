@@ -22,10 +22,6 @@
 - Pick up on my own: issues assigned to me.
 - Prioritize open-source/personal work; work-org items belong to the Build desk.
 
-## Linear
-- The Linear plugin already suggests session states (Triage/Todo/In Progress) and Linear updates issue states from linked PRs; do not duplicate routine status sync by hand. Link PRs to issues (`Closes`/`Fixes`) so automation moves them.
-- At each refresh, reconcile open issues assigned to me (Triage/Todo/In Progress/Blocked) against this desk's items: pick up missing assigned work, fix stale states using the plugin's suggested statuses, and leave no waiting item without a concrete next step or dated follow-up card.
-
 ## Sessions
 - Start work sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "personal-build"`), adding `--tool freebuff`.
 - Second sessions: none.
