@@ -463,6 +463,16 @@ trash_retention_minutes = 43200
 unread_indicator = true
 yolo_mode_default = false
 
+{{- /*
+AoE's static environment sets PI_CODING_AGENT_DIR to OMP's agent directory for
+every session. Pi uses its own ~/.pi/agent store, so declare it here: a session
+config dir wins when AoE resolves the Pi companion extension's target, and the
+pi wrapper still clears PI_* before invoking Homebrew's pi.
+*/}}
+
+[session.agent_config_dir]
+pi = "~/.pi/agent"
+
 [skills]
 auto_propagate = true
 

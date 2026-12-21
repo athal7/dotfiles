@@ -137,6 +137,12 @@ packages:
     - source: "gh:agent-of-empires/plugin-omp"
       id: "agent-of-empires.omp"
       omp_extension: "omp-extension"
+    # Paired Pi integration: its companion Pi extension reports status, and AoE
+    # offers to install that extension into Pi's config directory on first use.
+    # A local checkout can override the release through aoe_dev_plugins in
+    # local.yaml.
+    - source: "gh:agent-of-empires/plugin-pi"
+      id: "agent-of-empires.pi"
 
   casks:
     - name: firefox
