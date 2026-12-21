@@ -1,17 +1,49 @@
-{{- $priority := dig "aoe_desks" "build_priority" "" . | toString | trim -}}
+{{- $workOrgs := "" -}}
+{{- $personalOrgs := "" -}}
+{{- $workIssueOrgs := "" -}}
+{{- range $name, $o := (index . "orgs" | default dict) -}}
+{{-   if eq (dig "attention" "" $o) "Work" -}}
+{{-     if $workOrgs }}{{ $workOrgs = print $workOrgs ", " }}{{ end -}}
+{{-     $workOrgs = printf "%s`%s`" $workOrgs $name -}}
+{{-     if dig "issues" "" $o -}}
+{{-       if $workIssueOrgs }}{{ $workIssueOrgs = print $workIssueOrgs ", " }}{{ end -}}
+{{-       $workIssueOrgs = printf "%s`%s`" $workIssueOrgs $name -}}
+{{-     end -}}
+{{-   else -}}
+{{-     if $personalOrgs }}{{ $personalOrgs = print $personalOrgs ", " }}{{ end -}}
+{{-     $personalOrgs = printf "%s`%s`" $personalOrgs $name -}}
+{{-   end -}}
+{{- end -}}
+{{- $workList := list -}}
+{{- $personalList := list -}}
+{{- $issueList := list -}}
+{{- range $name, $o := (index . "orgs" | default dict) -}}
+{{-   if eq (dig "attention" "" $o) "Work" -}}
+{{-     $workList = append $workList (printf "`%s`" $name) -}}
+{{-     if dig "issues" "" $o }}{{ $issueList = append $issueList (printf "`%s`" $name) }}{{ end -}}
+{{-   else -}}
+{{-     $personalList = append $personalList (printf "`%s`" $name) -}}
+{{-   end -}}
+{{- end -}}
+{{- $workOrgs := "" -}}
+{{- if eq (len $workList) 2 -}}
+{{-   $workOrgs = printf "%s and %s" (index $workList 0) (index $workList 1) -}}
+{{- else -}}
+{{-   $workOrgs = join ", " $workList -}}
+{{- end -}}
+{{- $workIssueOrgs := join ", " $issueList -}}
+{{- $personalOrgs := join ", " (reverse $personalList) -}}
 Build desk instructions: how ideas and issues become merged PRs here.
 
 ## Work
-- Repositories: all registered aoe projects.
+- Repositories: registered aoe projects in GitHub orgs {{ $workOrgs }} (the work orgs; personal/open-source repos belong to the Personal Build desk).
 - Pick up on my own: issues assigned to me.
-{{- if $priority }}
-- Prioritize {{ $priority }}.
-{{- end }}
+- Prioritize odin work over other work-org work.
 
 ## Sessions
 - Start work sessions with the `aoe add` line `build.session.plan` gives, using aoe and project defaults (same as the review desk).
 - Second sessions: none.
-- Harnesses: use aoe and project defaults.
+- Harnesses: use aoe and project defaults (omp).
 
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}

@@ -11,6 +11,8 @@
 # the plugin's own state, and a missing daemon is a clean skip, not a failed apply.
 # review-instructions.md: {{ includeTemplate "desk-review-instructions" . | sha256sum }}
 # build-instructions.md: {{ includeTemplate "desk-build-instructions" . | sha256sum }}
+# personal-review-instructions.md: {{ includeTemplate "desk-personal-review-instructions" . | sha256sum }}
+# personal-build-instructions.md: {{ includeTemplate "desk-personal-build-instructions" . | sha256sum }}
 set -euo pipefail
 
 {{ template "aoe-script-env" . }}
@@ -26,6 +28,8 @@ from pathlib import Path
 desks = [
     ("review", "review-instructions.md"),
     ("build", "build-instructions.md"),
+    ("personal-review", "personal-review-instructions.md"),
+    ("personal-build", "personal-build-instructions.md"),
 ]
 desks_dir = Path(os.environ["XDG_CONFIG_HOME"]) / "agent-of-empires" / "desks"
 if not shutil.which("aoe"):
@@ -42,12 +46,16 @@ for desk, filename in desks:
         print(f"aoe desk instructions: {desk}: rendered file is empty; skipped")
         continue
 
-    params = json.dumps({"text": text, "why": f"Updated from dotfiles ({desk} desk instructions)"})
+    call = f"{desk}.instructions.put" if desk in ("review", "build") else "desk.instructions.put"
+    payload = {"text": text, "why": f"Updated from dotfiles ({desk} desk instructions)"}
+    if call == "desk.instructions.put":
+        payload["desk"] = desk
+    params = json.dumps(payload)
     try:
         result = subprocess.run(
             [
                 "aoe", "-p", "main", "plugin", "call", "agent-of-empires.desks",
-                f"{desk}.instructions.put", "--params", params, "--no-autostart",
+                call, "--params", params, "--no-autostart",
             ],
             capture_output=True,
             text=True,

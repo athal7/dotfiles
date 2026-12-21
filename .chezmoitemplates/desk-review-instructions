@@ -19,18 +19,51 @@ holds in AoE's config; read them rather than repeating private logins in this pu
 {{- if eq $bots "" -}}
 {{-   $bots = "chatgpt-codex-connector, codecov, coderabbitai, copilot-pull-request-reviewer, github-code-quality, tessl-reviewer" -}}
 {{- end -}}
-Review desk instructions: which PRs and issues need me, and how they are reviewed and answered.
+{{- $workOrgs := "" -}}
+{{- $personalOrgs := "" -}}
+{{- $workIssueOrgs := "" -}}
+{{- range $name, $o := (index . "orgs" | default dict) -}}
+{{-   if eq (dig "attention" "" $o) "Work" -}}
+{{-     if $workOrgs }}{{ $workOrgs = print $workOrgs ", " }}{{ end -}}
+{{-     $workOrgs = printf "%s`%s`" $workOrgs $name -}}
+{{-     if dig "issues" "" $o -}}
+{{-       if $workIssueOrgs }}{{ $workIssueOrgs = print $workIssueOrgs ", " }}{{ end -}}
+{{-       $workIssueOrgs = printf "%s`%s`" $workIssueOrgs $name -}}
+{{-     end -}}
+{{-   else -}}
+{{-     if $personalOrgs }}{{ $personalOrgs = print $personalOrgs ", " }}{{ end -}}
+{{-     $personalOrgs = printf "%s`%s`" $personalOrgs $name -}}
+{{-   end -}}
+{{- end -}}
+{{- $workList := list -}}
+{{- $personalList := list -}}
+{{- $issueList := list -}}
+{{- range $name, $o := (index . "orgs" | default dict) -}}
+{{-   if eq (dig "attention" "" $o) "Work" -}}
+{{-     $workList = append $workList (printf "`%s`" $name) -}}
+{{-     if dig "issues" "" $o }}{{ $issueList = append $issueList (printf "`%s`" $name) }}{{ end -}}
+{{-   else -}}
+{{-     $personalList = append $personalList (printf "`%s`" $name) -}}
+{{-   end -}}
+{{- end -}}
+{{- $workOrgs := "" -}}
+{{- if eq (len $workList) 2 -}}
+{{-   $workOrgs = printf "%s and %s" (index $workList 0) (index $workList 1) -}}
+{{- else -}}
+{{-   $workOrgs = join ", " $workList -}}
+{{- end -}}
+{{- $workIssueOrgs := join ", " $issueList -}}
+{{- $personalOrgs := join ", " (reverse $personalList) -}}
+Review desk instructions: which work PRs and issues need me, and how they are reviewed and answered.
 
 ## What needs me
-- Repositories: {{ if ne $orgs "" }}every registered aoe project in GitHub orgs `{{ $orgs }}`{{ else }}the registered aoe projects in review.state{{ end }}.
-- Requests: PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if ne $newIssueOrgs "" }}new issues in `{{ $newIssueOrgs }}` only{{ else }}new issues in the maintainer's personal org only{{ end }}. Suppress decided reviews; ignore bots `{{ $bots }}`; include snoozed.
+- Repositories: every registered aoe project in GitHub orgs {{ $workOrgs }} (the work orgs; personal/open-source repos belong to the Personal Review desk).
+- Requests: PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if ne $workIssueOrgs "" }}new issues in {{ $workIssueOrgs }} only{{ else }}no new issues{{ end }}. Suppress decided reviews; ignore bots `{{ $bots }}`; include snoozed.
 - Skip PRs another person has already reviewed (any human review besides the maintainer's); bot comments and the maintainer's own review do not count.
-{{- if $priority }}
-- Prioritize {{ $priority }}.
-{{- end }}
+- Prioritize work-org PRs ({{ join ", " $workList }}).
 
 ## Sessions
-- Start sessions with the `aoe add` line `review.session.plan` gives. For open-source reviews add `--tool pi` (freebuff holds one paid session at a time); work-org reviews keep their project defaults.
+- Start sessions with the `aoe add` line `review.session.plan` gives. Work-org reviews keep their project defaults (omp).
 - Reviews build and test only what the diff touches; run a PR's code only when its author is OWNER, MEMBER or COLLABORATOR (`author_association`), otherwise review read-only from the diff.
 
 ## Machine
@@ -64,4 +97,4 @@ Review desk instructions: which PRs and issues need me, and how they are reviewe
 
 ## Card style
 - Every item's context (about, origin, now) is written before its first card and kept current; the body leads with the verdict and what to decide.
-- A PR's drafted review is shown to edit or skip ("review": true); other drafted text goes under a fold, as it will post; evidence under folds. Name items by title or PR/issue number wherever the maintainer reads; item keys are internal.
+- A PR's drafted review is shown to edit or skip ("review": true); other drafted text goes under a fold, as it will post; evidence under folds. Name items by title or PR/issue number wherever the maintainer reads; item keys are internal ids.
