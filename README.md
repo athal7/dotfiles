@@ -102,17 +102,32 @@ An explicit `/model` pick in any Freebuff session rewrites the shared settings
 file, so the configured model returns on the next `chezmoi apply`. Its unlimited
 pricing is promotional and account-dependent.
 
-AoE Serve runs with authentication disabled (`--no-auth`): Tailscale Serve is the access boundary, so only devices on the tailnet can reach the dashboard and no token is needed (or pasted after an idle stretch).
+AoE Serve runs behind Tailscale Serve with passphrase login (`--auth passphrase`),
+not no-auth: the Desks plugin only accepts desk choices, card answers and
+instruction approvals stamped as coming from a signed-in dashboard session, and
+AoE sets that principal only for a passphrase/passkey login (`--auth none` and
+token auth stamp every click as `token` and the plugin refuses them). The
+passphrase is kept in `~/.config/agent-of-empires/serve.passphrase` (0600) for
+restarts and step-up; a passkey enrolled from the tailnet hostname signs the
+daily use in without typing it.
 
 Nothing starts the daemon: no LaunchAgent runs it. The `aoe` MCP server in
 `.chezmoidata/mcp.yaml` expects it on port 4097, which `[serve] port` in
 `~/.config/agent-of-empires/config.toml` sets, so start it with
-`aoe serve --tailnet --no-auth`: that binds loopback on 4097 and serves
+`aoe serve --tailnet --auth passphrase`: that binds loopback on 4097 and serves
 `https://<machine>.<tailnet>.ts.net` through `tailscale serve`, reachable only
-inside the tailnet, and removes the route when the daemon stops. It detaches
-into a managed daemon, which is what lets `aoe serve --stop` and `aoe update`
-manage it later. `aoe serve --restart` replays the recorded launch, so the
-no-auth tailnet policy survives daemon restarts.
+inside the tailnet, and removes the route when the daemon stops. The daemon
+records the passphrase, so this first launch takes it from `AOE_SERVE_PASSPHRASE`
+or `--passphrase-stdin` and later restarts recall it. It detaches into a managed
+daemon, which is what lets `aoe serve --stop` and `aoe update` manage it later.
+`aoe serve --restart` replays the recorded launch, so the tailnet passphrase
+policy survives daemon restarts.
+
+The `aoe` MCP entry authenticates with this machine's own dashboard login instead
+of the daemon token: `aoe-mcp-auth` reads the session id and device-binding
+secret from `~/.config/agent-of-empires/mcp-login` (0600; line 1 the session, line
+2 the binding, minted by `POST /api/login` with the passphrase). The session
+slides for 30 days on use; re-mint the file if it ever lapses.
 
 Anything else that needs a daemon starts one itself: the AoE TUI, a CLI command,
 or an agent autostarts one on port 4097 with no tailnet route, and it stays up
@@ -122,8 +137,8 @@ which works because AoE records how it was started. Stopping the daemon takes th
 `aoe` MCP server and the cron plugin's scheduled sessions down with it, and after
 a reboot nothing brings a daemon back: the `daily-maintenance` cron job skips an
 occurrence the worker was not running for rather than catching up, so a weekday
-run is lost unless the TUI, a CLI command, an agent, or `aoe serve --tailnet --no-auth`
-starts a daemon that day.
+run is lost unless the TUI, a CLI command, an agent, or
+`aoe serve --tailnet --auth passphrase` starts a daemon that day.
 
 The zsh `aoe` command supplies the Linear key from Keychain service `chezmoi`,
 account `linear_api_key`, unless a Linear credential is already set. This puts

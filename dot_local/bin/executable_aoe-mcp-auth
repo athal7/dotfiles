@@ -1,0 +1,28 @@
+#!/bin/sh
+# Prints the header value the `aoe` MCP entry sends to the daemon. Under
+# `--auth passphrase` the daemon token does not pass the login wall, so the
+# entry presents this machine's device-bound dashboard login instead:
+# ~/.config/agent-of-empires/mcp-login holds the session id on line 1 and its
+# device-binding secret on line 2 (0600, written by `POST /api/login`). Each
+# authenticated request slides the session's 30-day window. A missing or empty
+# file prints nothing, so OMP omits the server rather than sending a blank
+# credential.
+set -eu
+file="${XDG_CONFIG_HOME:-$HOME/.config}/agent-of-empires/mcp-login"
+[ -r "$file" ] || exit 0
+case "${1:-}" in
+  cookie)
+    session=$(sed -n 1p "$file" 2>/dev/null) || exit 0
+    [ -n "$session" ] || exit 0
+    printf 'aoe_session=%s' "$session"
+    ;;
+  binding)
+    binding=$(sed -n 2p "$file" 2>/dev/null) || exit 0
+    [ -n "$binding" ] || exit 0
+    printf '%s' "$binding"
+    ;;
+  *)
+    echo "usage: aoe-mcp-auth cookie|binding" >&2
+    exit 2
+    ;;
+esac

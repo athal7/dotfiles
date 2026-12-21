@@ -41,10 +41,13 @@
         "transport": "remote",
         "url": "http://127.0.0.1:4097/mcp",
         "headers": {
-          # The running daemon is no-auth (TUI/CLI autostart can bring back token
-          # mode, where the token file matters), so read it when the connection
-          # opens instead of baking it into the rendered config.
-          "Authorization": { "value": "!printf 'Bearer %s' \"$(cat ~/.config/agent-of-empires/serve.token)\"" },
+          # aoe serve runs with passphrase login (`--auth passphrase`), which the
+          # daemon token does not pass. `aoe-mcp-auth` reads this machine's
+          # device-bound dashboard login (`~/.config/agent-of-empires/mcp-login`,
+          # 0600) when the connection opens, so no credential is baked into the
+          # rendered config.
+          "Cookie": { "value": "!aoe-mcp-auth cookie" },
+          "x-aoe-device-binding": { "value": "!aoe-mcp-auth binding" },
         },
         # Local session work: creating a worker, sending it a prompt, or
         # suggesting one reaches no other person, and `send` itself refuses when
