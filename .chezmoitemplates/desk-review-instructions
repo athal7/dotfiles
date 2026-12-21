@@ -1,0 +1,63 @@
+{{- $rawOrgs := dig "aoe_github" "suggestion_organizations" "" . -}}
+{{- $orgs := "" -}}
+{{- if kindIs "slice" $rawOrgs -}}
+{{-   $orgs = join ", " $rawOrgs -}}
+{{- else -}}
+{{-   $orgs = toString $rawOrgs | trim -}}
+{{- end -}}
+{{- /* The new-issue org and ignored bots are machine settings the GitHub plugin already
+holds in AoE's config; read them rather than repeating private logins in this public repo. */ -}}
+{{- $liveCfgPath := joinPath .chezmoi.homeDir ".config/agent-of-empires/config.toml" -}}
+{{- $liveCfg := dict -}}
+{{- if stat $liveCfgPath -}}
+{{-   $liveCfg = include $liveCfgPath | fromToml -}}
+{{- end -}}
+{{- $ghSettings := dig "plugins" "agent-of-empires.github" "settings" (dict) $liveCfg -}}
+{{- $newIssueOrgs := dig "suggestion_new_issue_organizations" "" $ghSettings | toString | trim -}}
+{{- $bots := dig "ignored_commenters" "" $ghSettings | toString | trim -}}
+{{- if eq $bots "" -}}
+{{-   $bots = "chatgpt-codex-connector, codecov, coderabbitai, copilot-pull-request-reviewer, github-code-quality, tessl-reviewer" -}}
+{{- end -}}
+Review desk instructions: which PRs and issues need me, and how they are reviewed and answered.
+
+## What needs me
+- Repositories: {{ if ne $orgs "" }}every registered aoe project in GitHub orgs `{{ $orgs }}`{{ else }}the registered aoe projects in review.state{{ end }}.
+- Requests: PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if ne $newIssueOrgs "" }}new issues in `{{ $newIssueOrgs }}` only{{ else }}new issues in the maintainer's personal org only{{ end }}. Suppress decided reviews; ignore bots `{{ $bots }}`; include snoozed.
+
+## Sessions
+- Start sessions with the `aoe add` line `review.session.plan` gives, using aoe and project defaults.
+- Reviews build and test only what the diff touches; run a PR's code only when its author is OWNER, MEMBER or COLLABORATOR (`author_association`), otherwise review read-only from the diff.
+
+## Machine
+- 48 GiB RAM, 161 GiB free disk, 14 cores; no container disk; CI does not run here. One heavy build at a time across desks. Tell the maintainer when memory or disk runs short.
+
+## Asking first
+- Who acts: the orchestrator may post reviews, replies and comments without the maintainer; pushes, merges, fork-CI approvals, and closing a PR or issue wait for the maintainer's answer. Sessions do not post, push or merge.
+- Before posting, check the PR's head and state; if the head moved since the draft or card, review again. Decisions go on cards, never only in a note or chat; chat clarifies, and a decision there becomes a card.
+
+## When to card a PR
+1. Only the maintainer can unblock it: their change request stands and the head has moved.
+2. Someone's change request sits on an older head, and the author says it is addressed.
+3. It changes what users see or do (UI, CLI, docs, settings) and the maintainer has not looked at it: one product-fit look per PR.
+4. Nobody has reviewed it, and it is requested from the maintainer or open over a day.
+- In that order, oldest first within each, one look per head. Skip drafts, bots, the maintainer's own PRs, PRs already approved at the head by the reviewers they need, and PRs with a change request at the current head unless case 3 holds.
+
+## Fork CI
+- Before recommending approval of a fork PR's CI runs, a subagent reads its whole diff (source and tests) for code that is harmful or unexpected when built or tested; workflows, build scripts, manifests and lockfiles get a closer read. Recommend approval only at the head it read.
+
+## Driving work to done
+- Who has the next move (author, reviewer, maintainer) comes from the PR itself (latest reviews, pushes, comments, checks), never from the item's note or a session's report.
+- After 24 hours waiting on someone, card the fitting choices (a reminder, another reviewer, or leaving it); if left, ask again only when something changes.
+
+## Posting style
+- Follow the maintainer's existing agent instructions and skills (`code-review`, `shipit`, `merge-request`, `gh-stack`, `communication`); the desk adds nothing.
+
+## Other jobs
+- One-off jobs after the maintainer's answer on a card. It may take on sessions it did not start.
+
+## Stages
+- Needs you: a card waits on the maintainer. Working: a session is on it. Waiting: blocked on CI, a reviewer, the author, a release or another item. Parked: shelved, or nothing to do until something outside changes. Queued: waiting for a free session slot; specifics go in the item's note.
+
+## Card style
+- Every item's context (about, origin, now) is written before its first card and kept current; the body leads with the verdict and what to decide.
+- A PR's drafted review is shown to edit or skip ("review": true); other drafted text goes under a fold, as it will post; evidence under folds. Name items by title or PR/issue number wherever the maintainer reads; item keys are internal.

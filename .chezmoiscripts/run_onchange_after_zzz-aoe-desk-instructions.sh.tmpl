@@ -1,0 +1,77 @@
+#!/bin/bash
+# Push the review desk instructions rendered from this repo to the AoE desks plugin.
+#
+# The desk store (~/.agent-of-empires/plugin-data/agent-of-empires.desks/review/desk.json)
+# is runtime state the plugin owns, so chezmoi manages the instructions source file
+# instead and hands its text to review.instructions.put through the running daemon.
+# The first save (setup) goes live at once; later changes become a proposal that the
+# maintainer approves on the desk's Instructions view. Identical text is a no-op.
+#
+# Runs only when the rendered instructions change; a daemon that starts later reads
+# the plugin's own state, and a missing daemon is a clean skip, not a failed apply.
+# review-instructions.md: {{ includeTemplate "desk-review-instructions" . | sha256sum }}
+set -euo pipefail
+
+{{ template "aoe-script-env" . }}
+
+python3 - <<'PY'
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+source = Path(os.environ["XDG_CONFIG_HOME"]) / "agent-of-empires" / "desks" / "review-instructions.md"
+if not source.is_file():
+    print("aoe desk instructions: rendered file missing; skipped")
+    raise SystemExit(0)
+text = source.read_text(encoding="utf-8")
+if not text.strip():
+    print("aoe desk instructions: rendered file is empty; skipped")
+    raise SystemExit(0)
+if not shutil.which("aoe"):
+    print("aoe desk instructions: aoe not found on PATH; skipped")
+    raise SystemExit(0)
+
+params = json.dumps({"text": text, "why": "Updated from dotfiles (review desk instructions)"})
+try:
+    result = subprocess.run(
+        [
+            "aoe", "-p", "main", "plugin", "call", "agent-of-empires.desks",
+            "review.instructions.put", "--params", params, "--no-autostart",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+except subprocess.TimeoutExpired:
+    print("WARN: aoe desk instructions: plugin call timed out; not synced" , file=sys.stderr)
+    raise SystemExit(0)
+except OSError as error:
+    print(f"aoe desk instructions: could not run aoe ({error}); skipped")
+    raise SystemExit(0)
+
+if result.returncode != 0:
+    detail = (result.stderr or result.stdout or "").strip()
+    if any(word in detail.lower() for word in ("connect", "daemon", "not running", "refused", "no such")):
+        print("aoe desk instructions: no daemon listening; skipped")
+    else:
+        print(f"WARN: aoe desk instructions: aoe plugin call failed: {detail[:400]}", file=sys.stderr)
+    raise SystemExit(0)
+
+try:
+    reply = json.loads(result.stdout)
+except json.JSONDecodeError:
+    print(f"WARN: aoe desk instructions: unexpected reply: {result.stdout[:400].strip()}", file=sys.stderr)
+    raise SystemExit(0)
+
+if not reply.get("ok", False):
+    print(f"WARN: aoe desk instructions: plugin refused the change: {reply.get('error', reply)}", file=sys.stderr)
+elif reply.get("proposed"):
+    print("aoe desk instructions: proposed a change; approve it on the desk's Instructions view")
+elif reply.get("note"):
+    print(f"aoe desk instructions: {reply['note']}")
+else:
+    print(f"aoe desk instructions: saved version {reply.get('version')}")
+PY
