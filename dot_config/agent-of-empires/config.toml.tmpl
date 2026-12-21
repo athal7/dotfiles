@@ -122,7 +122,8 @@ compaction_reminder_percent = 75
 {{- if ne $defaultAgent "" }}
 default_agent = {{ quote $defaultAgent }}
 {{- end }}
-max_concurrent_workers = 10
+# max_concurrent_workers left at its built-in default (100); desk caps, freebuf slots, and
+# per-desk limits control load instead of a global structured-worker cap.
 node_path = ""
 notice_display = "persistent"
 notice_timeout_secs = 10
