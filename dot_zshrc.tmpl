@@ -48,29 +48,6 @@ _brew_prefix="$(brew --prefix)"
 # Private shell config (not tracked in dotfiles)
 [[ -f ~/.config/zsh/private.zsh ]] && source ~/.config/zsh/private.zsh
 
-# Make Linear and the serve passphrase available to an AoE daemon started from
-# this shell, without exporting either to unrelated commands. linear-api-key and
-# aoe-serve-passphrase resolve from the environment, a 0600 file, or Keychain,
-# so this also works from an SSH session where Keychain items cannot be read.
-# The passphrase is supplied only for `aoe serve`: the daemon drops its recorded
-# copy on clean shutdown, so a fresh start after `serve --stop` or a reboot
-# needs it from the environment.
-aoe() {
-  local linear_key serve_pass
-  local -a extra
-  if [[ -z "${LINEAR_API_KEY:-}" && -z "${LINEAR_TOKEN:-}" ]] && linear_key=$(linear-api-key 2>/dev/null); then
-    extra+=(LINEAR_API_KEY="$linear_key")
-  fi
-  if [[ "${1:-}" == serve && -z "${AOE_SERVE_PASSPHRASE:-}" ]] && serve_pass=$(aoe-serve-passphrase 2>/dev/null); then
-    extra+=(AOE_SERVE_PASSPHRASE="$serve_pass")
-  fi
-  if (( ${#extra} )); then
-    env "${extra[@]}" aoe "$@"
-    return $?
-  fi
-  command aoe "$@"
-}
-
 # plugins
   eval "$(starship init zsh)"
   export DIRENV_LOG_FORMAT=

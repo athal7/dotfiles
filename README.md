@@ -90,7 +90,7 @@ keychain_env MYAPP_API_KEY myapp_api_key
 
 Review it, then run `direnv allow`. Shell startup doesn't load credentials globally. Alternatively, keep 1Password references in an ignored `fnox.local.toml` and use `fnox exec -- <command>` for command-scoped credentials.
 
-One exception to Keychain-only: a process started from an SSH session cannot read the Keychain item — `security -w` fails with `errSecInteractionNotAllowed` (exit 36) and prints nothing. Both Linear readers avoid it the way `gh` does: the Linear MCP header reads the Linear CLI's 0600 credential file, and `linear-api-key`, which feeds the zsh `aoe` wrapper, also accepts `~/.config/linear/api_key`, a 0600 one-line file.
+One exception to Keychain-only: a process started from an SSH session cannot read the Keychain item — `security -w` fails with `errSecInteractionNotAllowed` (exit 36) and prints nothing. Both Linear readers avoid it the way `gh` does: the Linear MCP header reads the Linear CLI's 0600 credential file, and AoE's Linear plugin reads `~/.config/linear/api_key`, a 0600 one-line file (or `LINEAR_API_KEY`/`LINEAR_TOKEN` in its daemon's environment).
 
 OMP uses the same global model preferences for direct and AoE sessions.
 Explicit model choices, project settings, and environment overrides can take
@@ -108,13 +108,13 @@ instruction approvals stamped as coming from a signed-in dashboard session, and
 AoE sets that principal only for a passphrase/passkey login (`--auth none` and
 token auth stamp every click as `token` and the plugin refuses them). The
 passphrase is held in Keychain (service `chezmoi`, account `aoe_serve_passphrase`)
-and a 0600 `~/.config/agent-of-empires/serve-passphrase`, read by
-`aoe-serve-passphrase`; the zsh `aoe` wrapper supplies it as
-`AOE_SERVE_PASSPHRASE` for `aoe serve`. The daemon records its own copy in
-`serve.passphrase` while it runs: that survives `aoe serve --restart` but is
-removed on clean shutdown, so starting after `aoe serve --stop` or a reboot needs
-the wrapper or an explicit `AOE_SERVE_PASSPHRASE`. A passkey enrolled from the
-tailnet hostname signs daily use in without typing it.
+and a 0600 `~/.config/agent-of-empires/serve-passphrase`. The daemon records its
+own copy in `serve.passphrase` while it runs: that survives `aoe serve --restart`
+but is removed on clean shutdown, so a fresh start after `aoe serve --stop` or a
+reboot takes the passphrase explicitly, e.g.
+`AOE_SERVE_PASSPHRASE="$(cat ~/.config/agent-of-empires/serve-passphrase)" aoe serve --tailnet --auth passphrase`
+(or `--passphrase-stdin`). A passkey enrolled from the tailnet hostname signs
+daily use in without typing it.
 
 Nothing starts the daemon: no LaunchAgent runs it. The `aoe` MCP server in
 `.chezmoidata/mcp.yaml` expects it on port 4097, which `[serve] port` in
@@ -125,7 +125,7 @@ inside the tailnet, and removes the route when the daemon stops. It detaches
 into a managed daemon, which is what lets `aoe serve --stop` and `aoe update`
 manage it later. `aoe serve --restart` replays the recorded launch and
 recalls the recorded passphrase, so the tailnet passphrase policy survives
-daemon restarts.
+daemon restarts while the daemon is running.
 
 The `aoe` MCP entry authenticates with this machine's own dashboard login instead
 of the daemon token: `aoe-mcp-auth` reads the session id and device-binding
@@ -143,12 +143,6 @@ sessions down with it, and after a reboot nothing brings a daemon back: the
 `daily-maintenance` cron job skips an occurrence the worker was not running for
 rather than catching up, so a weekday run is lost unless the TUI, a CLI command,
 an agent, or `aoe serve --tailnet --auth passphrase` starts a daemon that day.
-
-The zsh `aoe` command supplies the Linear key from Keychain service `chezmoi`,
-account `linear_api_key`, unless a Linear credential is already set. This puts
-the key in a zsh-started daemon's environment without exporting it globally;
-AoE's Linear plugin reads its own `~/.config/linear/api_key` too, so the badge
-does not depend on it.
 
 The rendered MCP configs hold no Linear credential: the Linear server's
 `Authorization` header runs `linear auth token` when the connection opens, the
