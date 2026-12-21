@@ -27,7 +27,7 @@
 - Second sessions: none.
 - Harnesses: personal orchestrators run pi with the `aoe-free` model; every work session uses `--tool freebuff` (freebuf), never omp or pi. Freebuf sessions share a 5-concurrent limit across all personal desk work.
 - Freebuf slots: when the 5 slots are full and work is queued, waiting sessions blocked on outside events (CI, review, author) give up their slot — stop/purge the session, keep the item and its branch/PR, set it Waiting or Queued, and start a fresh session when the next action is due.
-- Never use sandboxed sessions; start work sessions without a sandbox.
+- Never use sandboxed sessions; ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag.
 
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}

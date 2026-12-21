@@ -64,7 +64,7 @@ Review desk instructions: which work PRs and issues need me, and how they are re
 - Prioritize work-org PRs ({{ join ", " $workList }}).
 
 ## Sessions
-- Start sessions with the `aoe add` line `review.session.plan` gives. Work-org reviews keep their project defaults (omp).
+- Start sessions with the `aoe add` line `review.session.plan` gives. Work-org reviews keep their project defaults (omp). Ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag; never use sandboxed sessions.
 - Reviews build and test only what the diff touches; run a PR's code only when its author is OWNER, MEMBER or COLLABORATOR (`author_association`), otherwise review read-only from the diff.
 
 ## Machine

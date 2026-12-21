@@ -41,7 +41,7 @@ Build desk instructions: how ideas and issues become merged PRs here.
 - Prioritize odin work over other work-org work.
 
 ## Sessions
-- Start work sessions with the `aoe add` line `build.session.plan` gives, using aoe and project defaults (same as the review desk).
+- Start work sessions with the `aoe add` line `build.session.plan` gives, using aoe and project defaults (same as the review desk). Ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag; never use sandboxed sessions.
 - Second sessions: none.
 - Harnesses: use aoe and project defaults (omp).
 
