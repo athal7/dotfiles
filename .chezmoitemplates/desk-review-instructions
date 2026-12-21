@@ -15,6 +15,7 @@ holds in AoE's config; read them rather than repeating private logins in this pu
 {{- $ghSettings := dig "plugins" "agent-of-empires.github" "settings" (dict) $liveCfg -}}
 {{- $newIssueOrgs := dig "suggestion_new_issue_organizations" "" $ghSettings | toString | trim -}}
 {{- $bots := dig "ignored_commenters" "" $ghSettings | toString | trim -}}
+{{- $priority := dig "aoe_desks" "review_priority" "" . | toString | trim -}}
 {{- if eq $bots "" -}}
 {{-   $bots = "chatgpt-codex-connector, codecov, coderabbitai, copilot-pull-request-reviewer, github-code-quality, tessl-reviewer" -}}
 {{- end -}}
@@ -24,6 +25,9 @@ Review desk instructions: which PRs and issues need me, and how they are reviewe
 - Repositories: {{ if ne $orgs "" }}every registered aoe project in GitHub orgs `{{ $orgs }}`{{ else }}the registered aoe projects in review.state{{ end }}.
 - Requests: PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if ne $newIssueOrgs "" }}new issues in `{{ $newIssueOrgs }}` only{{ else }}new issues in the maintainer's personal org only{{ end }}. Suppress decided reviews; ignore bots `{{ $bots }}`; include snoozed.
 - Skip PRs another person has already reviewed (any human review besides the maintainer's); bot comments and the maintainer's own review do not count.
+{{- if $priority }}
+- Prioritize {{ $priority }}.
+{{- end }}
 
 ## Sessions
 - Start sessions with the `aoe add` line `review.session.plan` gives, using aoe and project defaults.

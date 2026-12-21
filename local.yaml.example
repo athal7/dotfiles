@@ -38,9 +38,10 @@ aoe_acp:
 aoe_session:
   default_tool: ""
 
-# Optional desk preferences rendered into the build desk instructions and settings.
+# Optional desk preferences rendered into the desk instructions and settings.
 # aoe_desks:
 #   build_priority: "myapp over mylib"
+#   review_priority: "work PRs over open-source PRs"
 #   cap_build: 3
 
 # Pi's personal Otari connection, rendered into ~/.pi/agent/settings.json,
