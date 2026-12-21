@@ -44,6 +44,7 @@
 
 ## Demo
 - UI changes need a recording: the session runs the real app (for agent-of-empires, a real `aoe serve`), drives it in Chromium and attaches an MP4 to the PR; the page shows a poster frame or screenshots and links the recording.
+- Put the recording or screenshots on the PR approval card itself (card `media` from the session's demo.json). A UI-change approval card without visuals is incomplete; do not ask to open the PR until the media is attached.
 
 ## Posting
 - Follow the maintainer's existing agent instructions and skills (`shipit`, `merge-request`, `communication`, `gh-stack`); the desk adds nothing.
