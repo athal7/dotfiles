@@ -13,14 +13,10 @@ bash:
     enabled: true
   allowCompoundCommands: false
   patterns:
-    # Approval policy: prompt only when the command reaches another person
-    # (comments, reviews, ready or merged PRs, releases, deploys) or destroys
-    # shared state. Read-only, local, and draft-scoped GitHub work runs
-    # unattended. First match wins; unmatched commands keep the `bash: allow`
-    # baseline in tools.approval, so this list is the whole prompt surface.
-    #
-    # Native approvals cannot inspect arguments or remote PR state, so
-    # draft-scoped shapes are matched by their flags. Push is always allowed.
+    # Approval policy: desks already gate posting, merging and pushing with
+    # cards, so gh writes and chezmoi-deploy run unattended here. Prompts remain
+    # for credential writes, repo edits/deletes and release deletes. First match wins;
+    # unmatched commands keep the `bash: allow` baseline in tools.approval.
     - match: "gh pr create*--draft*"
       approval: allow
     - match: "gh stack submit*--auto*"
@@ -33,39 +29,39 @@ bash:
       approval: allow
     # Person-visible GitHub writes notify reviewers, assignees, or watchers.
     - match: "gh pr create*"
-      approval: prompt
+      approval: allow
     - match: "gh pr comment*"
-      approval: prompt
+      approval: allow
     - match: "gh pr review*"
-      approval: prompt
+      approval: allow
     - match: "gh pr merge*"
-      approval: prompt
+      approval: allow
     - match: "gh pr ready*"
-      approval: prompt
+      approval: allow
     - match: "gh pr edit*"
-      approval: prompt
+      approval: allow
     - match: "gh pr close*"
-      approval: prompt
+      approval: allow
     - match: "gh pr reopen*"
-      approval: prompt
+      approval: allow
     - match: "gh issue comment*"
-      approval: prompt
+      approval: allow
     - match: "gh issue edit*"
-      approval: prompt
+      approval: allow
     - match: "gh issue close*"
-      approval: prompt
+      approval: allow
     - match: "gh issue reopen*"
-      approval: prompt
+      approval: allow
     - match: "gh issue transfer*"
-      approval: prompt
+      approval: allow
     - match: "gh release create*"
-      approval: prompt
+      approval: allow
     - match: "gh release edit*"
-      approval: prompt
+      approval: allow
     - match: "gh release delete*"
       approval: prompt
     - match: "gh workflow run*"
-      approval: prompt
+      approval: allow
     - match: "gh secret set*"
       approval: prompt
     - match: "gh secret delete*"
@@ -80,12 +76,12 @@ bash:
       approval: allow
     # Interactive submit defaults new PRs to ready; --auto keeps them draft.
     - match: "gh stack submit*"
-      approval: prompt
+      approval: allow
     - match: "gh stack merge*"
-      approval: prompt
+      approval: allow
     # The dotfiles ship command eventually pushes main.
     - match: "chezmoi-deploy*"
-      approval: prompt
+      approval: allow
     - match: "gh *"
       approval: allow
 browser:

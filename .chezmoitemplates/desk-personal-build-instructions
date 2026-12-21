@@ -17,8 +17,6 @@
 {{- end -}}
 {{- $workIssueOrgs := join ", " $issueList -}}
 {{- $personalOrgs := join ", " (reverse $personalList) -}}
-Personal Build desk instructions: personal and open-source ideas and issues become merged PRs here.
-
 ## Work
 - Repositories: registered aoe projects in GitHub orgs {{ $personalOrgs }} (everything outside the work orgs {{ $workOrgs }}).
 - Pick up on my own: issues assigned to me.
@@ -27,7 +25,8 @@ Personal Build desk instructions: personal and open-source ideas and issues beco
 ## Sessions
 - Start work sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "personal-build"`), using aoe and project defaults.
 - Second sessions: none.
-- Harnesses: project defaults; open-source/personal reviews may add `--tool pi` (freebuff holds one paid session at a time).
+- Harnesses: project defaults; only personal orchestrators use pi, and freebuff sessions share a 5-concurrent limit across all personal desk work.
+- Never use sandboxed sessions; start work sessions without a sandbox.
 
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}
@@ -74,3 +73,4 @@ Personal Build desk instructions: personal and open-source ideas and issues beco
 - A card can be answered from the page alone: every term, PR and option it uses is explained or linked. Evidence and logs go under a fold.
 - Name items by their title, or their PR or issue number, wherever the maintainer reads: card text, buttons, notes and the feed. Item keys are internal ids.
 - Short, plain sentences; no restating the title, stage or context.
+{{- "" -}}
