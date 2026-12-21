@@ -30,7 +30,7 @@ Review desk instructions: which PRs and issues need me, and how they are reviewe
 {{- end }}
 
 ## Sessions
-- Start sessions with the `aoe add` line `review.session.plan` gives, using aoe and project defaults.
+- Start sessions with the `aoe add` line `review.session.plan` gives. For open-source reviews add `--tool pi` (freebuff holds one paid session at a time); work-org reviews keep their project defaults.
 - Reviews build and test only what the diff touches; run a PR's code only when its author is OWNER, MEMBER or COLLABORATOR (`author_association`), otherwise review read-only from the diff.
 
 ## Machine
