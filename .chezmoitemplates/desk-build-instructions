@@ -36,7 +36,7 @@
 Build desk instructions: how ideas and issues become merged PRs here.
 
 ## Work
-- Repositories: registered aoe projects in GitHub orgs {{ $workOrgs }} (the work orgs; personal/open-source repos belong to the Personal Build desk).
+- Repositories: registered aoe projects in GitHub orgs {{ $workOrgs }}.
 - Pick up on my own: issues assigned to me.
 - Prioritize odin work over other work-org work.
 
@@ -59,7 +59,7 @@ Build desk instructions: how ideas and issues become merged PRs here.
 - A plan approved on a card before building anything beyond one small file. No plan card for a fix the issue spells out.
 
 ## Demo
-- UI changes need a recording: the session runs the real app (for agent-of-empires, a real `aoe serve`), drives it in Chromium and attaches an MP4 to the PR; the page shows a poster frame or screenshots and links the recording.
+- UI changes need a recording: the session runs the real app, drives it in Chromium and attaches an MP4 to the PR; the page shows a poster frame or screenshots and links the recording.
 
 ## Posting
 - Follow the maintainer's existing agent instructions and skills (`shipit`, `merge-request`, `communication`, `gh-stack`); the desk adds nothing.

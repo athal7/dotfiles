@@ -57,7 +57,7 @@ holds in AoE's config; read them rather than repeating private logins in this pu
 Review desk instructions: which work PRs and issues need me, and how they are reviewed and answered.
 
 ## What needs me
-- Repositories: every registered aoe project in GitHub orgs {{ $workOrgs }} (the work orgs; personal/open-source repos belong to the Personal Review desk).
+- Repositories: every registered aoe project in GitHub orgs {{ $workOrgs }}.
 - Requests: PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if ne $workIssueOrgs "" }}new issues in {{ $workIssueOrgs }} only{{ else }}no new issues{{ end }}. Suppress decided reviews; ignore bots `{{ $bots }}`; include snoozed.
 - Skip PRs another person has already reviewed (any human review besides the maintainer's); bot comments and the maintainer's own review do not count.
 - Prioritize work-org PRs ({{ join ", " $workList }}).
