@@ -107,38 +107,42 @@ not no-auth: the Desks plugin only accepts desk choices, card answers and
 instruction approvals stamped as coming from a signed-in dashboard session, and
 AoE sets that principal only for a passphrase/passkey login (`--auth none` and
 token auth stamp every click as `token` and the plugin refuses them). The
-passphrase is kept in `~/.config/agent-of-empires/serve.passphrase` (0600) for
-restarts and step-up; a passkey enrolled from the tailnet hostname signs the
-daily use in without typing it.
+passphrase is held in Keychain (service `chezmoi`, account `aoe_serve_passphrase`)
+and a 0600 `~/.config/agent-of-empires/serve-passphrase`, read by
+`aoe-serve-passphrase`; the zsh `aoe` wrapper supplies it as
+`AOE_SERVE_PASSPHRASE` for `aoe serve`. The daemon records its own copy in
+`serve.passphrase` while it runs: that survives `aoe serve --restart` but is
+removed on clean shutdown, so starting after `aoe serve --stop` or a reboot needs
+the wrapper or an explicit `AOE_SERVE_PASSPHRASE`. A passkey enrolled from the
+tailnet hostname signs daily use in without typing it.
 
 Nothing starts the daemon: no LaunchAgent runs it. The `aoe` MCP server in
 `.chezmoidata/mcp.yaml` expects it on port 4097, which `[serve] port` in
 `~/.config/agent-of-empires/config.toml` sets, so start it with
 `aoe serve --tailnet --auth passphrase`: that binds loopback on 4097 and serves
 `https://<machine>.<tailnet>.ts.net` through `tailscale serve`, reachable only
-inside the tailnet, and removes the route when the daemon stops. The daemon
-records the passphrase, so this first launch takes it from `AOE_SERVE_PASSPHRASE`
-or `--passphrase-stdin` and later restarts recall it. It detaches into a managed
-daemon, which is what lets `aoe serve --stop` and `aoe update` manage it later.
-`aoe serve --restart` replays the recorded launch, so the tailnet passphrase
-policy survives daemon restarts.
+inside the tailnet, and removes the route when the daemon stops. It detaches
+into a managed daemon, which is what lets `aoe serve --stop` and `aoe update`
+manage it later. `aoe serve --restart` replays the recorded launch and
+recalls the recorded passphrase, so the tailnet passphrase policy survives
+daemon restarts.
 
 The `aoe` MCP entry authenticates with this machine's own dashboard login instead
 of the daemon token: `aoe-mcp-auth` reads the session id and device-binding
 secret from `~/.config/agent-of-empires/mcp-login` (0600; line 1 the session, line
 2 the binding, minted by `POST /api/login` with the passphrase). The session
-slides for 30 days on use; re-mint the file if it ever lapses.
+slides for 30 days on use; re-mint the file with the passphrase if it ever lapses.
 
 Anything else that needs a daemon starts one itself: the AoE TUI, a CLI command,
-or an agent autostarts one on port 4097 with no tailnet route, and it stays up
-until stopped or rebooted. AoE allows one daemon per app dir, so a start refuses
-while one lives (`daemon already running`); stop it first with `aoe serve --stop`,
-which works because AoE records how it was started. Stopping the daemon takes the
-`aoe` MCP server and the cron plugin's scheduled sessions down with it, and after
-a reboot nothing brings a daemon back: the `daily-maintenance` cron job skips an
-occurrence the worker was not running for rather than catching up, so a weekday
-run is lost unless the TUI, a CLI command, an agent, or
-`aoe serve --tailnet --auth passphrase` starts a daemon that day.
+or an agent autostarts one on port 4097 with no tailnet route and in the default
+token mode, and it stays up until stopped or rebooted. AoE allows one daemon per
+app dir, so a start refuses while one lives (`daemon already running`); stop it
+first with `aoe serve --stop`, which works because AoE records how it was started.
+Stopping the daemon takes the `aoe` MCP server and the cron plugin's scheduled
+sessions down with it, and after a reboot nothing brings a daemon back: the
+`daily-maintenance` cron job skips an occurrence the worker was not running for
+rather than catching up, so a weekday run is lost unless the TUI, a CLI command,
+an agent, or `aoe serve --tailnet --auth passphrase` starts a daemon that day.
 
 The zsh `aoe` command supplies the Linear key from Keychain service `chezmoi`,
 account `linear_api_key`, unless a Linear credential is already set. This puts
