@@ -38,6 +38,10 @@ aoe_acp:
 aoe_session:
   default_tool: ""
 
+# Optional build desk preferences rendered into the build desk instructions.
+# aoe_desks:
+#   build_priority: "myapp over mylib"
+
 # Pi's personal Otari connection, rendered into ~/.pi/agent/settings.json,
 # models.json, otari-profile.sh, and auth.json. Keep the model id, endpoint, and
 # key in local.yaml; the public template ships no model names. `model` is the

@@ -1,0 +1,1 @@
+- 48 GiB RAM, 161 GiB free disk, 14 cores; no container disk; CI does not run here. One heavy build at a time across desks. Tell the maintainer when memory or disk runs short.

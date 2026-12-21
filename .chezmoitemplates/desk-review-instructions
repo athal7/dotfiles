@@ -29,8 +29,7 @@ Review desk instructions: which PRs and issues need me, and how they are reviewe
 - Reviews build and test only what the diff touches; run a PR's code only when its author is OWNER, MEMBER or COLLABORATOR (`author_association`), otherwise review read-only from the diff.
 
 ## Machine
-- 48 GiB RAM, 161 GiB free disk, 14 cores; no container disk; CI does not run here. One heavy build at a time across desks. Tell the maintainer when memory or disk runs short.
-
+{{ includeTemplate "desk-machine-limits" . }}
 ## Asking first
 - Who acts: the orchestrator may post reviews, replies and comments without the maintainer; pushes, merges, fork-CI approvals, and closing a PR or issue wait for the maintainer's answer. Sessions do not post, push or merge.
 - Before posting, check the PR's head and state; if the head moved since the draft or card, review again. Decisions go on cards, never only in a note or chat; chat clarifies, and a decision there becomes a card.
