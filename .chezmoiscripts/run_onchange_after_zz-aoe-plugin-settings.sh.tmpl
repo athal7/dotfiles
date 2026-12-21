@@ -42,31 +42,56 @@ if not patch:
     raise SystemExit(0)
 
 headers = {"Content-Type": "application/json"}
+# A passphrase daemon (`aoe serve --tailnet --auth passphrase`) rejects the daemon
+# token at the login wall, so prefer the device-bound dashboard login that the
+# aoe MCP entry uses, then fall back to the token for a token-mode daemon. Try
+# each credential in turn because only the daemon knows which mode it is in.
+logins = []
+login_file = root / "mcp-login"
+if login_file.is_file():
+    lines = login_file.read_text().splitlines()
+    if len(lines) >= 2 and lines[0].strip() and lines[1].strip():
+        logins.append({
+            "Cookie": f"aoe_session={lines[0].strip()}",
+            "x-aoe-device-binding": lines[1].strip(),
+        })
 token_file = root / "serve.token"
 if token_file.is_file():
-    headers["Authorization"] = f"Bearer {token_file.read_text().strip()}"
-request = urllib.request.Request(
-    f"http://127.0.0.1:{config.get('serve', {}).get('port', 4097)}/api/settings",
-    method="PATCH",
-    data=json.dumps(patch).encode(),
-    headers=headers,
-)
-try:
-    with urllib.request.urlopen(request, timeout=15) as response:
-        response.read()
-except urllib.error.HTTPError as error:
-    # A rejected write is the case this script exists to make visible: say which
-    # value aoe refused instead of leaving the daemon on the previous settings.
-    raise SystemExit(
-        f"aoe plugin settings: {error.code} from the settings API: "
-        f"{error.read().decode(errors='replace')[:400]}"
+    logins.append({"Authorization": f"Bearer {token_file.read_text().strip()}"})
+if not logins:
+    logins.append({})
+url = f"http://127.0.0.1:{config.get('serve', {}).get('port', 4097)}/api/settings"
+last_error = None
+for login in logins:
+    request = urllib.request.Request(
+        url,
+        method="PATCH",
+        data=json.dumps(patch).encode(),
+        headers={**headers, **login},
     )
-except OSError as error:
-    # No daemon, no live worker holding a stale snapshot. A daemon started later
-    # reads config.toml as it stands.
-    if isinstance(getattr(error, "reason", error), (ConnectionError, TimeoutError, socket.gaierror)):
-        print("aoe plugin settings: no daemon listening; skipped")
-        raise SystemExit(0)
-    raise
-print(f"aoe plugin settings: notified {' '.join(sorted(patch))}")
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            response.read()
+    except urllib.error.HTTPError as error:
+        body = error.read().decode(errors="replace")[:400]
+        if error.code == 401:
+            last_error = (error.code, body)
+            continue
+        # A rejected write is the case this script exists to make visible: say
+        # which value aoe refused instead of leaving the daemon on the previous
+        # settings.
+        raise SystemExit(f"aoe plugin settings: {error.code} from the settings API: {body}")
+    except OSError as error:
+        # No daemon, no live worker holding a stale snapshot. A daemon started
+        # later reads config.toml as it stands.
+        if isinstance(getattr(error, "reason", error), (ConnectionError, TimeoutError, socket.gaierror)):
+            print("aoe plugin settings: no daemon listening; skipped")
+            raise SystemExit(0)
+        raise
+    else:
+        print(f"aoe plugin settings: notified {' '.join(sorted(patch))}")
+        break
+else:
+    code, body = last_error
+    raise SystemExit(f"aoe plugin settings: {code} from the settings API: {body}")
 PY
