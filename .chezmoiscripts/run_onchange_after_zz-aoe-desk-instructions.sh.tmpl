@@ -1,18 +1,16 @@
 #!/bin/bash
-# Push the review and build desk instructions rendered from this repo to the AoE desks plugin.
+# Push the work and personal desk instructions rendered from this repo to the AoE desks plugin.
 #
 # The desk stores (~/.agent-of-empires/plugin-data/agent-of-empires.desks/<desk>/desk.json)
 # are runtime state the plugin owns, so chezmoi manages the instructions source files
-# instead and hands their text to <desk>.instructions.put through the running daemon.
+# instead and hands their text to desk.instructions.put through the running daemon.
 # The first save (setup) goes live at once; later changes become a proposal that the
 # maintainer approves on the desk's Instructions view. Identical text is a no-op.
 #
 # Runs only when the rendered instructions change; a daemon that starts later reads
 # the plugin's own state, and a missing daemon is a clean skip, not a failed apply.
-# review-instructions.md: {{ includeTemplate "desk-review-instructions" . | sha256sum }}
-# build-instructions.md: {{ includeTemplate "desk-build-instructions" . | sha256sum }}
-# personal-review-instructions.md: {{ includeTemplate "desk-personal-review-instructions" . | sha256sum }}
-# personal-build-instructions.md: {{ includeTemplate "desk-personal-build-instructions" . | sha256sum }}
+# work-instructions.md: {{ includeTemplate "desk-work-instructions" . | sha256sum }}
+# personal-instructions.md: {{ includeTemplate "desk-personal-instructions" . | sha256sum }}
 set -euo pipefail
 
 {{ template "aoe-script-env" . }}
@@ -26,10 +24,8 @@ import sys
 from pathlib import Path
 
 desks = [
-    ("review", "review-instructions.md"),
-    ("build", "build-instructions.md"),
-    ("personal-review", "personal-review-instructions.md"),
-    ("personal-build", "personal-build-instructions.md"),
+    ("work", "work-instructions.md"),
+    ("personal", "personal-instructions.md"),
 ]
 desks_dir = Path(os.environ["XDG_CONFIG_HOME"]) / "agent-of-empires" / "desks"
 if not shutil.which("aoe"):
@@ -46,16 +42,17 @@ for desk, filename in desks:
         print(f"aoe desk instructions: {desk}: rendered file is empty; skipped")
         continue
 
-    call = f"{desk}.instructions.put" if desk in ("review", "build") else "desk.instructions.put"
-    payload = {"text": text, "why": f"Updated from dotfiles ({desk} desk instructions)"}
-    if call == "desk.instructions.put":
-        payload["desk"] = desk
+    payload = {
+        "desk": desk,
+        "text": text,
+        "why": f"Updated from dotfiles ({desk} desk instructions)",
+    }
     params = json.dumps(payload)
     try:
         result = subprocess.run(
             [
                 "aoe", "-p", "main", "plugin", "call", "agent-of-empires.desks",
-                call, "--params", params, "--no-autostart",
+                "desk.instructions.put", "--params", params, "--no-autostart",
             ],
             capture_output=True,
             text=True,

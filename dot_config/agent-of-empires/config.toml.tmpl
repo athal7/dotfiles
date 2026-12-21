@@ -327,15 +327,18 @@ them.
 {{- end -}}
 {{- if hasKey $plugins "agent-of-empires.desks" -}}
 {{-   $desksSettings := deepCopy (dig "plugins" "agent-of-empires.desks" "settings" (dict) $existing) -}}
+{{/* cap_build/cap_review belonged to the old starter desks; own desks keep their native cap in the desk store. */}}
+{{-   $_ := unset $desksSettings "cap_build" -}}
+{{-   $_ := unset $desksSettings "cap_review" -}}
 {{-   $desksData := get . "aoe_desks" | default dict -}}
-{{-   if hasKey $desksData "cap_build" -}}
-{{-     $_ := set $desksSettings "cap_build" $desksData.cap_build -}}
-{{-   end -}}
-{{-   if hasKey $desksData "cap_review" -}}
-{{-     $_ := set $desksSettings "cap_review" $desksData.cap_review -}}
-{{-   end -}}
 {{-   if hasKey $desksData "orchestrator_acp" -}}
 {{-     $_ := set $desksSettings "orchestrator_acp" $desksData.orchestrator_acp -}}
+{{-   end -}}
+{{-   if hasKey $desksData "orchestrator_agent" -}}
+{{-     $_ := set $desksSettings "orchestrator_agent" $desksData.orchestrator_agent -}}
+{{-   end -}}
+{{-   if hasKey $desksData "orchestrator_model" -}}
+{{-     $_ := set $desksSettings "orchestrator_model" $desksData.orchestrator_model -}}
 {{-   end -}}
 {{-   $_ := set (index $plugins "agent-of-empires.desks") "settings" $desksSettings -}}
 {{- end -}}

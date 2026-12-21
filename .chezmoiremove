@@ -1,4 +1,8 @@
 .agents/prompts/pr-review-requests.md
+.config/agent-of-empires/desks/build-instructions.md
+.config/agent-of-empires/desks/review-instructions.md
+.config/agent-of-empires/desks/personal-build-instructions.md
+.config/agent-of-empires/desks/personal-review-instructions.md
 .config/omp/agent/kb-enrich-mcp.json
 .config/omp/agent/models.yml
 .config/omp/personal-orgs.json
