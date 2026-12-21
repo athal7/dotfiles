@@ -33,7 +33,8 @@ Personal Review desk instructions: which personal and open-source PRs and issues
 ## What needs me
 - Repositories: every registered aoe project in GitHub orgs {{ $personalOrgs }} (everything outside the work orgs {{ $workOrgs }}).
 - Requests: PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if ne $newIssueOrgs "" }}new issues in `{{ $newIssueOrgs }}` only{{ else }}new issues in the maintainer's personal org only{{ end }}. Suppress decided reviews; ignore bots `{{ $bots }}`; include snoozed.
-- Skip PRs another person has already reviewed (any human review besides the maintainer's); bot comments and the maintainer's own review do not count.
+- Skip PRs another person has already reviewed (any human review besides the maintainer's), unless review is requested from the maintainer or the maintainer was re-requested after a push; bot comments and the maintainer's own review do not count.
+- A review requested from the maintainer (or re-requested after a push) always needs the maintainer, even if another person reviewed or approved the PR; a direct request counts as work.
 - Prioritize open-source/personal PRs; work-org PRs ({{ join ", " $workList }}) belong to the Review desk.
 
 ## Sessions
@@ -44,6 +45,7 @@ Personal Review desk instructions: which personal and open-source PRs and issues
 {{ includeTemplate "desk-machine-limits" . }}
 ## Asking first
 - Who acts: the orchestrator posts, pushes, and merges after an answer. Sessions do not. Edit or delete this.
+- Merges: do not merge another person's PR unless its author lacks permission to merge; leave ready PRs to the author or team.
 - Post only what the maintainer approved on a card, as they approved it; with their reply, as their reply changes it.
 - Merge, close, push to anyone else's branch, or post anything (a PR for review, a reply, a comment, an issue, a review) only after their answer on a card.
 - Without asking: the work session pushes to its own build/ branch; rerun a failed CI job once.
@@ -55,7 +57,7 @@ Personal Review desk instructions: which personal and open-source PRs and issues
 2. Someone's change request sits on an older head, and the author says it is addressed.
 3. It changes what users see or do (UI, CLI, docs, settings) and the maintainer has not looked at it: one product-fit look per PR.
 4. Nobody has reviewed it, and it is requested from the maintainer or open over a day.
-- In that order, oldest first within each, one look per head. Skip drafts, bots, the maintainer's own PRs, PRs already approved at the head by the reviewers they need, and PRs with a change request at the current head unless case 3 holds.
+- In that order, oldest first within each, one look per head. Skip drafts, bots, the maintainer's own PRs, PRs already approved at the head by the reviewers they need unless review is requested from the maintainer, and PRs with a change request at the current head unless case 3 holds.
 
 ## Fork CI
 - Before recommending approval of a fork PR's CI runs, a subagent reads its whole diff, source and tests, for code that is harmful or unexpected when built or tested. Workflows, build scripts, manifests and lockfiles get a closer read. Recommend approval only at the head it read.

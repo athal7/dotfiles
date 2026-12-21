@@ -59,7 +59,8 @@ Review desk instructions: which work PRs and issues need me, and how they are re
 ## What needs me
 - Repositories: every registered aoe project in GitHub orgs {{ $workOrgs }}.
 - Requests: PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if ne $workIssueOrgs "" }}new issues in {{ $workIssueOrgs }} only{{ else }}no new issues{{ end }}. Suppress decided reviews; ignore bots `{{ $bots }}`; include snoozed.
-- Skip PRs another person has already reviewed (any human review besides the maintainer's); bot comments and the maintainer's own review do not count.
+- Skip PRs another person has already reviewed (any human review besides the maintainer's), unless review is requested from the maintainer or the maintainer was re-requested after a push; bot comments and the maintainer's own review do not count.
+- A review requested from the maintainer (or re-requested after a push) always needs the maintainer, even if another person reviewed or approved the PR; a direct request counts as work.
 - Prioritize work-org PRs ({{ join ", " $workList }}).
 
 ## Sessions
@@ -70,6 +71,7 @@ Review desk instructions: which work PRs and issues need me, and how they are re
 {{ includeTemplate "desk-machine-limits" . }}
 ## Asking first
 - Who acts: the orchestrator may post reviews, replies and comments without the maintainer; pushes, merges, fork-CI approvals, and closing a PR or issue wait for the maintainer's answer. Sessions do not post, push or merge.
+- Merges: do not merge another person's PR unless its author lacks permission to merge; leave ready PRs to the author or team.
 - Before posting, check the PR's head and state; if the head moved since the draft or card, review again. Decisions go on cards, never only in a note or chat; chat clarifies, and a decision there becomes a card.
 
 ## When to card a PR
@@ -77,7 +79,7 @@ Review desk instructions: which work PRs and issues need me, and how they are re
 2. Someone's change request sits on an older head, and the author says it is addressed.
 3. It changes what users see or do (UI, CLI, docs, settings) and the maintainer has not looked at it: one product-fit look per PR.
 4. Nobody has reviewed it, and it is requested from the maintainer or open over a day.
-- In that order, oldest first within each, one look per head. Skip drafts, bots, the maintainer's own PRs, PRs already approved at the head by the reviewers they need, and PRs with a change request at the current head unless case 3 holds.
+- In that order, oldest first within each, one look per head. Skip drafts, bots, the maintainer's own PRs, PRs already approved at the head by the reviewers they need unless review is requested from the maintainer, and PRs with a change request at the current head unless case 3 holds.
 
 ## Fork CI
 - Before recommending approval of a fork PR's CI runs, a subagent reads its whole diff (source and tests) for code that is harmful or unexpected when built or tested; workflows, build scripts, manifests and lockfiles get a closer read. Recommend approval only at the head it read.
