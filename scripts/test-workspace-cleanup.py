@@ -367,6 +367,45 @@ class KacheTargetCleanupTest(unittest.TestCase):
             self.assertFalse(self.artifact.exists())
 
 
+class KacheLiveTargetCleanupTest(unittest.TestCase):
+    def invoke(self, cleanup_fn, dry_run, which="/opt/homebrew/bin/kache", result=None, free=None):
+        if free is None:
+            free = cleanup.TARGET_PRESSURE_MIN_FREE_BYTES + 1
+        if result is None:
+            result = subprocess.CompletedProcess([], 0, "Kache output\n", "")
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with patch.object(cleanup.shutil, "disk_usage", return_value=SimpleNamespace(free=free, total=1000 * 1024**3)), \
+             patch.object(cleanup.shutil, "which", return_value=which), \
+             patch.object(cleanup, "run", return_value=result) as run_mock, \
+             contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            cleanup_fn(dry_run)
+        return stdout.getvalue(), stderr.getvalue(), run_mock
+
+    def test_units_preview_then_apply(self):
+        stdout, error, run_mock = self.invoke(cleanup.kache_units, True)
+        self.assertIn("Kache output", stdout)
+        self.assertEqual("", error)
+        run_mock.assert_called_once_with("kache", "clean", "--units", "--dry-run", check=False)
+        _, error, run_mock = self.invoke(cleanup.kache_units, False)
+        self.assertEqual("", error)
+        run_mock.assert_called_once_with("kache", "clean", "--units", "--yes", check=False)
+
+    def test_stale_targets_run_on_healthy_disk(self):
+        _, error, run_mock = self.invoke(cleanup.kache_targets, False)
+        self.assertEqual("", error)
+        run_mock.assert_called_once_with("kache", "clean", "--stale", "2d", "--yes", check=False)
+
+    def test_missing_kache_and_failure_are_nonfatal(self):
+        _, error, run_mock = self.invoke(cleanup.kache_units, False, which=None)
+        self.assertIn("kache is not installed", error)
+        run_mock.assert_not_called()
+        failure = subprocess.CompletedProcess([], 2, "", "daemon unavailable")
+        _, error, run_mock = self.invoke(cleanup.kache_units, False, result=failure)
+        self.assertIn("daemon unavailable", error)
+        run_mock.assert_called_once()
+
+
 class KacheCacheCleanupTest(unittest.TestCase):
     def invoke(self, dry_run, free=None, which="/opt/homebrew/bin/kache", result=None):
         if free is None:
@@ -506,6 +545,7 @@ class CleanupCommandTest(unittest.TestCase):
              patch.object(cleanup, "tmp_entries") as tmp_entries, \
              patch.object(cleanup, "codebase_memory_indexes") as codebase_memory, \
              patch.object(cleanup, "kache_targets") as kache_targets, \
+             patch.object(cleanup, "kache_units") as kache_units, \
              patch.object(cleanup, "kache_cache") as kache_cache, \
              patch.object(cleanup, "chrome_clones") as clones, \
              patch.object(cleanup, "databases") as databases, \
@@ -516,6 +556,7 @@ class CleanupCommandTest(unittest.TestCase):
             tmp_entries.assert_called_once_with(False)
             codebase_memory.assert_called_once_with(False)
             kache_targets.assert_called_once_with(False)
+            kache_units.assert_called_once_with(False)
             kache_cache.assert_called_once_with(False)
             clones.assert_called_once_with(False)
             databases.assert_not_called()
@@ -524,6 +565,7 @@ class CleanupCommandTest(unittest.TestCase):
             tmp_entries.assert_called_once_with(False)
             codebase_memory.assert_called_once_with(False)
             kache_targets.assert_called_once_with(False)
+            kache_units.assert_called_once_with(False)
             kache_cache.assert_called_once_with(False)
             databases.assert_called_once_with(False)
 

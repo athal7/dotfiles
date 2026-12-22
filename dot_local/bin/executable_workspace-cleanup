@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reclaim unused worktrees, missing-root CBM indexes, stale ~/tmp scratch entries, pressure-triggered Kache targets and cache, and stale Chrome signing clones; report remaining build output."""
+"""Reclaim unused worktrees, missing-root CBM indexes, stale ~/tmp scratch entries, Kache obsolete units and stale targets, pressure-triggered Kache cache, and stale Chrome signing clones; report remaining build output."""
 
 import argparse
 import fcntl
@@ -156,13 +156,6 @@ def worktrees(dry_run):
 
 
 def kache_clean(dry_run, *mode):
-    try:
-        pressure = shutil.disk_usage(CODE).free < TARGET_PRESSURE_MIN_FREE_BYTES
-    except OSError as error:
-        print(f"Skipping Kache {mode[0].removeprefix('--')}: cannot check free space: {error}", file=sys.stderr)
-        return
-    if not pressure:
-        return
     if shutil.which("kache") is None:
         print(f"Skipping Kache {mode[0].removeprefix('--')}: kache is not installed", file=sys.stderr)
         return
@@ -178,11 +171,22 @@ def kache_clean(dry_run, *mode):
         print(f"Cannot run Kache {mode[0].removeprefix('--')} cleanup: {result.stderr.strip()}", file=sys.stderr)
 
 
+def kache_units(dry_run):
+    kache_clean(dry_run, "--units")
+
+
 def kache_targets(dry_run):
     kache_clean(dry_run, "--stale", f"{TARGET_PRESSURE_STALE_DAYS}d")
 
 
 def kache_cache(dry_run):
+    try:
+        pressure = shutil.disk_usage(CODE).free < TARGET_PRESSURE_MIN_FREE_BYTES
+    except OSError as error:
+        print(f"Skipping Kache cache: cannot check free space: {error}", file=sys.stderr)
+        return
+    if not pressure:
+        return
     kache_clean(dry_run, "--cache")
 
 
@@ -377,7 +381,7 @@ def codebase_memory_indexes(dry_run):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="remove eligible resources (default: dry-run)")
-    parser.add_argument("--database-only", action="store_true", help="explicitly opt into database cleanup; skip worktrees, CBM indexes, ~/tmp entries, Kache targets and cache, and Chrome clones")
+    parser.add_argument("--database-only", action="store_true", help="explicitly opt into database cleanup; skip worktrees, CBM indexes, ~/tmp entries, Kache targets, units and cache, and Chrome clones")
     args = parser.parse_args()
     state = Path.home() / ".local/state"
     state.mkdir(parents=True, exist_ok=True)
@@ -393,6 +397,7 @@ def main():
             worktrees(not args.apply)
             codebase_memory_indexes(not args.apply)
             tmp_entries(not args.apply)
+            kache_units(not args.apply)
             kache_targets(not args.apply)
             kache_cache(not args.apply)
             chrome_clones(not args.apply)
