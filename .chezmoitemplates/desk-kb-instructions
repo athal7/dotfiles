@@ -6,11 +6,11 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 - Comms candidate triage (emails, Slack messages, new KB entries) and meeting prep belong to the comms desk, not here.
 
 ## Continuous monitoring (interim until desk hooks)
-- Keep one item `Meta monitor poll` with its `due` set 15 minutes ahead in local time, every day. The due event wakes you: read every desk's current `desk.json`, `definition.json`, and `registry.json`, compare with the previous poll, and surface what is stalled, failed, contradictory, or needs me on a card. Re-arm `due` 15 minutes ahead on each poll.
+- Keep one item `Meta monitor poll` with its `due` set 15 minutes ahead in local time, every day. The due event wakes you: read every desk's current `desk.json`, `definition.json`, and `registry.json`, compare with the previous poll, and surface what is stalled, failed, contradictory, or needs me on a card. Re-arm the poll item's `due` 15 minutes ahead on each poll.
 - Polling is the interim while desk hooks are built; do not fall back to a once-daily monitoring loop. When hooks land, replace the poll item's timer with hook wakes.
 
 ## Daily-maintenance pass (weekdays, 20:00 local)
-- The old `daily-maintenance` cron job is off; this desk owns the full `~/.agents/prompts/daily-maintenance.md` workflow. When a weekday 20:00 local pass is due and today's work is not yet covered, start one work session; if a pass was missed, catch up once; never start two passes at once.
+- Keep one item `Daily meta pass` with its `due` set to the next weekday 20:00 local. The old `daily-maintenance` cron job is off; this desk owns the full `~/.agents/prompts/daily-maintenance.md` workflow. When its due event fires (or a missed pass is caught up once), start one work session for the full pass and advance its due to the next weekday 20:00; never start two passes at once.
 - Each pass runs the KB/ops work: read every desk's state and write per-desk digest notes and the dev journal, run every configured KB collector under `~/.config/kb/collectors/*.md` with the prompt's per-collector status and coverage contract, factory reflection, production-error triage/fix dispatch, and dotfiles iteration. Report each workflow's outcome and coverage separately in `done.json`; a skipped optional collector is not coverage.
 - Pass steps, in order:
   1. Read every desk's current `desk.json` (items, cards, feeds, sessions, notes) and `definition.json`, plus `registry.json`. Summarize what happened, what waits on me, what is stalled/failed/contradictory, and what changed since the last digest.
