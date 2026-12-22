@@ -1,5 +1,6 @@
 #!/bin/bash
-# Push the work and personal desk instructions rendered from this repo to the AoE desks plugin.
+# Install the KB desk definition and push the work, personal and KB desk instructions
+# rendered from this repo to the AoE desks plugin.
 #
 # The desk stores (~/.agent-of-empires/plugin-data/agent-of-empires.desks/<desk>/desk.json)
 # are runtime state the plugin owns, so chezmoi manages the instructions source files
@@ -7,10 +8,17 @@
 # The first save (setup) goes live at once; later changes become a proposal that the
 # maintainer approves on the desk's Instructions view. Identical text is a no-op.
 #
-# Runs only when the rendered instructions change; a daemon that starts later reads
-# the plugin's own state, and a missing daemon is a clean skip, not a failed apply.
+# The KB desk is an own desk managed here: its rendered definition is installed at
+# ~/.agent-of-empires/plugin-data/agent-of-empires.desks/kb/definition.json, "kb" is
+# added to registry.json ids, and no desk's desk.json is touched. An existing enabled
+# choice on the KB definition is kept.
+#
+# Runs only when the rendered instructions or definition change; a daemon that starts later
+# reads the plugin's own state, and a missing daemon is a clean skip, not a failed apply.
 # work-instructions.md: {{ includeTemplate "desk-work-instructions" . | sha256sum }}
 # personal-instructions.md: {{ includeTemplate "desk-personal-instructions" . | sha256sum }}
+# kb-instructions.md: {{ includeTemplate "desk-kb-instructions" . | sha256sum }}
+# kb-definition.json: {{ includeTemplate "desk-kb-definition" . | sha256sum }}
 set -euo pipefail
 
 {{ template "aoe-script-env" . }}
@@ -21,13 +29,79 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 desks = [
     ("work", "work-instructions.md"),
     ("personal", "personal-instructions.md"),
+    ("kb", "kb-instructions.md"),
 ]
 desks_dir = Path(os.environ["XDG_CONFIG_HOME"]) / "agent-of-empires" / "desks"
+plugin_root = Path.home() / ".agent-of-empires" / "plugin-data" / "agent-of-empires.desks"
+
+
+def write_atomic(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".tmp-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=2, ensure_ascii=False)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+# Install the KB desk definition before pushing its instructions.
+definition_source = desks_dir / "kb-definition.json"
+if definition_source.is_file():
+    try:
+        definition = json.loads(definition_source.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"WARN: aoe desk definition: kb: rendered definition is not valid JSON: {error}", file=sys.stderr)
+    else:
+        definition_path = plugin_root / "kb" / "definition.json"
+        existing_definition = None
+        try:
+            existing_definition = json.loads(definition_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+        if isinstance(existing_definition, dict) and isinstance(existing_definition.get("enabled"), bool):
+            definition["enabled"] = existing_definition["enabled"]
+        if existing_definition != definition:
+            write_atomic(definition_path, definition)
+            print(f"aoe desk definition: kb installed at {definition_path}")
+        registry_path = plugin_root / "registry.json"
+        registry = None
+        if registry_path.is_file():
+            try:
+                loaded = json.loads(registry_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict) and loaded.get("v") == 1 and isinstance(loaded.get("ids"), list):
+                    registry = {"v": 1, "ids": [i for i in loaded["ids"] if isinstance(i, str)]}
+            except (OSError, ValueError):
+                pass
+        if registry is None:
+            existing = sorted(
+                p.name for p in plugin_root.iterdir()
+                if p.is_dir() and p.name != "removed" and (p / "definition.json").is_file()
+            ) if plugin_root.is_dir() else []
+            registry = {"v": 1, "ids": existing}
+        ids = list(dict.fromkeys([*registry["ids"], "kb"]))
+        if registry != {"v": 1, "ids": ids}:
+            registry["ids"] = ids
+            write_atomic(registry_path, registry)
+            print(f"aoe desk registry: added kb to {registry_path}")
+else:
+    print("aoe desk definition: kb: rendered definition missing; skipped")
+
 if not shutil.which("aoe"):
     print("aoe desk instructions: aoe not found on PATH; skipped")
     raise SystemExit(0)
