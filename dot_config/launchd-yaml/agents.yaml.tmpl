@@ -180,29 +180,6 @@ launchagents:
       PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin
       HOME: $HOME
 
-  llama-speech:
-    Label: com.$USER.llama-speech
-    # Local speech-to-text server for AoE dictation on 127.0.0.1:8090
-    # (OpenAI-compatible /v1/models and /v1/audio/transcriptions).
-    ProgramArguments:
-      - /opt/homebrew/bin/llama-server
-      - -hf
-      - ggml-org/Qwen3-ASR-1.7B-GGUF:Q8_0
-      - --alias
-      - qwen3-asr
-      - --host
-      - 127.0.0.1
-      - --port
-      - "8090"
-    RunAtLoad: true
-    KeepAlive: true
-    WorkingDirectory: $HOME
-    StandardOutPath: $HOME/Library/Logs/llama-speech.log
-    StandardErrorPath: $HOME/Library/Logs/llama-speech.error.log
-    EnvironmentVariables:
-      PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin
-      HOME: $HOME
-
   companion-config-sync:
     Label: com.$USER.companion-config-sync
     ProgramArguments:
