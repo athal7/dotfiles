@@ -39,8 +39,6 @@ packages:
     - name: k9s
     - name: kunobi-ninja/kunobi/kache
     - name: kubernetes-cli
-    # Local speech-to-text server for AoE dictation (Qwen3-ASR on 127.0.0.1:8090).
-    - name: llama.cpp
     - name: jnsahaj/lumen/lumen
     # The Linear CLI holds the Linear credential: the MCP header resolves
     # `linear auth token` when the connection opens, the same role gh plays for
