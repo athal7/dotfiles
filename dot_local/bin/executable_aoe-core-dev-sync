@@ -95,11 +95,11 @@ artifact_matches=0
 stamp_matches=0
 [ -n "$dest_sha" ] && [ "$dest_sha" = "$stamp_sha" ] && stamp_matches=1
 if [ "$head" = "$stamp" ]; then
-  if [ -n "$artifact_sha" ] && [ "$artifact_matches" = 1 ]; then
+  if [ "$stamp_matches" = 1 ]; then
     mark_ok "aoe is current at $short"
     exit 0
   fi
-  if [ -z "$artifact_sha" ] && [ "$stamp_matches" = 1 ]; then
+  if [ -n "$artifact_sha" ] && [ "$artifact_matches" = 1 ]; then
     mark_ok "aoe is current at $short"
     exit 0
   fi
@@ -139,6 +139,22 @@ if ! cp "$built" "$tmp"; then
   exit 1
 fi
 chmod 755 "$tmp" || { rm -f "$tmp"; exit 1; }
+
+# A stable signing identity keeps macOS TCC grants across rebuilds. An ad-hoc
+# linker signature changes its cdhash on every build, so macOS treats each
+# build as a new app and re-prompts for previously allowed folders. Use the
+# SHA-1 fingerprint (the second field) to disambiguate duplicate names.
+codesign_id="${AOE_CODESIGN_ID:-}"
+if [ -z "$codesign_id" ] && command -v security >/dev/null 2>&1; then
+  codesign_id="$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development: / {print $2; exit}')"
+fi
+if [ -n "$codesign_id" ] && command -v codesign >/dev/null 2>&1; then
+  if ! codesign --force --identifier aoe --timestamp=none --sign "$codesign_id" "$tmp" >>"$LOG" 2>&1; then
+    notify "WARN: codesign failed at $short; keeping the installed binary"
+    rm -f "$tmp"
+    exit 1
+  fi
+fi
 
 # Keep one older binary for a hand-rolled rollback.
 if [ -x "$DEST" ]; then
