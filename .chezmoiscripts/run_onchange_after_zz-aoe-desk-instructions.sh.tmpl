@@ -113,6 +113,8 @@ if installed_ids:
         ) if plugin_root.is_dir() else []
         registry = {"v": 1, "ids": existing}
     ids = list(dict.fromkeys([*registry["ids"], *installed_ids]))
+    preferred = ["work", "personal", "comms", "kb"]
+    ids = sorted(ids, key=lambda i: preferred.index(i) if i in preferred else len(preferred))
     if registry != {"v": 1, "ids": ids}:
         added = [desk_id for desk_id in installed_ids if desk_id not in registry["ids"]]
         registry["ids"] = ids
