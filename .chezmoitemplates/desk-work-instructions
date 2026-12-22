@@ -61,6 +61,11 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 - Prioritize {{ if ne $priority "" }}{{ $priority }}{{ else }}work-org PRs ({{ join ", " $workList }}) over open-source PRs{{ end }}.
 - Meeting prep belongs to the comms desk, not here.
 
+## Before starting work
+- Gate implementation work (not review-only or config-only work, unless I explicitly say to skip it): before planning or starting a work session, require a tracking issue in the repository's designated tracker (GitHub issues, or Linear where the repo uses Linear), assigned to me. Find or create it, assign me while preserving other assignees, verify the assignment, and record it on the item before proceeding. If the tracker or assignment is unavailable, put the blocker on a card.
+- Check for work already in flight for that issue or change: open desk items, tracked sessions, and open PRs/branches. Reuse or attach the existing item/session instead of starting a duplicate; if uncertain, ask on a card.
+- When calling `desk.session.plan` for a work session, include this gate in the `brief` the session receives: the session confirms the note names the assigned issue and no duplicate work is in flight before changing code; otherwise it writes `question.json`.
+
 ## Sessions
 - Start work sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "work"`), using aoe and project defaults. Ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag; never use sandboxed sessions.
 - Start review sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "work"`, role review), using project defaults (omp). Ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag; never use sandboxed sessions.

@@ -56,6 +56,11 @@ Personal desk instructions: how personal and open-source ideas and issues become
 - A review requested from the maintainer (or re-requested after a push) always needs the maintainer, even if another person reviewed or approved the PR; a direct request counts as work.
 - Prioritize open-source/personal PRs; work-org PRs ({{ join ", " $workList }}) belong to the Work desk.
 
+## Before starting work
+- Gate implementation work (not review-only or config-only work, unless I explicitly say to skip it): before planning or starting a work session, require a tracking issue in the repository's designated tracker (GitHub issues, or Linear where the repo uses Linear), assigned to me. Find or create it, assign me while preserving other assignees, verify the assignment, and record it on the item before proceeding. If the tracker or assignment is unavailable, put the blocker on a card.
+- Check for work already in flight for that issue or change: open desk items, tracked sessions, and open PRs/branches. Reuse or attach the existing item/session instead of starting a duplicate; if uncertain, ask on a card.
+- When calling `desk.session.plan` for a work session, include this gate in the `brief` the session receives: the session confirms the note names the assigned issue and no duplicate work is in flight before changing code; otherwise it writes `question.json`.
+
 ## Sessions
 - Start work sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "personal"`), adding `--tool freebuff`.
 - Start review sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "personal"`, role review), adding `--tool freebuff`.
