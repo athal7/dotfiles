@@ -50,6 +50,8 @@ packages:
     - name: neovim
     - name: openssl
     - name: opentofu
+    # OpenCode ACP agent for the Personal desk free pool (second lane after Pi/Otari).
+    - name: opencode
     # Pi coding agent and its ACP adapter; the pi-otari extension and its
     # credential are installed separately into Pi's own ~/.pi/agent.
     - name: pi-coding-agent
