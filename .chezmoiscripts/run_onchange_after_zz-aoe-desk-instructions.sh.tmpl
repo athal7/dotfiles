@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the KB and comms desk definitions and push the work, personal, KB and comms desk
+# Install the meta (folder id kb) and comms desk definitions and push the work, personal, meta and comms desk
 # instructions rendered from this repo to the AoE desks plugin.
 #
 # The desk stores (~/.agent-of-empires/plugin-data/agent-of-empires.desks/<desk>/desk.json)
@@ -8,7 +8,7 @@
 # The first save (setup) goes live at once; later changes become a proposal that the
 # maintainer approves on the desk's Instructions view. Identical text is a no-op.
 #
-# The KB and comms desks are own desks managed here: their rendered definitions are
+# The meta (folder id kb) and comms desks are own desks managed here: their rendered definitions are
 # installed at ~/.agent-of-empires/plugin-data/agent-of-empires.desks/<id>/definition.json,
 # each id is added to registry.json ids, and no desk's desk.json is touched. An existing
 # enabled choice on a desk definition is kept.
@@ -40,6 +40,7 @@ desks = [
     ("kb", "kb-instructions.md"),
     ("comms", "comms-instructions.md"),
 ]
+labels = {"kb": "meta"}
 desks_dir = Path(os.environ["XDG_CONFIG_HOME"]) / "agent-of-empires" / "desks"
 plugin_root = Path.home() / ".agent-of-empires" / "plugin-data" / "agent-of-empires.desks"
 
@@ -135,7 +136,7 @@ for desk, filename in desks:
     payload = {
         "desk": desk,
         "text": text,
-        "why": f"Updated from dotfiles ({desk} desk instructions)",
+        "why": f"Updated from dotfiles ({labels.get(desk, desk)} desk instructions)",
     }
     params = json.dumps(payload)
     try:
