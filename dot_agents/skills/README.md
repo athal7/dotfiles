@@ -29,8 +29,6 @@ External skills come from `.chezmoidata/packages.yaml` `skills:` — [ical-cli](
 | **shipit** | Commit and ship small changes as stacked pull requests, or deploy this dotfiles repository. |
 | **homebrew-release** | Verify a release, update its Homebrew tap, and verify the local install. |
 | **merge-request** | Maintain a pull request after review feedback or conflicts. |
-| **qa-report-publish** | Publish local QA evidence in a pull request review. |
-| **qa-verification** | Verify a running app in a browser and write local evidence. |
 | **demo** | Build a cycle demo deck from tracker issues and QA screenshots, then publish it to Quick. |
 
 ## Other primitives

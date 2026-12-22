@@ -293,7 +293,16 @@ them.
   "prompt" "Read ~/.agents/prompts/daily-maintenance.md and carry it out end to end. That file is the whole task; do not ask for it to be restated."
   "group" "Scheduled"
   "enabled" true -}}
-{{- $cronSettings := dict "jobs" (list $maintenanceJob) -}}
+{{- $demoJob := dict
+  "id" "demo"
+  "name" "demo"
+  "schedule" "0 9 * * 1"
+  "agent_id" "omp"
+  "project_paths" (list)
+  "prompt" "Read ~/.agents/prompts/demo.md and carry it out end to end. That file is the whole task; do not ask for it to be restated."
+  "group" "Scheduled"
+  "enabled" true -}}
+{{- $cronSettings := dict "jobs" (list $maintenanceJob $demoJob) -}}
 {{- $cronExisting := dict -}}
 {{- $configPath := joinPath .chezmoi.homeDir ".config/agent-of-empires/config.toml" -}}
 {{- $existing := dict -}}

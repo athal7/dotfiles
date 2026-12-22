@@ -28,10 +28,11 @@ Scope each claim to what the issue establishes. Read the body's status notes, in
 
 ## Evidence
 
-Screenshots are not in PRs or tracker comments: `qa-report-publish` forbids publishing report files or screenshots, so PR bodies carry only bot assets. Look locally, in order (the same tree is readable at `vault://qa/`; use the filesystem path when copying images into the deck):
+Screenshots are not in PRs or tracker comments, so PR bodies carry only bot assets. Look locally, in order:
 
-1. `~/.local/share/qa/<slug>/qa-YYYYMMDD-HHMMSS/` — `report.md` (often `report.html` too) plus `NNN-name.png`. Slugs are branch-like and many match no issue (`install-page`, `retry`); map each by reading its report for the issue id, PR link, or feature. Skip directories holding a report but no images.
-2. `~/.firefox-mcp/output/page-screenshot-*.png` — when a report cites these absolute paths because the browser refused the session directory. Filename timestamps do not sort against the report's narrative; identify each file by its content.
+1. **Desks evidence first:** media files live under `~/.agent-of-empires/plugin-data/agent-of-empires.desks/<desk>/media/<item-key>/` — desks `personal` and `work`, files like `<card>-<n>.png` and `<card>-<n>.mp4`, with stills named `<card>-<n>.still.jpg`. Map keys to items through each desk's `desk.json` items (`key`, `title`, `repo`, `pr`, `issue`, `about/now`).
+2. **QA fallback:** `~/.local/share/qa/<slug>/qa-YYYYMMDD-HHMMSS/` — `report.md` (often `report.html` too) plus `NNN-name.png`. Slugs are branch-like and many match no issue (`install-page`, `retry`); map each by reading its report for the issue id, PR link, or feature. Skip directories holding a report but no images.
+3. `~/.firefox-mcp/output/page-screenshot-*.png` — when a report cites these absolute paths because the browser refused the session directory. Filename timestamps do not sort against the report's narrative; identify each file by its content.
 
 Use only PASS reports — check the `## 🧪 QA — PASS ✅` / `FAIL ❌` heading. A FAIL report's images are evidence of a bug, not of shipped work.
 
