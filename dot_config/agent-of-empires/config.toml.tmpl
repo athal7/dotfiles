@@ -284,6 +284,7 @@ them.
 {{- if ne $teamScope "" -}}
 {{-   $_ := set $linearSettings "suggestion_team_scope" $teamScope -}}
 {{- end -}}
+{{- /* The Meta desk's weekday evening pass owns daily-maintenance now; keep the job disabled. */ -}}
 {{- $maintenanceJob := dict
   "id" "daily-maintenance"
   "name" "daily-maintenance"
@@ -292,7 +293,7 @@ them.
   "project_paths" (list)
   "prompt" "Read ~/.agents/prompts/daily-maintenance.md and carry it out end to end. That file is the whole task; do not ask for it to be restated."
   "group" "Scheduled"
-  "enabled" true -}}
+  "enabled" false -}}
 {{- $demoJob := dict
   "id" "demo"
   "name" "demo"
