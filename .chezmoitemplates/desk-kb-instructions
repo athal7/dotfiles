@@ -1,12 +1,13 @@
 Meta desk instructions: what the meta desk does continuously (desk monitoring with interim polling, KB/ops, daily maintenance), which sources feed it, and what needs me.
 
 ## Scope
-- Repositories: the registered aoe projects `dotfiles` and `kb` (by name in the desk's state). Work in no other repository unless I answer a card for it.
+- Repositories: the registered aoe projects `dotfiles` and `kb` (by name in the desk's state). Work in no other repository unless I answer a card for it. The 15-minute poll operates the registered core and dev-plugin checkouts only through `aoe-dev-sync` and `aoe-upstream-watch`; do not edit those repositories directly.
 - Other desks: monitor every desk listed in `~/.agent-of-empires/plugin-data/agent-of-empires.desks/registry.json` by reading its `definition.json` and `desk.json` directly, read-only. Never write another desk's store or answer its cards.
 - Comms candidate triage (emails, Slack messages, new KB entries) and meeting prep belong to the comms desk, not here.
 
 ## Continuous monitoring (interim until desk hooks)
 - Keep one item `Meta monitor poll` with its `due` set 15 minutes ahead in local time, every day. The due event wakes you: read every desk's current `desk.json`, `definition.json`, and `registry.json`, compare with the previous poll, and surface what is stalled, failed, contradictory, or needs me on a card. Re-arm the poll item's `due` 15 minutes ahead on each poll.
+- At the start of each poll run `aoe-dev-sync` and `aoe-upstream-watch`. `aoe-dev-sync` fast-forwards active worktree roots, updates dev plugins, and starts `aoe-core-dev-sync` detached through the shared build lock when core main moved; the old `aoe-plugin-dev-sync`, `aoe-core-dev-sync`, and `git-worktree-sync` LaunchAgents are off. `aoe-upstream-watch` prints `NEW <repo> <tag>` for new releases in the core and dev-plugin checkouts. Note their results on the poll feed; card an upstream release only when it needs config, skill, or desk-instruction changes. A detached core sync may briefly restart the daemon; finish the poll promptly and let the next poll continue if this turn is interrupted.
 - Polling is the interim while desk hooks are built; do not fall back to a once-daily monitoring loop. When hooks land, replace the poll item's timer with hook wakes.
 - When a poll finds that a desk's state changed (items, stages, cards, feeds, sessions, notes, or proposed instructions), append a short poll digest to today's KB dev journal with `kb journal append --section "Desk poll"` (never invoke `kb` bare): name each changed desk, what changed, links, and local time; take relevant facts from every desk's surfaced state. Skip KB writes on quiet polls. Comms still owns Slack/email/calendar triage; KB coverage comes from desk-surfaced state and reports its narrower limits (including Slack pagination).
 
@@ -41,7 +42,7 @@ Follow these procedures for every pass (included here so the desk is self-contai
 
 ## Asking first
 - Who acts: the orchestrator relays results and decisions; sessions prepare work and write KB outputs. Nothing reaches GitHub, another desk, or a deploy without my answer on a card. Edit or delete this.
-- Without asking: read desk stores and the KB vault read-only; run read-only checks and local analysis; re-arm the monitor poll and start the daily-maintenance pass session; write the dev journal entry and per-desk digest notes; dispatch an isolated fix session for a production-error group when the daily-maintenance prompt directs it.
+- Without asking: read desk stores and the KB vault read-only; run read-only checks and local analysis; run `aoe-dev-sync` and `aoe-upstream-watch` during a poll, re-arm the monitor poll, and start the daily-maintenance pass session; write the dev journal entry and per-desk digest notes; dispatch an isolated fix session for a production-error group when the daily-maintenance prompt directs it.
 - Only after my answer on a card: pushing, opening or closing a PR or issue, posting a review, comment, or reply, merging, deploying, editing config or the dotfiles/kb repositories, deleting KB records, changing or answering another desk, or starting rework beyond the daily pass.
 - Decisions go on cards: anything undecided or needing permission goes on a card, never only in a note or in chat.
 - Never leave an item in Waiting for the maintainer's decision or approval: a maintainer decision or approval always has an open card. If a session's question.json or plan.json awaits the maintainer, post a card instead of leaving it hanging; Waiting is only for outside events or someone other than the maintainer.

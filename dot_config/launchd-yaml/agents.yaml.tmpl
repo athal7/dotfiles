@@ -62,31 +62,6 @@ launchagents:
     EnvironmentVariables:
       PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin
 
-  # A dev-installed aoe plugin runs a snapshot of its source checkout.
-  # Fast-forward a clean main checkout, stage HEAD when the checkout moved, and
-  # update the plugin only when its installed commit differs.
-  aoe-plugin-dev-sync:
-    Label: com.$USER.aoe-plugin-dev-sync
-    ProgramArguments:
-      - $HOME/.local/bin/aoe-plugin-dev-sync
-    WorkingDirectory: $HOME
-    StartInterval: 900
-    StandardOutPath: $HOME/Library/Logs/aoe-plugin-dev-sync.log
-    StandardErrorPath: $HOME/Library/Logs/aoe-plugin-dev-sync.error.log
-    EnvironmentVariables:
-      PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
-
-  aoe-core-dev-sync:
-    Label: com.$USER.aoe-core-dev-sync
-    ProgramArguments:
-      - $HOME/.local/bin/aoe-core-dev-sync
-    WorkingDirectory: $HOME
-    StartInterval: 3600
-    StandardOutPath: $HOME/Library/Logs/aoe-core-dev-sync.log
-    StandardErrorPath: $HOME/Library/Logs/aoe-core-dev-sync.error.log
-    EnvironmentVariables:
-      PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
-
   babysitter-check:
     Label: com.$USER.babysitter-check
     ProgramArguments:
@@ -143,16 +118,6 @@ launchagents:
     EnvironmentVariables:
       PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
 
-
-  git-worktree-sync:
-    Label: com.$USER.git-worktree-sync
-    ProgramArguments:
-      - /opt/homebrew/bin/git-worktree-sync
-    StartInterval: 900
-    StandardOutPath: $HOME/Library/Logs/git-worktree-sync.log
-    StandardErrorPath: $HOME/Library/Logs/git-worktree-sync.error.log
-    EnvironmentVariables:
-      PATH: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
 
   homebridge:
     Label: com.$USER.homebridge

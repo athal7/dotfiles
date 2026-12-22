@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Coordinate dev syncs owned by the Meta desk:
+
+- fast-forward active worktree roots to their default branch (`git-worktree-sync`)
+- update dev-installed plugins (`aoe-plugin-dev-sync`)
+- start `aoe-core-dev-sync` detached, after the shared agent-of-empires build lock
+  (`~/code/.workspace-pool/agent-of-empires/lock`) is free, so the heavy core
+  build is serialized with desk builds and the daemon restart happens outside
+  the orchestrator's process tree.
+
+`--core-worker <script>` is the internal detached worker mode.
+"""
+
+from pathlib import Path
+import fcntl
+import os
+import shutil
+import subprocess
+import sys
+
+HOME = Path.home()
+LOG_DIR = HOME / "Library" / "Logs"
+DEV_LOG = LOG_DIR / "aoe-dev-sync.log"
+CORE_LOG = LOG_DIR / "aoe-core-dev-sync.log"
+
+
+def append_log(path, title, stdout, stderr):
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as log:
+            log.write(f"\n=== {title} ===\n{stdout}{stderr}")
+    except OSError:
+        pass
+
+
+def summarize(name, stdout, stderr, max_lines=12):
+    text = (stdout + stderr).strip()
+    if not text:
+        print(f"{name}: ok")
+        return
+    lines = text.splitlines()
+    if len(lines) > max_lines:
+        lines = lines[:8] + ["..."] + lines[-3:]
+    print(f"{name}: ok")
+    for line in lines:
+        print(f"  {line}")
+
+
+def run_sync(name, command, log_path):
+    if not command:
+        print(f"{name}: skipped (not found)")
+        return 0
+    try:
+        proc = subprocess.run(command, text=True, capture_output=True, timeout=600, cwd=str(HOME))
+    except FileNotFoundError:
+        print(f"{name}: skipped ({command[0]} not found)")
+        return 0
+    except subprocess.TimeoutExpired as error:
+        out = error.stdout or ""
+        err = error.stderr or ""
+        append_log(log_path, name, out, err)
+        print(f"{name}: timed out")
+        return 1
+    append_log(log_path, name, proc.stdout, proc.stderr)
+    if proc.returncode != 0:
+        print(f"{name}: FAILED (exit {proc.returncode})")
+        for line in (proc.stdout + proc.stderr).strip().splitlines()[-8:]:
+            print(f"  {line}")
+        return proc.returncode
+    summarize(name, proc.stdout, proc.stderr)
+    return 0
+
+
+def pool_lock_path():
+    core = Path(os.environ.get("AOE_CORE_SRC", str(HOME / "code" / "agent-of-empires")))
+    name = core.name
+    try:
+        common = subprocess.run(
+            ["git", "-C", str(core), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            text=True, capture_output=True, check=True,
+        ).stdout.strip()
+        common_path = Path(common).resolve()
+        if common_path.name == ".git":
+            name = common_path.parent.name
+        else:
+            name = core.resolve().name
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    safe = "".join(ch if ch.isalnum() or ch in "._-" else "-" for ch in name).strip(".-") or "repo"
+    pool = HOME / "code" / ".workspace-pool" / safe
+    return pool / "lock"
+
+
+def lock_free(lock_path):
+    try:
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        with lock_path.open("w") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return False
+            fcntl.flock(lock, fcntl.LOCK_UN)
+            return True
+    except OSError:
+        return True
+
+
+def start_core_sync(core_script):
+    lock_path = pool_lock_path()
+    if not lock_free(lock_path):
+        print("core-dev-sync: skipped (shared build lock is held)")
+        return
+    try:
+        subprocess.Popen(
+            [sys.executable, os.path.abspath(__file__), "--core-worker", str(core_script), str(lock_path)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True, close_fds=True, cwd=str(HOME),
+        )
+    except OSError as error:
+        print(f"core-dev-sync: could not start ({error})")
+        return
+    print("core-dev-sync: started detached (coordinated through the shared build lock)")
+
+
+def core_worker():
+    core_script = Path(sys.argv[2]).expanduser()
+    lock_path = Path(sys.argv[3])
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        env = os.environ.copy()
+        env.setdefault("AOE_CORE_SRC", str(HOME / "code" / "agent-of-empires"))
+        with CORE_LOG.open("a", encoding="utf-8") as log:
+            log.write("\n=== aoe-core-dev-sync (detached) ===\n")
+            log.flush()
+            try:
+                rc = subprocess.call([str(core_script)], cwd=str(HOME), env=env, stdout=log, stderr=log)
+            except OSError as error:
+                log.write(f"failed to start {core_script}: {error}\n")
+                rc = 1
+        if rc != 0:
+            with DEV_LOG.open("a", encoding="utf-8") as log:
+                log.write(f"\ncore-dev-sync worker exited {rc}\n")
+
+
+def main():
+    if len(sys.argv) >= 2 and sys.argv[1] == "--core-worker":
+        core_worker()
+        return 0
+    worktree_sync = os.environ.get("AOE_GIT_WORKTREE_SYNC", shutil.which("git-worktree-sync") or "git-worktree-sync")
+    plugin_sync = os.environ.get("AOE_PLUGIN_DEV_SYNC", str(HOME / ".local" / "bin" / "aoe-plugin-dev-sync"))
+    core_sync = os.environ.get("AOE_CORE_DEV_SYNC", str(HOME / ".local" / "bin" / "aoe-core-dev-sync"))
+    rc = 0
+    if worktree_sync:
+        rc |= run_sync("git-worktree-sync", [worktree_sync], DEV_LOG)
+    else:
+        print("git-worktree-sync: skipped (not found)")
+    if Path(plugin_sync).exists() or shutil.which(plugin_sync):
+        rc |= run_sync("aoe-plugin-dev-sync", [plugin_sync], DEV_LOG)
+    else:
+        print("aoe-plugin-dev-sync: skipped (not found)")
+    if Path(core_sync).exists():
+        start_core_sync(core_sync)
+    else:
+        print("aoe-core-dev-sync: skipped (not found)")
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())
