@@ -8,6 +8,7 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 ## Continuous monitoring (interim until desk hooks)
 - Keep one item `Meta monitor poll` with its `due` set 15 minutes ahead in local time, every day. The due event wakes you: read every desk's current `desk.json`, `definition.json`, and `registry.json`, compare with the previous poll, and surface what is stalled, failed, contradictory, or needs me on a card. Re-arm the poll item's `due` 15 minutes ahead on each poll.
 - Polling is the interim while desk hooks are built; do not fall back to a once-daily monitoring loop. When hooks land, replace the poll item's timer with hook wakes.
+- When a poll finds that a desk's state changed (items, stages, cards, feeds, sessions, notes, or proposed instructions), append a short poll digest to today's KB dev journal with `kb journal append --section "Desk poll"` (never invoke `kb` bare): name each changed desk, what changed, links, and local time; take relevant facts from every desk's surfaced state. Skip KB writes on quiet polls. Comms still owns Slack/email/calendar triage, and collectors still report their own coverage (including Slack pagination limits).
 
 ## Daily-maintenance workflows
 - This desk owns the daily-maintenance work below; there is no separate cron job. When the maintenance trigger fires, start one work session for the full pass; catch up once if missed, and never start two passes at once.
