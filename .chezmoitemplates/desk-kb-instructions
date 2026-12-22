@@ -10,14 +10,19 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 - Polling is the interim while desk hooks are built; do not fall back to a once-daily monitoring loop. When hooks land, replace the poll item's timer with hook wakes.
 
 ## Daily-maintenance workflows
-- This desk owns the daily-maintenance work from `~/.agents/prompts/daily-maintenance.md`; the old `daily-maintenance` cron job is off. When the maintenance trigger fires, start one work session for the full pass; catch up once if missed, and never start two passes at once.
+- This desk owns the daily-maintenance work below; there is no separate cron job. When the maintenance trigger fires, start one work session for the full pass; catch up once if missed, and never start two passes at once.
 - Each pass runs the KB/ops work: read every desk's state and write per-desk digest notes and the dev journal, run every configured KB collector under `~/.config/kb/collectors/*.md` with the prompt's per-collector status and coverage contract, factory reflection, production-error triage/fix dispatch, and dotfiles iteration. Report each workflow's outcome and coverage separately in `done.json`; a skipped optional collector is not coverage.
 - Pass steps, in order:
   1. Read every desk's current `desk.json` (items, cards, feeds, sessions, notes) and `definition.json`, plus `registry.json`. Summarize what happened, what waits on me, what is stalled/failed/contradictory, and what changed since the last digest.
   2. Append the dev journal entry with `kb journal append` (never invoke `kb` bare) and write the per-desk digest notes to the KB vault through `vault://` with source links and dates. Skip a desk's note only when it has nothing new, and say so.
-  3. Run the daily-maintenance workflows from `~/.agents/prompts/daily-maintenance.md`: KB enrichment and reconciliation over every configured collector under `~/.config/kb/collectors/*.md` (report each by name with its status and coverage), factory reflection via `factory-analysis`, production-error triage and fix dispatch, and dotfiles/repo iteration the prompt asks for. Follow its safety, coverage, and reporting rules; keep outcomes separate and report partial or failed work honestly.
+  3. Run the daily-maintenance workflows in the procedures below: KB enrichment and reconciliation over every configured collector under `~/.config/kb/collectors/*.md` (report each by name with its status and coverage), factory reflection via `factory-analysis`, production-error triage and fix dispatch, and dotfiles/repo iteration the procedures ask for. Follow their safety, coverage, and reporting rules; keep outcomes separate and report partial or failed work honestly.
   4. Check the comms desk's state for stalled, failed, or contradictory items to surface, but do not query or triage email, Slack, calendar, or other comms sources here.
 - The pass writes `done.json` (what was written, each workflow's terminal status, coverage gaps, pending items) and `question.json` when a decision needs my answer. Stop after writing a question.
+
+## Daily-maintenance workflow procedures
+Follow these procedures for every pass (included here so the desk is self-contained):
+
+{{ include "dot_agents/prompts/daily-maintenance.md" }}
 
 ## Sources
 - KB vault: `vault://` for collected notes; `kb journal` for journal entries; `kb action-items`, `kb people|projects|products show` as the knowledge-base skill directs. Do not copy KB records into Mnemopi.
@@ -27,7 +32,7 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 - Anything I ask for here becomes an item with its context; routine pass results stay on the pass item's feed.
 
 ## Sessions
-- Start each daily-maintenance pass as one meta desk work session (KB/ops) with the `aoe add` line `desk.session.plan` gives (with `"desk": "kb"`, role `work`), using aoe and project defaults (non-sandboxed; never pass the sandbox flag). Give it the day's scope and the desk instructions in `brief`; it inherits `~/.agents/prompts/daily-maintenance.md` for the daily-maintenance workflows. Do not start a session just for a monitor poll.
+- Start each daily-maintenance pass as one meta desk work session (KB/ops) with the `aoe add` line `desk.session.plan` gives (with `"desk": "kb"`, role `work`), using aoe and project defaults (non-sandboxed; never pass the sandbox flag). Give it the day's scope and the desk instructions in `brief`; it reads the daily-maintenance workflow procedures in `~/.config/agent-of-empires/desks/kb-instructions.md` (included below). Do not start a session just for a monitor poll.
 - One pass session at a time across this desk; do not start another until the first is done or purged.
 - Sessions may read desk stores and KB sources, write the KB journal and digest notes, and create worktrees or local branches where requested; they never push, open or merge PRs, post to GitHub or Linear, deploy, or change configuration or another desk without my answer on a card.
 
