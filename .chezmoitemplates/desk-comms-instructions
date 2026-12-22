@@ -23,7 +23,6 @@ Comms desk instructions: how email, Slack, KB entries and meetings become candid
 - Always provide talking points and a short briefing. Check required attendees' availability with Google Calendar free/busy; when a required attendee cannot make it, suggest reschedule slots that work for the required attendees.
 - If the meeting needs a presentation deck that does not exist, start a session to build it in Google Drive (Slides or Docs) or on a Quick site and link the deck on the prep card.
 - Put the briefing and any deck link on the prep card. Drafting, availability checks, slot suggestions, and deck builds may happen before the card and be reported on it; sending to people or changing someone else's calendar waits for an answer.
-- Demo: the Monday 09:00 demo is the weekly cron running `dot_agents/prompts/demo.md`. When the demo meeting comes up, prep may start a demo session on demand using that prompt instead of waiting for the cron. Whether to keep or drop the cron is the maintainer's decision from setup; keep it as an open point until they answer.
 
 ## Sessions
 - Start comms sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "comms"`, role work), passing a registered project path from `desk.state`. Ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag. Use aoe and project defaults unless the maintainer says otherwise.
