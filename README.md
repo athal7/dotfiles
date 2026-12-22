@@ -24,7 +24,7 @@ The daily `workspace-cleanup` LaunchAgent reports eligible clean worktrees and i
 
 ## Shared Rust build cache
 
-Heavy Rust builds from desk sessions run through `workspace-pool <worktree> -- <cargo command>`. It serializes builds per repository with a lock and sets `CARGO_TARGET_DIR` to one shared target under `~/code/.workspace-pool/<repo>/target`, bounding disk use to one target per repository instead of one per worktree.
+Direct heavy Cargo builds and tests (`cargo build`, `cargo check`, `cargo test`) from desk sessions run through `workspace-pool <worktree> -- <cargo command>`. It serializes builds per repository with a lock and sets `CARGO_TARGET_DIR` to one shared target under `~/code/.workspace-pool/<repo>/target`, bounding disk use to one target per repository instead of one per worktree. Do not wrap `cargo-shared` (it rejects `CARGO_TARGET_DIR`) or scripts that expect a worktree's own `target/` (for example `aoe-core-dev-sync`).
 
 Kache uses a local-only cache by default. For an opt-in shared S3 cache, add
 `rust_cache` to private machine data using the shape in `local.yaml.example`,
