@@ -37,6 +37,13 @@
 {{- $personalOrgs := join ", " (reverse $personalList) -}}
 Personal desk instructions: how personal and open-source ideas and issues become merged PRs here, and which personal PRs and issues need me.
 
+## Priority
+- Order work this way, and start the highest-priority queued item first:
+  1. Re-reviews: PRs where I am asked to review again, was re-requested after a push, or I already reviewed and the head moved; also review thread replies.
+  2. My PRs and issues: PRs I authored, and issues assigned to me.
+  3. New reviews: PRs others ask me to review for the first time, only when 1 and 2 have nothing waiting and a session slot is free.
+- Never spend a slot on a new review while a re-review, my own PR, or an assigned issue is queued.
+
 ## Work
 - Repositories: registered aoe projects in GitHub orgs {{ $personalOrgs }} (everything outside the work orgs {{ $workOrgs }}).
 - Pick up on my own: issues assigned to me.
@@ -53,7 +60,7 @@ Personal desk instructions: how personal and open-source ideas and issues become
 - Start work sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "personal"`), adding `--tool freebuff`.
 - Start review sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "personal"`, role review), adding `--tool freebuff`.
 - Second sessions: none.
-- Harnesses: the orchestrator uses the plugin's global session settings; every work and review session uses `--tool freebuff` (freebuf), never omp or pi, and `--tool pi` is allowed as fallback when freebuff is paused or out of capacity.
+- Harnesses: the orchestrator uses the plugin's global session settings; every work and review session uses `--tool freebuff` (freebuf). If Freebuf is paused or has no capacity, `--tool pi` (its aoe-free model) may be used while that has capacity; never omp.
 - The personal desk's native session cap is 5, matching Freebuf's 5-concurrent limit. All tracked personal work and review sessions count toward the cap until purged. When the cap is full and work is queued, waiting sessions blocked on outside events (CI, review, author) give up their slot — stop/purge the session, keep the item and its branch/PR, set it Waiting or Queued, and start a fresh session when the next action is due.
 - Never use sandboxed sessions; ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag.
 - Reviews build and test only what the diff touches; run a PR's code only when its author is OWNER, MEMBER or COLLABORATOR (`author_association`), otherwise review read-only from the diff.
