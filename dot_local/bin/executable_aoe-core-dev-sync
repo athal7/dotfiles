@@ -10,7 +10,9 @@
 # only when HEAD differs from the commit recorded in
 # `${XDG_STATE_HOME:-$HOME/.local/state}/aoe-core-dev-sync/installed-commit`, so
 # a quiet machine does no work. It refuses to build a dirty checkout or one that
-# is not on `main`, and it keeps the old binary if the build fails.
+# is not on `main`, and it keeps the old binary if the build fails. A skip, a
+# failed build or a failed daemon restart posts a macOS notification, once per
+# distinct message, and stays visible until a later run succeeds.
 set -u
 
 SRC="${AOE_CORE_SRC:-$HOME/code/agent-of-empires}"
@@ -18,6 +20,31 @@ DEST="${AOE_BIN:-$HOME/.local/bin/aoe}"
 CARGO_PROFILE="dev-release"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/aoe-core-dev-sync"
 LOG="${HOME}/Library/Logs/aoe-core-dev-sync.build.log"
+NOTICE="$STATE/last_notice"
+
+# Say why the sync did nothing or failed, once per distinct message, so a
+# stalled sync does not stay silent in the agent log.
+notify() {
+  msg="$1"
+  mkdir -p "$STATE" 2>/dev/null || true
+  prev="$(cat "$NOTICE" 2>/dev/null || true)"
+  if [ "$prev" != "$msg" ]; then
+    printf '%s\n' "$msg" >"$NOTICE" 2>/dev/null || true
+    osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "aoe-core-dev-sync"' -e 'end run' "$msg" >/dev/null 2>&1 || true
+  fi
+  echo "$msg" >&2
+}
+
+# Installed or already current: clear the notice, and tell the user once when
+# this ends a previous skip or failure.
+mark_ok() {
+  prev="$(cat "$NOTICE" 2>/dev/null || true)"
+  mkdir -p "$STATE" 2>/dev/null || true
+  printf 'ok\n' >"$NOTICE" 2>/dev/null || true
+  if [ -n "$prev" ] && [ "$prev" != "ok" ]; then
+    osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "aoe-core-dev-sync"' -e 'end run' "$1" >/dev/null 2>&1 || true
+  fi
+}
 
 # Never run from a deleted checkout or worktree: a missing cwd makes child
 # process setup fail, including the plugin build steps and daemon restarts.
@@ -26,19 +53,19 @@ cd "$HOME" 2>/dev/null || cd / || exit 1
 # A timer must never start a daemon; this script only restarts a running one.
 export AOE_NO_AUTOSTART=1
 
-[ -d "$SRC" ] || { echo "core checkout $SRC not found; nothing to sync"; exit 0; }
-command -v cargo >/dev/null 2>&1 || { echo "cargo is not on PATH; skipped"; exit 0; }
-command -v git >/dev/null 2>&1 || { echo "git is not on PATH; skipped"; exit 0; }
+[ -d "$SRC" ] || { notify "core checkout $SRC not found; nothing to sync"; exit 0; }
+command -v cargo >/dev/null 2>&1 || { notify "cargo is not on PATH; skipped"; exit 0; }
+command -v git >/dev/null 2>&1 || { notify "git is not on PATH; skipped"; exit 0; }
 
 branch="$(git -C "$SRC" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
-[ "$branch" = "main" ] || { echo "$SRC is on ${branch:-no branch}, not main; skipped"; exit 0; }
+[ "$branch" = "main" ] || { notify "$SRC is on ${branch:-no branch}, not main; skipped"; exit 0; }
 
 if [ -n "$(git -C "$SRC" status --porcelain 2>/dev/null)" ]; then
-  echo "$SRC has local changes; skipped"
+  notify "$SRC has local changes; skipped"
   exit 0
 fi
 
-head="$(git -C "$SRC" rev-parse HEAD 2>/dev/null)" || { echo "cannot read HEAD of $SRC"; exit 0; }
+head="$(git -C "$SRC" rev-parse HEAD 2>/dev/null)" || { notify "cannot read HEAD of $SRC"; exit 0; }
 short="$(printf '%s' "$head" | cut -c1-8)"
 
 mkdir -p "$STATE" || exit 1
@@ -69,9 +96,11 @@ stamp_matches=0
 [ -n "$dest_sha" ] && [ "$dest_sha" = "$stamp_sha" ] && stamp_matches=1
 if [ "$head" = "$stamp" ]; then
   if [ -n "$artifact_sha" ] && [ "$artifact_matches" = 1 ]; then
+    mark_ok "aoe is current at $short"
     exit 0
   fi
   if [ -z "$artifact_sha" ] && [ "$stamp_matches" = 1 ]; then
+    mark_ok "aoe is current at $short"
     exit 0
   fi
   echo "$DEST does not match the build from $short; reinstalling"
@@ -87,15 +116,15 @@ trap 'exit 1' HUP INT TERM
 
 echo "building aoe from $SRC at $short (log: $LOG)"
 if ! (cd "$SRC" && cargo build --profile "$CARGO_PROFILE" --features web --bin aoe) >>"$LOG" 2>&1; then
-  echo "WARN: build failed; the installed binary is unchanged. See $LOG" >&2
+  notify "WARN: build failed at $short; the installed binary is unchanged. See $LOG"
   exit 1
 fi
 
-[ -x "$built" ] || { echo "WARN: $built is missing after the build" >&2; exit 1; }
+[ -x "$built" ] || { notify "WARN: $built is missing after the build at $short"; exit 1; }
 
 tmp="$DEST.new.$$"
 if ! cp "$built" "$tmp"; then
-  echo "WARN: cannot write $tmp" >&2
+  notify "WARN: cannot write $tmp"
   rm -f "$tmp"
   exit 1
 fi
@@ -107,8 +136,7 @@ if [ -x "$DEST" ]; then
 fi
 
 if ! mv "$tmp" "$DEST"; then
-  echo "WARN: cannot replace $DEST" >&2
-  rm -f "$tmp"
+  notify "WARN: cannot replace $DEST"
   exit 1
 fi
 printf '%s\n' "$head" >"$stamp_file"
@@ -118,10 +146,17 @@ echo "installed $DEST from $short"
 # Restart rather than stop: `serve --stop` drops the tailscale serve route,
 # while `--restart` replays the recorded launch (tailnet, port, profile) using
 # the new binary. It starts nothing when no daemon is running.
-if "$DEST" serve --restart >>"$LOG" 2>&1; then
+restart_out="$("$DEST" serve --restart 2>&1)"
+restart_rc=$?
+printf '%s\n' "$restart_out" >>"$LOG" 2>/dev/null || true
+if [ "$restart_rc" -eq 0 ]; then
   echo "restarted the daemon on the new build"
+  mark_ok "recovered: installed aoe from $short and restarted the daemon"
+elif printf '%s' "$restart_out" | grep -q "No running aoe serve daemon"; then
+  echo "no daemon to restart; the next aoe command starts the new build"
+  mark_ok "recovered: installed aoe from $short with no daemon running"
 else
-  echo "no daemon to restart (or restart failed; see $LOG); the next aoe command starts the new build"
+  notify "installed aoe from $short, but restarting the daemon failed: $(printf '%s\n' "$restart_out" | head -n 1)"
 fi
 
 exit 0
