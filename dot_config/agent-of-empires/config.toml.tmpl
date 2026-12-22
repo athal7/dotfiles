@@ -540,11 +540,21 @@ auto_open_plugin_panes = false
 auto_open_terminal_pane = false
 mobile_key_bar = "always"
 notifications_enabled = true
-notify_muted_plugins = []
-notify_on_error = true
-notify_on_idle = true
-notify_on_waiting = true
-notify_on_wake_fire = true
+notify_muted_plugins = [
+  "aoe.web",
+  "agent-of-empires.aoe-freebuf",
+  "agent-of-empires.cron",
+  "agent-of-empires.github",
+  "agent-of-empires.kanban",
+  "agent-of-empires.linear",
+  "agent-of-empires.omp",
+  "agent-of-empires.pi",
+  "agent-of-empires.reminders",
+]
+notify_on_error = false
+notify_on_idle = false
+notify_on_waiting = false
+notify_on_wake_fire = false
 notify_wait_for_response_secs = 10
 show_sidebar_counts = true
 
