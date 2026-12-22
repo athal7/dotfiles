@@ -85,6 +85,7 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 - Before carrying out an answer or posting, the session checks the branch head and the PR's state; if either moved since the card or draft, it stops and reports so the orchestrator asks again or re-reviews.
 - After posting, the session writes `posted.json`; the orchestrator verifies the result on GitHub, reports it on the item, and updates the desk. If the session cannot complete the write, report the failure; do not bypass.
 - Decisions go on cards: anything undecided, a draft or a permission that needs the maintainer goes on a card, never only in a note or in chat. Chat is for clarifying; a decision that comes up there becomes a card.
+- Never leave an item in Waiting for the maintainer's decision or approval: a maintainer decision or approval always has an open card. If a session's question.json or plan.json awaits the maintainer, post a card instead of leaving it hanging; Waiting is only for outside events or someone other than the maintainer.
 
 ## Plan
 - A plan approved on a card before building anything beyond one small file. No plan card for a fix the issue spells out.
@@ -115,7 +116,7 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 ## Stages
 - Needs you: a card waits on the maintainer.
 - Working: a session is on it now.
-- Waiting: blocked on someone or something else, such as CI, a reviewer, the author, a release or another item.
+- Waiting: blocked on an outside event or someone other than the maintainer, such as CI, a reviewer, the author, a release or another item. A maintainer decision or approval always has an open card.
 - Parked: shelved by the maintainer, or nothing to do until something outside changes.
 - Queued: waiting for a free session slot.
 - The specifics go in the item's note ("plan ready", "waiting on the author's rebase").

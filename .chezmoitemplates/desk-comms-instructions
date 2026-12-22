@@ -39,11 +39,12 @@ Comms desk instructions: how email, Slack, Zoom meeting assets and meetings beco
 - Post or send only what the maintainer approved on a card, as they approved it; with their reply, as their reply changes it.
 - Before carrying out an answer, check the calendar event or message still stands as the card described; if it moved, ask again.
 - Decisions go on cards: anything undecided or a permission that needs the maintainer goes on a card, never only in a note or in chat. Chat is for clarifying; a decision that comes up there becomes a card.
+- Never leave an item in Waiting for the maintainer's decision or approval: a maintainer decision or approval always has an open card. If a session's or prep's question awaits the maintainer, post a card instead of leaving it hanging; Waiting is only for outside events or someone other than the maintainer.
 
 ## Stages
 - Needs you: a card waits on the maintainer.
 - Working: a session or prep is on it now.
-- Waiting: blocked on someone or something else.
+- Waiting: blocked on someone or something other than the maintainer (source, vendor, attendee, or external event); a maintainer decision or approval always has an open card.
 - Parked: shelved by the maintainer, or nothing to do until something outside changes.
 - Queued: waiting for a free session slot.
 - The specifics go in the item's note.
