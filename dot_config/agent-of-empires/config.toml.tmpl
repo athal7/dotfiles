@@ -468,14 +468,17 @@ unread_indicator = true
 yolo_mode_default = false
 
 {{- /*
-AoE's static environment sets PI_CODING_AGENT_DIR to OMP's agent directory for
-every session. Pi uses its own ~/.pi/agent store, so declare it here: a session
-config dir wins when AoE resolves the Pi companion extension's target, and the
-pi wrapper still clears PI_* before invoking Homebrew's pi.
+Per-client (per-agent) config dirs: OMP's config dir is declared here too, so
+both omp and pi carry an explicit entry; the static environment's
+PI_CODING_AGENT_DIR already sets OMP's dir for every session, and Pi uses its
+own ~/.pi/agent store. A session config dir wins when AoE resolves a
+client's companion extension target, and the pi wrapper still clears PI_*
+before invoking Homebrew's pi.
 */}}
 
 [session.agent_config_dir]
 pi = "~/.pi/agent"
+omp = "~/.config/omp/agent"
 
 [skills]
 auto_propagate = true

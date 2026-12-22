@@ -53,7 +53,7 @@ Personal desk instructions: how personal and open-source ideas and issues become
 - Start work sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "personal"`), adding `--tool freebuff`.
 - Start review sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "personal"`, role review), adding `--tool freebuff`.
 - Second sessions: none.
-- Harnesses: the orchestrator uses the plugin's global session settings; every work and review session uses `--tool freebuff` (freebuf), never omp or pi.
+- Harnesses: the orchestrator uses the plugin's global session settings; every work and review session uses `--tool freebuff` (freebuf), never omp or pi, and `--tool pi` is allowed as fallback when freebuff is paused or out of capacity.
 - The personal desk's native session cap is 5, matching Freebuf's 5-concurrent limit. All tracked personal work and review sessions count toward the cap until purged. When the cap is full and work is queued, waiting sessions blocked on outside events (CI, review, author) give up their slot — stop/purge the session, keep the item and its branch/PR, set it Waiting or Queued, and start a fresh session when the next action is due.
 - Never use sandboxed sessions; ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag.
 - Reviews build and test only what the diff touches; run a PR's code only when its author is OWNER, MEMBER or COLLABORATOR (`author_association`), otherwise review read-only from the diff.
@@ -105,6 +105,7 @@ Personal desk instructions: how personal and open-source ideas and issues become
 ## Driving work to done
 - At every refresh, who has the next move comes from the PR itself (its latest reviews, pushes, comments and checks), never from the item's last note or a session's report. If the newest review asks for changes and nothing that answers it came after it, the move is ours: set the item to Working and start on it.
 - After 24 hours waiting on someone (a reviewer, a release), put up a card with the choices that fit, such as a reminder to them, another reviewer, or leaving it. If they leave it, ask again only when something changes.
+- Additionally, review items wait 60 minutes before pickup to allow another person to review first and prevent maintainer token waste.
 
 ## Ownership
 - Branches starting with personal/ are this desk's: it opened their PRs and owns them through merge. Other desks and sweeps leave them alone.
