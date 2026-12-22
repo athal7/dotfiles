@@ -1,8 +1,0 @@
-{
-  "provider": "own",
-  "address": "http://127.0.0.1:8090",
-  "model": "qwen3-asr",
-  "sign_in": {
-    "kind": "none"
-  }
-}
