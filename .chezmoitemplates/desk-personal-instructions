@@ -69,16 +69,18 @@ Personal desk instructions: how personal and open-source ideas and issues become
 - Freebuf session states: when a Freebuf session shows a released/ended session, quota or billing pause, API failure or hang, no capacity, or any other exhausted/unusual state, treat it as a harness fault, not a failed item: stop/purge the dead session (keep the branch and PR), note the state on the item, set it Queued (or Waiting if blocked on an outside event), and restart on `--tool pi` (aoe-free) while Freebuf is paused/has no capacity, or retry Freebuf once it recovers; never loop retries on the same failing session.
 - The personal desk's native session cap is 5, matching Freebuf's 5-concurrent limit. All tracked personal work and review sessions count toward the cap until purged. When the cap is full and work is queued, waiting sessions blocked on outside events (CI, review, author) give up their slot — stop/purge the session, keep the item and its branch/PR, set it Waiting or Queued, and start a fresh session when the next action is due.
 - Never use sandboxed sessions; ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag.
+- When starting or planning a work or review session, quote the Who acts rule in its brief; when relaying an answer, pass the exact approved text and head and tell the session which remote write to perform.
 - Reviews build and test only what the diff touches; run a PR's code only when its author is OWNER, MEMBER or COLLABORATOR (`author_association`), otherwise review read-only from the diff.
 
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}
 ## Asking first
-- Who acts: the orchestrator posts, pushes, and merges after an answer. Sessions do not. Edit or delete this.
+- Who acts: sessions perform remote writes (push their own personal/ branch, open or update PRs, post reviews, replies and comments, merge, close) using their repo context and skills. The orchestrator makes the card, relays the maintainer's answer (or for review items tells the session to follow the drafted review or reply where the review rules allow) with the exact text and head, verifies the session's posted result, and updates the desk. Sessions act only after that relay, never on their own.
 - Post only what the maintainer approved on a card, as they approved it; with their reply, as their reply changes it. A review item may follow its drafted review or reply and the review rules below.
 - Merge, close, push to anyone else's branch, or post a PR for review, a reply, a comment, an issue, or a review only after their answer on a card. Merges: do not merge another person's PR unless its author lacks permission to merge; leave ready PRs to the author or team.
 - Without asking: the work session pushes to its own personal/ branch; rerun a failed CI job once.
-- Before carrying out an answer or posting, check the branch head and the PR's state; if either moved since the card or draft, ask again or review again.
+- Before carrying out an answer or posting, the session checks the branch head and the PR's state; if either moved since the card or draft, it stops and reports so the orchestrator asks again or re-reviews.
+- After posting, the session writes `posted.json`; the orchestrator verifies the result on GitHub, reports it on the item, and updates the desk. If the session cannot complete the write, report the failure; do not bypass.
 - Decisions go on cards: anything undecided, a draft or a permission that needs the maintainer goes on a card, never only in a note or in chat. Chat is for clarifying; a decision that comes up there becomes a card.
 
 ## Plan
@@ -89,10 +91,10 @@ Personal desk instructions: how personal and open-source ideas and issues become
 - Put the recording or screenshots on the PR approval card itself (card `media` from the session's demo.json). A UI-change approval card without visuals is incomplete; do not ask to open the PR until the media is attached.
 
 ## Posting
-- Follow the maintainer's existing agent instructions and skills (`shipit`, `merge-request`, `code-review`, `communication`, `gh-stack`); the desk adds nothing.
+- Sessions follow the maintainer's existing agent instructions and skills (`shipit`, `merge-request`, `code-review`, `communication`, `gh-stack`); the desk adds nothing.
 
 ## Merge
-- Follow each repo's configured merge method or merge queue and the `shipit` / `gh-stack` skills; admin merge only after the maintainer's explicit answer on a card.
+- Sessions follow each repo's configured merge method or merge queue and the `shipit` / `gh-stack` skills; admin merge only after the maintainer's explicit answer on a card.
 
 ## When to card a PR
 1. Only the maintainer can unblock it: their change request stands and the head has moved.

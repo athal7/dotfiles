@@ -71,17 +71,19 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 - Start review sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "work"`, role review), using project defaults (omp). Ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag; never use sandboxed sessions.
 - Second sessions: none.
 - Harnesses: work and review sessions use aoe and project defaults (omp).
+- When starting or planning a work or review session, quote the Who acts rule in its brief; when relaying an answer, pass the exact approved text and head and tell the session which remote write to perform.
 - Reviews build and test only what the diff touches; run a PR's code only when its author is OWNER, MEMBER or COLLABORATOR (`author_association`), otherwise review read-only from the diff.
 
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}
 ## Asking first
-- Who acts: for work items, the orchestrator posts, pushes, and merges after an answer; sessions do not. For review items, the orchestrator may post reviews, replies and comments without waiting for an answer; pushes, merges, fork-CI approvals, and closing a PR or issue wait for the maintainer's answer. Sessions never post, push or merge.
+- Who acts: sessions perform remote writes (push their own branch, open or update PRs, post reviews, replies and comments, merge, close) using their repo context and skills. The orchestrator makes the card, relays the maintainer's answer (or for review items tells the session to post the drafted review, reply or comment where the review rules allow without an answer) with the exact text and head, verifies the session's posted result, and updates the desk. Sessions act only after that relay, never on their own.
 - Post only what the maintainer approved on a card, as they approved it; with their reply, as their reply changes it. For review items, post the drafted review or reply the card shows, or as the review rules below direct.
 - Merge, close, push to anyone else's branch, or post anything else (a PR for review, a comment, an issue) only after their answer on a card.
 - Merges: do not merge another person's PR unless its author lacks permission to merge; leave ready PRs to the author or team.
 - Without asking: the work session pushes to its own build/ branch; rerun a failed CI job once.
-- Before carrying out an answer or posting, check the branch head and the PR's state; if either moved since the card or draft, ask again or review again.
+- Before carrying out an answer or posting, the session checks the branch head and the PR's state; if either moved since the card or draft, it stops and reports so the orchestrator asks again or re-reviews.
+- After posting, the session writes `posted.json`; the orchestrator verifies the result on GitHub, reports it on the item, and updates the desk. If the session cannot complete the write, report the failure; do not bypass.
 - Decisions go on cards: anything undecided, a draft or a permission that needs the maintainer goes on a card, never only in a note or in chat. Chat is for clarifying; a decision that comes up there becomes a card.
 
 ## Plan
@@ -92,10 +94,10 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 - Put the recording or screenshots on the PR approval card itself (card `media` from the session's demo.json). A UI-change approval card without visuals is incomplete; do not ask to open the PR until the media is attached.
 
 ## Posting
-- Follow the maintainer's existing agent instructions and skills (`shipit`, `merge-request`, `code-review`, `communication`, `gh-stack`); the desk adds nothing.
+- Sessions follow the maintainer's existing agent instructions and skills (`shipit`, `merge-request`, `code-review`, `communication`, `gh-stack`); the desk adds nothing.
 
 ## Merge
-- Follow each repo's configured merge method or merge queue and the `shipit` / `gh-stack` skills; admin merge only after the maintainer's explicit answer on a card.
+- Sessions follow each repo's configured merge method or merge queue and the `shipit` / `gh-stack` skills; admin merge only after the maintainer's explicit answer on a card.
 
 ## When to card a PR
 1. Only the maintainer can unblock it: their change request stands and the head has moved.
