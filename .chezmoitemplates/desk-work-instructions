@@ -72,6 +72,7 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 - Second sessions: none.
 - Harnesses: work and review sessions use aoe and project defaults (omp).
 - When starting or planning a work or review session, quote the Who acts rule in its brief; when relaying an answer, pass the exact approved text and head and tell the session which remote write to perform.
+- Heavy Rust builds and tests run through `workspace-pool <worktree> -- <cargo command>` (one shared target per repo and one build slot per repo), so concurrent sessions do not each grow 30-50 GiB of worktree target/. Do not run parallel heavy Cargo builds directly.
 - Reviews build and test only what the diff touches; run a PR's code only when its author is OWNER, MEMBER or COLLABORATOR (`author_association`), otherwise review read-only from the diff.
 
 ## Machine

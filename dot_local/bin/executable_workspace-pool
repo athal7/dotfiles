@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Run a heavy build command in a per-repository shared target pool.
+
+Usage: workspace-pool <worktree> -- <command...>
+
+Builds for the same repository share one target directory under
+~/code/.workspace-pool/<repo>/target and serialize through a lock, so
+concurrent desk sessions do not each keep 30-50 GiB of target output.
+"""
+
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def repo_name(path):
+    result = subprocess.run(
+        ["git", "-C", str(path), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        text=True, capture_output=True, check=True,
+    )
+    common = Path(result.stdout.strip()).resolve()
+    return common.parent.name if common.name == ".git" else path.resolve().name
+
+
+def main():
+    if len(sys.argv) < 4 or sys.argv[2] != "--":
+        print("usage: workspace-pool <worktree> -- <command...>", file=sys.stderr)
+        return 2
+    worktree = Path(sys.argv[1]).expanduser().resolve()
+    if not worktree.is_dir():
+        print(f"workspace-pool: worktree is not a directory: {worktree}", file=sys.stderr)
+        return 2
+    try:
+        name = repo_name(worktree)
+    except (OSError, subprocess.CalledProcessError):
+        name = worktree.name
+    safe = "".join(ch if ch.isalnum() or ch in "._-" else "-" for ch in name).strip(".-") or "repo"
+    pool = Path.home() / "code" / ".workspace-pool" / safe
+    target = pool / "target"
+    lock_path = pool / "lock"
+    pool.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        env = os.environ.copy()
+        env["CARGO_TARGET_DIR"] = str(target)
+        print(f"workspace-pool: {safe} target={target}", file=sys.stderr)
+        try:
+            return subprocess.call(sys.argv[3:], cwd=worktree, env=env)
+        except FileNotFoundError:
+            print(f"workspace-pool: command not found: {sys.argv[3]}", file=sys.stderr)
+            return 127
+
+
+if __name__ == "__main__":
+    sys.exit(main())
