@@ -123,6 +123,9 @@ Personal desk instructions: how personal and open-source ideas and issues become
 - After 24 hours waiting on someone (a reviewer, a release), put up a card with the choices that fit, such as a reminder to them, another reviewer, or leaving it. If they leave it, ask again only when something changes.
 - Additionally, review items wait 60 minutes before pickup to allow another person to review first and prevent maintainer token waste.
 
+## Pruning
+- On every poll, refresh and event pass, prune items that no longer need the maintainer: end (done or dropped) Waiting, Queued and Parked items when the PR is merged or closed, the review request is withdrawn, another person approved and review is not requested or re-requested from the maintainer (per the review skip rules), the issue is closed as not planned, or newer work supersedes it. Keep only items whose decision, review, code or action is still needed, or whose outside blocker is still live; when unsure, leave it and note why.
+
 ## Ownership
 - Branches starting with personal/ are this desk's: it opened their PRs and owns them through merge. Other desks and sweeps leave them alone.
 - Existing sessions absorbed into this desk remain its items through merge.
