@@ -1,0 +1,6 @@
+# SOPS rule for the private local data: .chezmoidata/local.yaml is kept
+# encrypted as local.yaml.sops with the age identity stored in Apple
+# Passwords / the macOS Keychain (service chezmoi, account sops_age_key).
+creation_rules:
+  - path_regex: local\.yaml$
+    age: age1usaqx9sk6aw99dh0mhy9v7d23lslf5srf0m9narua6s7eecptpmq5gcvk4

@@ -48,6 +48,10 @@ local.yaml.example
 renovate.json
 favicon.svg
 
+# Source-only SOPS config and encrypted local data; not rendered to the home directory.
+.sops.yaml
+local.yaml.sops
+
 # Source-only skill documentation; authored skill files are managed natively.
 .agents/skills/AGENTS.md
 .agents/skills/README.md
