@@ -108,10 +108,20 @@ fi
 
 # One build at a time: two cargo runs on one tree fight over the target dir.
 if ! mkdir "$STATE/lock" 2>/dev/null; then
-  echo "another core sync is running; skipped"
-  exit 0
+  lock_pid="$(cat "$STATE/lock/pid" 2>/dev/null || true)"
+  if [ -n "$lock_pid" ] && kill -0 "$lock_pid" 2>/dev/null; then
+    echo "another core sync is running; skipped"
+    exit 0
+  fi
+  rm -rf "$STATE/lock"
+  if ! mkdir "$STATE/lock" 2>/dev/null; then
+    echo "another core sync is running; skipped"
+    exit 0
+  fi
 fi
-trap 'rmdir "$STATE/lock" 2>/dev/null || true' EXIT
+printf '%s\n' "$$" >"$STATE/lock/pid" 2>/dev/null || true
+cleanup_lock() { rm -rf "$STATE/lock"; }
+trap cleanup_lock EXIT
 trap 'exit 1' HUP INT TERM
 
 echo "building aoe from $SRC at $short (log: $LOG)"
