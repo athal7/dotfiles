@@ -2,7 +2,7 @@
  "about": "Email, Slack, and KB triage plus meeting prep: candidate cards, briefs, and decks through the sessions its orchestrator runs.",
  "convert": null,
  "enabled": true,
- "group": "Comms desk",
+ "group": "Comms",
  "icon": "megaphone",
  "id": "comms",
  "issuesUrl": "https://github.com/agent-of-empires/plugin-desks/issues",
@@ -44,6 +44,6 @@
    "label": "Queued"
   }
  ],
- "title": "Comms desk",
+ "title": "Comms",
  "version": 1
 }
