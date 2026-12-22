@@ -65,6 +65,13 @@ main() {
   git -C "$PRIMARY" merge --ff-only --quiet "$branch" \
     || { echo "chezmoi-deploy: failed to fast-forward main with '$branch'" >&2; exit 1; }
 
+  # Private local data lives encrypted in local.yaml.sops; decrypt it
+  # into the gitignored .chezmoidata/local.yaml that chezmoi reads as data.
+  if [ -f "$PRIMARY/local.yaml.sops" ]; then
+    "$PRIMARY/dot_local/bin/executable_local-data" decrypt "$PRIMARY" \
+      || { echo "chezmoi-deploy: could not decrypt local.yaml.sops (age key in Keychain chezmoi/sops_age_key?)" >&2; exit 1; }
+  fi
+
   # Render review: the pending diff is the change report for the deploy. It is
   # printed before applying so the change can be judged on its rendered output
   # instead of on a script of expected template values.

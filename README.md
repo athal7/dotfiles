@@ -46,7 +46,7 @@ cd "$(chezmoi source-path)"
 cp local.yaml.example .chezmoidata/local.yaml
 ```
 
-Fill in [machine-specific values](local.yaml.example) in `.chezmoidata/local.yaml`. That file is gitignored, but isn't a secret store.
+Fill in [machine-specific values](local.yaml.example) in `.chezmoidata/local.yaml`. That file is gitignored; the repository carries it encrypted as `local.yaml.sops` (sops/age). On a machine with the age key in Apple Passwords/Keychain (service `chezmoi`, account `sops_age_key`), run `.local/bin/local-data decrypt` — or just `chezmoi-deploy`, which decrypts before applying — to write `.chezmoidata/local.yaml`. After editing it, run `.local/bin/local-data encrypt` and commit `local.yaml.sops`; `local-data edit` does decrypt-edit-reencrypt in one step. `local.yaml.sops` and `.sops.yaml` are source-only and never rendered to `~`.
 
 Before applying on an existing machine, set `umask = 0o077` in the active chezmoi TOML config without running `chezmoi init` (which regenerates it). Managed files become `0600` and directories `0700`, including external app bundles:
 
@@ -81,7 +81,7 @@ Land committed changes with `chezmoi-deploy <branch>`, not a pull request. It re
 
 ## Credentials
 
-Keep secrets in Apple Passwords or 1Password, never tracked files or `.chezmoidata/local.yaml`. For noninteractive access, `keychain_env` reads macOS Keychain items under service `chezmoi`. In a trusted repository's untracked `.envrc`:
+Keep secrets in Apple Passwords or 1Password, never tracked plaintext files; `.chezmoidata/local.yaml` is gitignored and its tracked copy `local.yaml.sops` is age-encrypted (the age identity lives in Apple Passwords/Keychain under `chezmoi`/`sops_age_key`, synced across your Macs). For noninteractive access, `keychain_env` reads macOS Keychain items under service `chezmoi`. In a trusted repository's untracked `.envrc`:
 
 ```sh
 source "$HOME/.config/direnv/lib/keychain.sh"

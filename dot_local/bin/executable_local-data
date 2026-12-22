@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# local-data — keep the private local.yaml encrypted in the dotfiles source and
+# decrypt it into the gitignored .chezmoidata/local.yaml that chezmoi reads.
+#
+# The plaintext .chezmoidata/local.yaml stays machine-local and untracked; its
+# sops/age-encrypted copy local.yaml.sops is what the repository
+# carries, so a new machine only needs the age key from Apple Passwords
+# (macOS Keychain, service chezmoi, account sops_age_key) and:
+#
+#   local-data decrypt    # write .chezmoidata/local.yaml from the encrypted copy
+#   local-data encrypt    # write local.yaml.sops from the plain copy
+#   local-data edit       # decrypt, edit with $EDITOR, re-encrypt
+#   local-data show       # print the decrypted YAML
+#
+# chezmoi-deploy runs decrypt before every apply.
+set -euo pipefail
+
+SERVICE="chezmoi"
+ACCOUNT="sops_age_key"
+
+usage() {
+  echo "usage: local-data decrypt|encrypt|edit|show [source-dir]" >&2
+  exit 2
+}
+
+[ $# -ge 1 ] || usage
+cmd="$1"; shift || true
+[ $# -le 1 ] || usage
+src="${1:-}"
+[ -n "$src" ] || src="$(chezmoi source-path)"
+
+plain="$src/.chezmoidata/local.yaml"
+sealed="$src/local.yaml.sops"
+
+age_key() {
+  local key
+  if ! key="$(security find-generic-password -s "$SERVICE" -a "$ACCOUNT" -w 2>/dev/null)" || [ -z "$key" ]; then
+    echo "local-data: Keychain account $ACCOUNT (service $SERVICE) is unavailable" >&2
+    echo "local-data: keep the age identity in Apple Passwords/Keychain under that service and account" >&2
+    exit 1
+  fi
+  printf '%s\n' "$key"
+}
+
+if [ -z "${LOCAL_DATA_AGE_KEY:-}" ]; then
+  LOCAL_DATA_AGE_KEY="$(age_key)"
+fi
+export SOPS_AGE_KEY="$LOCAL_DATA_AGE_KEY"
+
+decrypt() {
+  [ -f "$sealed" ] || { echo "local-data: no $sealed" >&2; exit 1; }
+  local tmp
+  tmp="$(mktemp "${TMPDIR:-/tmp}/local-data.XXXXXX")"
+  chmod 600 "$tmp"
+  (cd "$src" && sops --decrypt --input-type yaml --output-type yaml "$sealed") > "$tmp"
+  mv "$tmp" "$plain"
+  chmod 600 "$plain"
+}
+
+encrypt() {
+  [ -f "$plain" ] || { echo "local-data: no $plain" >&2; exit 1; }
+  local tmp
+  tmp="$(mktemp "${TMPDIR:-/tmp}/local-data.XXXXXX")"
+  (cd "$src" && sops --encrypt --input-type yaml --output-type yaml "$plain") > "$tmp"
+  mv "$tmp" "$sealed"
+  chmod 644 "$sealed"
+}
+
+case "$cmd" in
+  decrypt)
+    decrypt
+    echo "local-data: decrypted $plain"
+    ;;
+  encrypt)
+    encrypt
+    echo "local-data: encrypted $sealed"
+    ;;
+  edit)
+    decrypt
+    "${EDITOR:-nvim}" "$plain"
+    encrypt
+    echo "local-data: re-encrypted $sealed"
+    ;;
+  show)
+    [ -f "$sealed" ] || { echo "local-data: no $sealed" >&2; exit 1; }
+    (cd "$src" && sops --decrypt --input-type yaml --output-type yaml "$sealed")
+    ;;
+  *)
+    usage
+    ;;
+esac
