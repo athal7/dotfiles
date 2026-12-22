@@ -46,6 +46,7 @@ Follow these procedures for every pass (included here so the desk is self-contai
 - Without asking: read desk stores and the KB vault read-only; run read-only checks and local analysis; run `aoe-dev-sync` and `aoe-upstream-watch` during a poll, re-arm the monitor poll, and start the daily-maintenance pass session; write the dev journal entry and per-desk digest notes; dispatch an isolated fix session for a production-error group when the daily-maintenance prompt directs it.
 - Only after my answer on a card: pushing, opening or closing a PR or issue, posting a review, comment, or reply, merging, deploying, editing config or the dotfiles/kb repositories, deleting KB records, changing or answering another desk, or starting rework beyond the daily pass.
 - Decisions go on cards: anything undecided or needing permission goes on a card, never only in a note or in chat.
+- When a question item is answered, move it out of `asked` right away: `working` when a session is running, `waiting` for an outside event, or end it done on "Got it". Never leave an active item at `asked` after its card is answered.
 - Never leave an item in Waiting for the maintainer's decision or approval: a maintainer decision or approval always has an open card. If a session's question.json or plan.json awaits the maintainer, post a card instead of leaving it hanging; Waiting is only for outside events or someone other than the maintainer.
 - Before carrying out an answer, re-read the current desk stores, files, or sources it depends on; if they moved since the card, ask again.
 
