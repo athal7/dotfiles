@@ -82,21 +82,25 @@ one scalar, because aoe omits the header of a table that holds only sub-tables.
 {{- range $k, $v := .table -}}
 {{-   if not (kindIs "map" $v) -}}
 {{-     if not (and (kindIs "slice" $v) (gt (len $v) 0) (kindIs "map" (index $v 0))) -}}
-{{-       printf "\n%s = " $k -}}
+{{-       $name := $k -}}
+{{-       if not (regexMatch "^[A-Za-z0-9_-]+$" $k) -}}{{- $name = quote $k -}}{{- end -}}
+{{-       printf "\n%s = " $name -}}
 {{-       template "tomlValue" $v -}}
 {{-     end -}}
 {{-   end -}}
 {{- end -}}
 {{- range $k, $v := .table -}}
+{{-   $name := $k -}}
+{{-   if not (regexMatch "^[A-Za-z0-9_-]+$" $k) -}}{{- $name = quote $k -}}{{- end -}}
 {{-   if kindIs "map" $v -}}
 {{-     if not (hasPrefix "[" (toToml $v)) -}}
-{{-       printf "\n\n[%s.%s]" $path $k -}}
+{{-       printf "\n\n[%s.%s]" $path $name -}}
 {{-     end -}}
-{{-     template "tomlTable" (dict "path" (printf "%s.%s" $path $k) "table" $v) -}}
+{{-     template "tomlTable" (dict "path" (printf "%s.%s" $path $name) "table" $v) -}}
 {{-   else if and (kindIs "slice" $v) (gt (len $v) 0) (kindIs "map" (index $v 0)) -}}
 {{-     range $v -}}
-{{-       printf "\n\n[[%s.%s]]" $path $k -}}
-{{-       template "tomlTable" (dict "path" (printf "%s.%s" $path $k) "table" .) -}}
+{{-       printf "\n\n[[%s.%s]]" $path $name -}}
+{{-       template "tomlTable" (dict "path" (printf "%s.%s" $path $name) "table" .) -}}
 {{-     end -}}
 {{-   end -}}
 {{- end -}}
