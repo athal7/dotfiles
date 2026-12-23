@@ -54,6 +54,11 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 - Polling (interim until `desk.event.put` exists): a waiting item whose next move is in Linear — on someone else's issue (a blocker) or a reply on an issue — is polled at each refresh (every 15 minutes): read that issue's state, updatedAt and latest comment and wake the item when one changes. Do not re-poll an item whose wait is a GitHub PR; the PR watch already wakes it.
 - Dependencies: the PR watch only follows an item's own `pr`/`otherPrs`. When an item waits on another desk item's PR, record that PR in the item's `otherPrs` (`{repo, pr}`) so the watch follows it, or poll it at each refresh. At each refresh also check assigned Linear issues still in Todo/In Progress: anything unstarted or unblocked gets a `now` update and a card (or is picked up), never a silent wait.
 
+## APM triage (production errors)
+- Handoff: the Meta daily pass dispatches production-error triage as sessions titled `apm-...` (structured, omp, worktree branch `fix/apm-...`), ungrouped, and appends a `pending` line for each dispatch to `~/.local/share/kb/apm-fix-ledger.jsonl` naming the session, branch, error group, exception, occurrences and trace id. Work owns tracking.
+- At each refresh, adopt every ledger `pending` session that has no Work item: read its ledger line, create or reuse an item (repo, branch, origin), attach the session, read its history (`aoe acp history` for that session) for its verdict and local changes, set about/now (error group, exception, occurrences, trace id), move the session into group Work, and card the next step (push + PR when it has local changes; the recommendation when it is noise).
+- After adopting, append a reconciliation line to the ledger naming the item, disposition and evidence. Reconcile outstanding `pending` entries at each refresh; close an item when its PR merges or the external filter lands.
+
 ## What needs me
 - Repositories: every registered aoe project in GitHub orgs {{ $workOrgs }}.
 - Requests: PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if ne $workIssueOrgs "" }}new issues in {{ $workIssueOrgs }} only{{ else }}no new issues{{ end }}. Suppress decided reviews; ignore bots `{{ $bots }}`; include snoozed.
