@@ -97,6 +97,7 @@ Personal desk instructions: how personal and open-source ideas and issues become
 
 ## Posting
 - Follow the maintainer's existing agent instructions and skills (`shipit`, `merge-request`, `code-review`, `communication`, `gh-stack`); the desk adds nothing.
+- When a fix session has finished locally with tests passing (done.json), the desk pushes its branch and posts the reply on the PR (updating the PR body when a suggested body exists) without a card; still ask for media/screenshots that need attaching, a force-push, or a real judgment call.
 
 ## Merge
 - Follow each repo's configured merge method or merge queue and the `shipit` / `gh-stack` skills; admin merge only after the maintainer's explicit answer on a card.
