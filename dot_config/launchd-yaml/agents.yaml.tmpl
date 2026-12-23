@@ -58,6 +58,12 @@ launchagents:
     ProgramArguments:
       - $HOME/.local/bin/aoe-serve-start
     RunAtLoad: true
+    # A login can happen before the Tailscale system extension has finished
+    # starting. Keep retrying after a failed start, but stop once the helper
+    # succeeds so an intentional `aoe serve --stop` stays stopped.
+    KeepAlive:
+      SuccessfulExit: false
+    ThrottleInterval: 30
     StandardOutPath: $HOME/Library/Logs/aoe-serve-start.log
     StandardErrorPath: $HOME/Library/Logs/aoe-serve-start.error.log
     EnvironmentVariables:

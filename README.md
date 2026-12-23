@@ -120,7 +120,8 @@ daily use in without typing it.
 
 The `aoe` MCP server in `.chezmoidata/mcp.yaml` expects the daemon on port 4097,
 which `[serve] port` in `~/.config/agent-of-empires/config.toml` sets. The
-`aoe-serve-start` helper (run by a login LaunchAgent) starts it with
+`aoe-serve-start` helper (run by a login LaunchAgent that retries failed starts
+every 30 seconds) starts it with
 `aoe serve --tailnet --auth passphrase`, reading the passphrase from the 0600
 `serve-passphrase` file: that binds loopback on 4097 and serves
 `https://<machine>.<tailnet>.ts.net` through `tailscale serve`, reachable only
