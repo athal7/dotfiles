@@ -169,6 +169,23 @@ printf '%s\n' "$head" >"$stamp_file"
 sha256 "$DEST" >"$sha_file"
 echo "installed $DEST from $short"
 
+# Clear a stale :443 Tailscale Serve route that does not point at the daemon's
+# port before restarting. A route left by another process or session (for
+# example :8080) makes the old daemon abandon its own route and the replacement
+# refuse to start with "port 443 already has Tailscale Serve config".
+clear_stale_tailnet_route() {
+  command -v tailscale >/dev/null 2>&1 || return 0
+  route="$(tailscale serve status 2>/dev/null || true)"
+  case "$route" in
+    *"proxy http://127.0.0.1:4097"*) return 0 ;;
+    "") return 0 ;;
+  esac
+  echo "clearing non-owned tailscale :443 route before restart"
+  tailscale serve --https=443 off >>"$LOG" 2>&1 || true
+}
+
+clear_stale_tailnet_route
+
 # Restart rather than stop: `serve --stop` drops the tailscale serve route,
 # while `--restart` replays the recorded launch (tailnet, port, profile) using
 # the new binary. It starts nothing when no daemon is running.
@@ -182,7 +199,18 @@ elif printf '%s' "$restart_out" | grep -q "No running aoe serve daemon"; then
   echo "no daemon to restart; the next aoe command starts the new build"
   mark_ok "recovered: installed aoe from $short with no daemon running"
 else
-  notify "installed aoe from $short, but restarting the daemon failed: $(printf '%s\n' "$restart_out" | head -n 1)"
+  # The restart may have stopped the old daemon before failing (for example
+  # on a stale :443 route). Do not leave the daemon down for the TUI/CLI to
+  # autostart a local token daemon: clear the route and launch the recorded
+  # tailnet + passphrase policy explicitly from the 0600 passphrase file.
+  clear_stale_tailnet_route
+  serve_start="${AOE_SERVE_START:-$HOME/.local/bin/aoe-serve-start}"
+  if [ -x "$serve_start" ] && AOE_BIN="$DEST" "$serve_start" >>"$LOG" 2>&1; then
+    echo "restart failed; started a tailnet passphrase daemon on the new build"
+    mark_ok "recovered: installed aoe from $short and started a replacement daemon"
+  else
+    notify "installed aoe from $short, but restarting the daemon failed: $(printf '%s\n' "$restart_out" | head -n 1)"
+  fi
 fi
 
 exit 0

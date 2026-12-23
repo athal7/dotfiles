@@ -50,6 +50,20 @@ launchagents:
   # and it gets the global MCP set the create_session dispatch needs. Edit the
   # job in dot_config/agent-of-empires/config.toml.tmpl.
 
+  # Start AoE's tailnet passphrase daemon at login so a reboot or logout does
+  # not leave it down for the TUI/CLI to autostart a local token daemon. The
+  # helper is idempotent and reads the passphrase from the 0600 file.
+  aoe-serve-start:
+    Label: com.$USER.aoe-serve-start
+    ProgramArguments:
+      - $HOME/.local/bin/aoe-serve-start
+    RunAtLoad: true
+    StandardOutPath: $HOME/Library/Logs/aoe-serve-start.log
+    StandardErrorPath: $HOME/Library/Logs/aoe-serve-start.error.log
+    EnvironmentVariables:
+      HOME: $HOME
+      PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin
+
   agent-plugin-upgrade:
     Label: com.$USER.agent-plugin-upgrade
     ProgramArguments:
@@ -243,6 +257,15 @@ launchagents:
       - setenv
       - XDG_DATA_HOME
       - $HOME/.local/share
+    RunAtLoad: true
+    LimitLoadToSessionType: Aqua
+  setenv-gui-aoe-no-autostart:
+    Label: com.$USER.setenv-gui-aoe-no-autostart
+    ProgramArguments:
+      - /bin/launchctl
+      - setenv
+      - AOE_NO_AUTOSTART
+      - "1"
     RunAtLoad: true
     LimitLoadToSessionType: Aqua
 

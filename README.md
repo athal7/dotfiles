@@ -118,16 +118,22 @@ reboot takes the passphrase explicitly, e.g.
 (or `--passphrase-stdin`). A passkey enrolled from the tailnet hostname signs
 daily use in without typing it.
 
-Nothing starts the daemon: no LaunchAgent runs it. The `aoe` MCP server in
-`.chezmoidata/mcp.yaml` expects it on port 4097, which `[serve] port` in
-`~/.config/agent-of-empires/config.toml` sets, so start it with
-`aoe serve --tailnet --auth passphrase`: that binds loopback on 4097 and serves
+The `aoe` MCP server in `.chezmoidata/mcp.yaml` expects the daemon on port 4097,
+which `[serve] port` in `~/.config/agent-of-empires/config.toml` sets. The
+`aoe-serve-start` helper (run by a login LaunchAgent) starts it with
+`aoe serve --tailnet --auth passphrase`, reading the passphrase from the 0600
+`serve-passphrase` file: that binds loopback on 4097 and serves
 `https://<machine>.<tailnet>.ts.net` through `tailscale serve`, reachable only
 inside the tailnet, and removes the route when the daemon stops. It detaches
 into a managed daemon, which is what lets `aoe serve --stop` and `aoe update`
-manage it later. `aoe serve --restart` replays the recorded launch and
-recalls the recorded passphrase, so the tailnet passphrase policy survives
-daemon restarts while the daemon is running.
+manage it later. The helper is idempotent, so `aoe-serve-start` is also safe
+to run manually. `aoe serve --restart` replays the recorded launch and recalls
+the recorded passphrase, so the tailnet passphrase policy survives daemon
+restarts while the daemon is running; when a rebuild's restart fails, the
+`aoe-core-dev-sync` helper clears a stale non-owned `:443` Tailscale Serve route
+and falls back to `aoe-serve-start` instead of leaving the daemon down.
+`AOE_NO_AUTOSTART=1` in the shell environment and GUI launchd session keeps the
+TUI and CLI commands from falling back to a local token-mode daemon.
 
 The `aoe` MCP entry authenticates with this machine's own dashboard login instead
 of the daemon token: `aoe-mcp-auth` reads the session id and device-binding

@@ -1,0 +1,78 @@
+#!/bin/sh
+# aoe-serve-start - start the AoE daemon in tailnet + passphrase mode.
+#
+# Idempotent: exits 0 while a daemon is already running, so it is safe as a
+# login LaunchAgent and as the recovery path for a failed `serve --restart`.
+# The passphrase is read from the 0600 file instead of being stored in source.
+set -u
+
+export AOE_NO_AUTOSTART=1
+
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/agent-of-empires"
+PASSPHRASE_FILE="$CONFIG_DIR/serve-passphrase"
+PORT="${AOE_SERVE_PORT:-4097}"
+AOE="${AOE_BIN:-$HOME/.local/bin/aoe}"
+if [ ! -x "$AOE" ]; then
+  AOE="$(command -v aoe 2>/dev/null || true)"
+fi
+LOG="${HOME}/Library/Logs/aoe-serve-start.log"
+
+mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
+
+log() {
+  printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$1" >>"$LOG" 2>/dev/null || true
+}
+
+if [ -z "$AOE" ]; then
+  echo "aoe is not on PATH; nothing to start" >&2
+  exit 0
+fi
+
+if "$AOE" serve --status >/dev/null 2>&1; then
+  echo "aoe daemon already running"
+  exit 0
+fi
+
+if [ ! -s "$PASSPHRASE_FILE" ]; then
+  echo "passphrase file missing or empty: $PASSPHRASE_FILE" >&2
+  log "failed: passphrase file missing or empty: $PASSPHRASE_FILE"
+  exit 1
+fi
+
+# --tailnet refuses any existing :443 Serve config. Clear a stale route that
+# does not point at this daemon's port (for example a route another process or
+# a failed restart left behind).
+clear_foreign_route() {
+  command -v tailscale >/dev/null 2>&1 || return 0
+  route="$(tailscale serve status 2>/dev/null || true)"
+  case "$route" in
+    *"proxy http://127.0.0.1:$PORT"*) return 0 ;;
+    "") return 0 ;;
+  esac
+  log "clearing non-owned :443 route: $(printf '%s' "$route" | tr '\n' ' ')"
+  tailscale serve --https=443 off >>"$LOG" 2>&1 || true
+}
+
+passphrase="$(cat "$PASSPHRASE_FILE")"
+clear_foreign_route
+
+AOE_SERVE_PASSPHRASE="$passphrase" "$AOE" serve --tailnet --auth passphrase --port "$PORT" --no-open >>"$LOG" 2>&1
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  # One race-safe retry after clearing any route that appeared during start.
+  if command -v tailscale >/dev/null 2>&1; then
+    tailscale serve --https=443 off >>"$LOG" 2>&1 || true
+  fi
+  AOE_SERVE_PASSPHRASE="$passphrase" "$AOE" serve --tailnet --auth passphrase --port "$PORT" --no-open >>"$LOG" 2>&1
+  rc=$?
+fi
+
+if [ "$rc" -eq 0 ] && "$AOE" serve --status >/dev/null 2>&1; then
+  log "started tailnet passphrase daemon on port $PORT"
+  echo "aoe daemon started"
+  exit 0
+fi
+
+log "failed to start tailnet passphrase daemon (rc=$rc)"
+echo "failed to start aoe daemon; see $LOG" >&2
+exit 1
