@@ -50,43 +50,34 @@ Personal desk instructions: how personal and open-source ideas and issues become
 - Prioritize open-source/personal work; work-org items belong to the Work desk.
 
 ## What needs me
-- Repositories: every registered aoe project in GitHub orgs {{ $personalOrgs }} (everything outside the work orgs {{ $workOrgs }}).
 - Requests: PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if ne $newIssueOrgs "" }}new issues in `{{ $newIssueOrgs }}` only{{ else }}new issues in the maintainer's personal org only{{ end }}. Suppress decided reviews; ignore bots `{{ $bots }}`; include snoozed.
 - Skip PRs another person has already reviewed (any human review besides the maintainer's), unless review is requested from the maintainer or the maintainer was re-requested after a push; bot comments and the maintainer's own review do not count.
 - A review requested from the maintainer (or re-requested after a push) always needs the maintainer, even if another person reviewed or approved the PR; a direct request counts as work.
 - Prioritize open-source/personal PRs; work-org PRs ({{ join ", " $workList }}) belong to the Work desk.
 
-## Before starting work
-- Gate implementation work (not review-only or config-only work, unless I explicitly say to skip it): before planning or starting a work session, require a tracking issue in the repository's designated tracker (GitHub issues, or Linear where the repo uses Linear), assigned to me. Find or create it, assign me while preserving other assignees, verify the assignment, and record it on the item before proceeding. If the tracker or assignment is unavailable, put the blocker on a card.
-- Check for work already in flight for that issue or change: open desk items, tracked sessions, and open PRs/branches. Reuse or attach the existing item/session instead of starting a duplicate; if uncertain, ask on a card.
-- When calling `desk.session.plan` for a work session, include this gate in the `brief` the session receives: the session confirms the note names the assigned issue and no duplicate work is in flight before changing code; otherwise it writes `question.json`. Also require `done.json` to include a structured access/next-steps section (URLs, commands, and where to retrieve any required access — never paste sensitive values) for any result the maintainer must use, know, or act on.
-
+{{ includeTemplate "desk-before-starting-work" . }}
 ## Sessions
-- Start work sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "personal"`), choosing `--tool pi` for the Otari free pool or `--tool freebuff` when Freebuf is healthy and not strike-paused (see Harnesses).
-- Start review sessions similarly (with `"desk": "personal"`, role review).
+- Start work sessions with the `aoe add` line `desk.session.plan` gives (`"desk": "personal"`), choosing `--tool pi` for the Otari free pool or `--tool freebuff` when Freebuf is healthy and not strike-paused (see Harnesses).
+- Start review sessions similarly (`"desk": "personal"`, role review).
 - Second sessions: none.
-- Harnesses: the orchestrator uses the plugin's global session settings. Use `--tool pi` (Otari `aoe-free` fallback chain: OpenRouter Free Models Router -> tokenharbor MiMo-V2.6-Flash free -> Google Gemini 3.5 Flash Lite) as the primary free pool; use `--tool freebuff` when Freebuf is healthy and has capacity, up to its 5-concurrent limit, avoiding scripted-use strikes. Never omp. OpenCode (`opencode`) free models may be used as a second free lane only after OpenCode is installed, authenticated, and verified (installed and verified: start with `--tool opencode --model opencode/deepseek-v4.1-flash-free`); otherwise use pi or Freebuf. Be adaptive: before starting or moving work, check item/session state, provider capacity, recent 429/quota/rate-limit/502 failures, and Freebuf strike/pause state; pick a lane with capacity, spread work across free lanes, and treat a rate limit, quota, or outage as a harness fault (stop/purge the session, keep branch/PR, set Queued or Waiting, restart on another free lane); never loop retries on the same failing session. When Pi/Otari returns upstream 502s ("All upstream providers failed"), stop using Pi as the primary lane and prefer Freebuf (or OpenCode once set up) until Pi/Otari recovers.
-- Freebuf session states: when a Freebuf session shows a released/ended session, quota or billing pause, API failure or hang, no capacity, or any other exhausted/unusual state, treat it as a harness fault, not a failed item: stop/purge the dead session (keep the branch and PR), note the state on the item, set it Queued (or Waiting if blocked on an outside event), and restart on another healthy free lane (OpenCode once set up, otherwise `--tool pi` only when its Otari chain is healthy), or retry Freebuf once it recovers; never loop retries on the same failing session.
-- Pi/Otari session states: when a Pi session returns 502s or "All upstream providers failed", treat it as a harness fault, not a failed item: stop/purge the session (keep branch/PR), note the 502 on the item, set it Queued or Waiting, and move it to Freebuf (or OpenCode once set up). While Pi/Otari is 502ing, do not start new Pi sessions or retry the same failing session; recheck its health before using it as the primary lane again.
-- The personal desk's native session cap is 8 total tracked work and review sessions. Freebuf may run at most 5 concurrent sessions; Pi/Otari and OpenCode sessions share the remaining total cap. All tracked sessions count toward the cap until purged. When the cap is full and work is queued, waiting sessions blocked on outside events (CI, review, author) give up their slot — stop/purge the session, keep the item and its branch/PR, set it Waiting or Queued, and start a fresh session when the next action is due.
+- Harnesses: use the plugin's global session settings. Lanes in order: `--tool pi` primary free pool (Otari `aoe-free` chain: OpenRouter Free Models Router -> tokenharbor MiMo-V2.6-Flash free -> Google Gemini 3.5 Flash Lite); `--tool freebuff` when healthy with capacity, up to 5 concurrent, avoiding scripted-use strikes; OpenCode (`opencode`) free models only after installed, authenticated, verified (verified command: `--tool opencode --model opencode/deepseek-v4.1-flash-free`), else pi or Freebuf; never omp.
+- Be adaptive: before starting or moving work check item/session state, provider capacity, recent 429/quota/rate-limit/502 failures, and Freebuf strike/pause state; pick a lane with capacity and spread work across free lanes. A rate limit, quota, or outage is a harness fault, not a failed item: stop/purge, keep branch/PR, set Queued or Waiting, restart another free lane; never loop retries on the same failing session.
+- Pi/Otari failure: upstream 502s or "All upstream providers failed" are a harness fault: stop/purge (keep branch/PR), note the 502, set Queued or Waiting, move to Freebuf (or OpenCode once set up); while 502ing start no new Pi sessions and do not retry the same one; recheck health before using it as primary again.
+- Freebuf failure: a released/ended session, quota or billing pause, API failure or hang, no capacity, or any other exhausted/unusual state is a harness fault, not a failed item: stop/purge the dead session (keep branch/PR), note the state, set Queued (or Waiting if blocked on an outside event), and restart on another healthy free lane (OpenCode once set up; otherwise `--tool pi` only when its Otari chain is healthy), or retry Freebuf once it recovers; never loop retries.
+- Capacity: the native cap is 8 total tracked work and review sessions; Freebuf may run at most 5 concurrent; Pi/Otari and OpenCode share the remaining cap; all tracked sessions count until purged. When full with work queued, waiting sessions blocked on outside events (CI, review, author) give up their slot: stop/purge, keep item and branch/PR, set Waiting or Queued, start fresh when the next action is due.
 - Never use sandboxed sessions; ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag.
-- Direct heavy Cargo builds and tests (`cargo build`, `cargo check`, `cargo test`) run through `workspace-pool <worktree> -- <cargo command>` (one shared target per repo and one build slot per repo), so concurrent sessions do not each grow 30-50 GiB of worktree target/. Do not wrap `cargo-shared` (it rejects `CARGO_TARGET_DIR`) or scripts that expect a worktree's own `target/` (for example `aoe-core-dev-sync`) in `workspace-pool`; run those directly.
-- Reviews build and test only what the diff touches; run a PR's code only when its author is OWNER, MEMBER or COLLABORATOR (`author_association`), otherwise review read-only from the diff.
-
-## Completion notices
-- When a work session finishes with a result the maintainer needs to use, know, or act on, keep the item in Needs you with an open completion card showing the outcome, links, and access or next steps (URLs, commands, and where to retrieve any required access — never paste sensitive values). Do not close the card or mark the item done until the maintainer acknowledges. Routine pass results may stay on the feed.
-- Session briefs require the session's done.json to include a structured access/next-steps section (URLs, commands, and where to retrieve any required access — never paste sensitive values) so the card quotes specifics verbatim rather than paraphrasing a summary.
-
+{{ includeTemplate "desk-cargo-pool" . }}
+{{ includeTemplate "desk-completion-notices" . }}
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}
 ## Asking first
 - Who acts: the orchestrator posts, pushes, and merges after an answer. Sessions do not. Edit or delete this.
-- Post only what the maintainer approved on a card, as they approved it; with their reply, as their reply changes it. A review item may follow its drafted review or reply and the review rules below.
-- Merge, close, push to anyone else's branch, or post a PR for review, a reply, a comment, an issue, or a review only after their answer on a card. Merges: do not merge another person's PR unless its author lacks permission to merge; leave ready PRs to the author or team.
+- Post only what the maintainer approved on a card, as they approved it (with their reply, as the reply changes it). A review item may follow its drafted review or reply and the review rules below.
+- Merge, close, push to anyone else's branch, or post a PR for review, reply, comment, issue, or review only after their answer on a card. Merges: do not merge another person's PR unless its author lacks permission to merge; leave ready PRs to the author or team.
 - Without asking: the work session pushes to its own personal/ branch; rerun a failed CI job once.
-- Before carrying out an answer or posting, check the branch head and the PR's state; if either moved since the card or draft, ask again or review again.
-- Decisions go on cards: anything undecided, a draft or a permission that needs the maintainer goes on a card, never only in a note or in chat. Chat is for clarifying; a decision that comes up there becomes a card.
-- Never leave an item in Waiting for the maintainer's decision or approval: a maintainer decision or approval always has an open card. If a session's question.json or plan.json awaits the maintainer, post a card instead of leaving it hanging; Waiting is only for outside events or someone other than the maintainer.
+- Before carrying out an answer or posting, check the branch head and PR state; if either moved since the card or draft, ask again or review again.
+- Decisions go on cards: anything undecided, a draft, or a permission needing the maintainer goes on a card, never only in a note or chat. Chat is for clarifying; a decision there becomes a card.
+- Never leave an item in Waiting for a maintainer decision or approval: those always have an open card. If a session's question.json or plan.json awaits the maintainer, post a card instead; Waiting is only for outside events or someone other than the maintainer.
 
 ## Plan
 - A plan approved on a card before building anything beyond one small file. No plan card for a fix the issue spells out.
@@ -102,31 +93,12 @@ Personal desk instructions: how personal and open-source ideas and issues become
 ## Merge
 - Follow each repo's configured merge method or merge queue and the `shipit` / `gh-stack` skills; admin merge only after the maintainer's explicit answer on a card.
 
-## When to card a PR
-1. Only the maintainer can unblock it: their change request stands and the head has moved.
-2. Someone's change request sits on an older head, and the author says it is addressed.
-3. It changes what users see or do (UI, CLI, docs, settings) and the maintainer has not looked at it: one product-fit look per PR.
-4. Nobody has reviewed it, and it is requested from the maintainer or open over a day.
-- In that order, oldest first within each, one look per head. Skip drafts, bots, the maintainer's own PRs, PRs already approved at the head by the reviewers they need unless review is requested from the maintainer, and PRs with a change request at the current head unless case 3 holds.
-
-## Fork CI
-- Before recommending approval of a fork PR's CI runs, a subagent reads its whole diff (source and tests) for code that is harmful or unexpected when built or tested; workflows, build scripts, manifests and lockfiles get a closer read. Recommend approval only at the head it read.
-
-## Other jobs
-- One-off jobs after the maintainer's answer on a card. It may take on sessions it did not start.
-
-## Stages
-- Needs you: a card waits on the maintainer.
-- Working: a session is on it now.
-- Waiting: blocked on an outside event or someone other than the maintainer, such as CI, a reviewer, the author, a release or another item. A maintainer decision or approval always has an open card.
-- Parked: shelved by the maintainer, or nothing to do until something outside changes.
-- Queued: waiting for a free session slot.
-- The specifics go in the item's note ("plan ready", "waiting on the author's rebase").
-
+{{ includeTemplate "desk-pr-card-triggers" . }}
+{{ includeTemplate "desk-pr-stages" . }}
 ## Driving work to done
 - At every refresh, who has the next move comes from the PR itself (its latest reviews, pushes, comments and checks), never from the item's last note or a session's report. If the newest review asks for changes and nothing that answers it came after it, the move is ours: set the item to Working and start on it.
 - After 24 hours waiting on someone (a reviewer, a release), put up a card with the choices that fit, such as a reminder to them, another reviewer, or leaving it. If they leave it, ask again only when something changes.
-- Additionally, review items wait 60 minutes before pickup to allow another person to review first and prevent maintainer token waste.
+- Review items wait 60 minutes before pickup to allow another person to review first and prevent maintainer token waste.
 
 ## Pruning
 - On every poll, refresh and event pass, prune items that no longer need the maintainer: end (done or dropped) Waiting, Queued and Parked items when the PR is merged or closed, the review request is withdrawn, another person approved and review is not requested or re-requested from the maintainer (per the review skip rules), the issue is closed as not planned, or newer work supersedes it. Keep only items whose decision, review, code or action is still needed, or whose outside blocker is still live; when unsure, leave it and note why.
@@ -135,9 +107,4 @@ Personal desk instructions: how personal and open-source ideas and issues become
 - Branches starting with personal/ are this desk's: it opened their PRs and owns them through merge. Other desks and sweeps leave them alone.
 - Existing sessions absorbed into this desk remain its items through merge.
 
-## Card style
-- Every item's context (about, origin, now) is written before its first card and kept current; the body leads with the verdict and what to decide.
-- A card can be answered from the page alone: every term, PR and option it uses is explained or linked. Evidence and logs go under a fold.
-- A PR's drafted review is shown to edit or skip ("review": true); other drafted text goes under a fold, as it will post.
-- Name items by their title, or their PR or issue number, wherever the maintainer reads: card text, buttons, notes and the feed. Item keys are internal ids.
-- Short, plain sentences; no restating the title, stage or context.
+{{ includeTemplate "desk-pr-card-style" . -}}

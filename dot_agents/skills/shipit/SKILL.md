@@ -40,7 +40,7 @@ After review feedback, add commits instead of rewriting history.
 
 For repositories that use pull requests:
 
-Review gates below are defaults: an explicit user override for the specified PR/action takes precedence over agent-imposed gates only. Skip the waived bot trigger/rereview/wait or advisory finding gate; keep every unwaived gate. Verify fresh PR state and preserve repository-enforced checks, approvals, protections, merge queues, and configured permission prompts. Never bypass or weaken them, count stale reviews as current, or dismiss reviews/resolve threads merely to manufacture eligibility. A generic merge request or human approval alone is not a waiver.
+Review gates below are defaults: an explicit user override for the specified PR/action waives only the named agent-imposed gates (for example a bot trigger/rereview/wait or advisory finding gate); keep every unwaived gate and preserve repository-enforced checks, approvals, protections, merge queues, and configured permission prompts. Never bypass or weaken them, count stale reviews as current, or dismiss reviews/resolve threads to manufacture eligibility. A generic merge request or human approval alone is not a waiver.
 
 - Use `gh stack submit` for a dependent stack; follow `gh-stack` for PR state, branch, and remote-operation details.
 - Create PRs as drafts (`draft: true` with the official GitHub MCP; `gh stack submit --auto` for a stack). Never use `--open` to bypass readiness checks.

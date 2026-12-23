@@ -1,0 +1,3 @@
+## Completion notices
+- When a work session finishes with a result the maintainer needs to use, know, or act on, keep the item in Needs you with an open completion card showing the outcome, links, and access or next steps (URLs, commands, and where to retrieve any required access — never paste sensitive values). Do not close the card or mark the item done until the maintainer acknowledges. Routine pass results may stay on the feed.
+- Session briefs require the session's done.json to include a structured access/next-steps section (URLs, commands, and where to retrieve any required access — never paste sensitive values) so the card quotes specifics verbatim rather than paraphrasing a summary.

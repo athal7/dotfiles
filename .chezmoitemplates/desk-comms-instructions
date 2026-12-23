@@ -28,12 +28,9 @@ Comms desk instructions: how email, Slack, Zoom meeting assets and meetings beco
 - Start comms sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "comms"`, role work), passing a registered project path from `desk.state`. Ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag. Use aoe and project defaults unless the maintainer says otherwise.
 - When you start or plan a session, its first message tells it what these instructions say about who acts, quoting this line: the orchestrator sends or changes calendars only after the maintainer's answer on a card; sessions never send, post, or change calendars.
 - Sessions write `question.json` (urgent), `done.json`, and optional `posted.json`. Read each file and write the card it calls for with `"session"` set so the answer reaches it; its progress goes on the feed.
-- The session brief covers candidate triage, meeting prep briefs, and deck builds. Do not ask a session to send email/Slack or change calendars; ask the maintainer first, then act only as approved. Also require `done.json` to include a structured access/next-steps section (URLs, commands, and where to retrieve any required access — never paste sensitive values) for any result the maintainer must use, know, or act on.
+- The session brief covers candidate triage, meeting prep briefs, and deck builds. Do not ask a session to send email/Slack or change calendars; ask the maintainer first, then act only as approved.
 
-## Completion notices
-- When a work session finishes with a result the maintainer needs to use, know, or act on, keep the item in Needs you with an open completion card showing the outcome, links, and access or next steps (URLs, commands, and where to retrieve any required access — never paste sensitive values). Do not close the card or mark the item done until the maintainer acknowledges. Routine pass results may stay on the feed.
-- Session briefs require the session's done.json to include a structured access/next-steps section (URLs, commands, and where to retrieve any required access — never paste sensitive values) so the card quotes specifics verbatim rather than paraphrasing a summary.
-
+{{ includeTemplate "desk-completion-notices" . }}
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}
 ## Asking first

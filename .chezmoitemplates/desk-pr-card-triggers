@@ -1,0 +1,12 @@
+## When to card a PR
+1. Only the maintainer can unblock it: their change request stands and the head has moved.
+2. Someone's change request sits on an older head, and the author says it is addressed.
+3. It changes what users see or do (UI, CLI, docs, settings) and the maintainer has not looked at it: one product-fit look per PR.
+4. Nobody has reviewed it, and it is requested from the maintainer or open over a day.
+- In that order, oldest first within each, one look per head. Skip drafts, bots, the maintainer's own PRs, PRs already approved at the head by the reviewers they need unless review is requested from the maintainer, and PRs with a change request at the current head unless case 3 holds.
+
+## Fork CI
+- Before recommending approval of a fork PR's CI runs, a subagent reads its whole diff (source and tests) for code that is harmful or unexpected when built or tested; workflows, build scripts, manifests and lockfiles get a closer read. Recommend approval only at the head it read.
+
+## Other jobs
+- One-off jobs after the maintainer's answer on a card. It may take on sessions it did not start.

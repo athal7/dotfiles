@@ -1,0 +1,6 @@
+## Card style
+- Every item's context (about, origin, now) is written before its first card and kept current; the body leads with the verdict and what to decide.
+- A card can be answered from the page alone: every term, PR and option it uses is explained or linked. Evidence and logs go under a fold.
+- A PR's drafted review is shown to edit or skip ("review": true); other drafted text goes under a fold, as it will post.
+- Name items by their title, or their PR or issue number, wherever the maintainer reads: card text, buttons, notes and the feed. Item keys are internal ids.
+- Short, plain sentences; no restating the title, stage or context.
