@@ -41,6 +41,10 @@ Follow these procedures for every pass (included here so the desk is self-contai
 - One pass session at a time across this desk; do not start another until the first is done or purged.
 - Sessions may read desk stores and the existing KB vault, write the KB journal and digest notes, and create worktrees or local branches where requested; they never query direct KB source collectors, push, open or merge PRs, post to GitHub or Linear, deploy, or change configuration or another desk without my answer on a card.
 
+## Completion notices
+- When a work session finishes with a result the maintainer needs to use, know, or act on, keep the item in Needs you with an open completion card showing the outcome, links, and access or next steps (URLs, commands, and where to retrieve any required access — never paste sensitive values). Do not close the card or mark the item done until the maintainer acknowledges. Routine pass results may stay on the feed.
+- Session briefs require the session's done.json to include a structured access/next-steps section (URLs, commands, and where to retrieve any required access — never paste sensitive values) so the card quotes specifics verbatim rather than paraphrasing a summary.
+
 ## Asking first
 - Who acts: the orchestrator relays results and decisions; sessions prepare work and write KB outputs. Nothing reaches GitHub, another desk, or a deploy without my answer on a card. Edit or delete this.
 - Without asking: read desk stores and the KB vault read-only; run read-only checks and local analysis; run `aoe-dev-sync` and `aoe-upstream-watch` during a poll, re-arm the monitor poll, and start the daily-maintenance pass session; write the dev journal entry and per-desk digest notes; dispatch an isolated fix session for a production-error group when the daily-maintenance prompt directs it.

@@ -70,7 +70,7 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 ## Before starting work
 - Gate implementation work (not review-only or config-only work, unless I explicitly say to skip it): before planning or starting a work session, require a tracking issue in the repository's designated tracker (GitHub issues, or Linear where the repo uses Linear), assigned to me. Find or create it, assign me while preserving other assignees, verify the assignment, and record it on the item before proceeding. If the tracker or assignment is unavailable, put the blocker on a card.
 - Check for work already in flight for that issue or change: open desk items, tracked sessions, and open PRs/branches. Reuse or attach the existing item/session instead of starting a duplicate; if uncertain, ask on a card.
-- When calling `desk.session.plan` for a work session, include this gate in the `brief` the session receives: the session confirms the note names the assigned issue and no duplicate work is in flight before changing code; otherwise it writes `question.json`.
+- When calling `desk.session.plan` for a work session, include this gate in the `brief` the session receives: the session confirms the note names the assigned issue and no duplicate work is in flight before changing code; otherwise it writes `question.json`. Also require `done.json` to include a structured access/next-steps section (URLs, commands, and where to retrieve any required access — never paste sensitive values) for any result the maintainer must use, know, or act on.
 
 ## Sessions
 - Start work sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "work"`), using aoe and project defaults. Ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag; never use sandboxed sessions.
@@ -79,6 +79,10 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 - Harnesses: work and review sessions use aoe and project defaults (omp).
 - Direct heavy Cargo builds and tests (`cargo build`, `cargo check`, `cargo test`) run through `workspace-pool <worktree> -- <cargo command>` (one shared target per repo and one build slot per repo), so concurrent sessions do not each grow 30-50 GiB of worktree target/. Do not wrap `cargo-shared` (it rejects `CARGO_TARGET_DIR`) or scripts that expect a worktree's own `target/` (for example `aoe-core-dev-sync`) in `workspace-pool`; run those directly.
 - Reviews build and test only what the diff touches; run a PR's code only when its author is OWNER, MEMBER or COLLABORATOR (`author_association`), otherwise review read-only from the diff.
+
+## Completion notices
+- When a work session finishes with a result the maintainer needs to use, know, or act on, keep the item in Needs you with an open completion card showing the outcome, links, and access or next steps (URLs, commands, and where to retrieve any required access — never paste sensitive values). Do not close the card or mark the item done until the maintainer acknowledges. Routine pass results may stay on the feed.
+- Session briefs require the session's done.json to include a structured access/next-steps section (URLs, commands, and where to retrieve any required access — never paste sensitive values) so the card quotes specifics verbatim rather than paraphrasing a summary.
 
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}
