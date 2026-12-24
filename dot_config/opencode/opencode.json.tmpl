@@ -1,0 +1,14 @@
+{{- /*
+OpenCode's global config (`opencode.json` under the config dir) declares MCP
+servers under `mcp.servers`. Reuse the shared registry for the Firefox MCP
+server so the command stays defined once in mcp.yaml. Only stdio entries are
+emitted: OpenCode has no OMP-style apply-time credential/URL expansion for the
+remote connectors.
+*/ -}}
+{{- $servers := dict -}}
+{{- range $server := .mcp_servers -}}
+{{-   if and (eq $server.name "firefox-devtools") (eq $server.transport "local") -}}
+{{-     $_ := set $servers $server.name (dict "type" "local" "command" $server.command) -}}
+{{-   end -}}
+{{- end -}}
+{{ dict "mcp" (dict "servers" $servers) | toJson }}

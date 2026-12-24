@@ -1,0 +1,17 @@
+{{- /*
+Pi reads MCP servers from ~/.pi/agent/mcp.json (its own agent dir). Reuse the
+shared registry so the Firefox MCP server stays defined once in mcp.yaml.
+Only stdio entries with a literal command are emitted: pi has no OMP-style
+apply-time credential/URL expansion for the remote connectors.
+*/ -}}
+{{- $servers := dict -}}
+{{- range $server := .mcp_servers -}}
+{{-   if and (eq $server.name "firefox-devtools") (eq $server.transport "local") -}}
+{{-     $entry := dict "command" (first $server.command) -}}
+{{-     if gt (len (rest $server.command)) 0 -}}
+{{-       $_ := set $entry "args" (rest $server.command) -}}
+{{-     end -}}
+{{-     $_ := set $servers $server.name $entry -}}
+{{-   end -}}
+{{- end -}}
+{{ dict "mcpServers" $servers | toJson }}

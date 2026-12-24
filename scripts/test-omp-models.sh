@@ -25,6 +25,8 @@ AOE="$WORK/aoe.toml"
 ZSHENV="$WORK/zshenv"
 PI_SETTINGS="$WORK/pi-settings.json"
 PI_MODELS="$WORK/pi-models.json"
+PI_MCP="$WORK/pi-mcp.json"
+OPENCODE="$WORK/opencode.json"
 AGENT_DIR="$WORK/agent"
 BIN="$WORK/bin"
 mkdir -p "$BIN"
@@ -54,6 +56,8 @@ chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.zshenv" > "$ZSH
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.pi/agent/settings.json" > "$PI_SETTINGS"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.pi/agent/models.json" > "$PI_MODELS"
 PATH="$BIN:$PATH" chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/omp/agent/mcp.json" > "$MCP"
+chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.pi/agent/mcp.json" > "$PI_MCP"
+chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/opencode/opencode.json" > "$OPENCODE"
 PLUGIN_INSTALL="$WORK/plugins-aoe.sh"
 chezmoi execute-template -S "$REPO_ROOT" --override-data-file "$DATA" --file "$REPO_ROOT/.chezmoiscripts/run_onchange_after_plugins-aoe.sh.tmpl" > "$PLUGIN_INSTALL"
 chezmoi execute-template -S "$REPO_ROOT" --override-data-file "$DATA" --file "$REPO_ROOT/.chezmoiexternal.toml.tmpl" > "$EXTERNAL"
@@ -108,6 +112,8 @@ check "links the OMP extension the paired AoE plugin ships" "$(grep -Fxc "plugin
 PATH="$MOCK_BIN:$PATH" HOME="$MOCK_HOME" OMP_LOG="$OMP_LOG" bash "$PLUGIN_INSTALL"
 check "relinks the OMP extension on every sync, not just the first" "$(grep -Fxc "plugin install $MOCK_HOME/.config/agent-of-empires/plugins/agent-of-empires.omp/omp-extension" "$OMP_LOG")" 1
 check "omits the retired CQ MCP server" "$(jq '.mcpServers | has("cq")' "$MCP")" false
+check "renders the Firefox MCP server for Pi from mcp.yaml" "$(jq -r '.mcpServers["firefox-devtools"].command' "$PI_MCP")" "firefox-mcp-broker"
+check "renders the Firefox MCP server for OpenCode from mcp.yaml" "$(jq -c '.mcp.servers["firefox-devtools"].command' "$OPENCODE")" '["firefox-mcp-broker"]'
 check "renders the Spacelift MCP URL at apply time" "$(jq -r '.mcpServers.spacelift.url' "$MCP")" "https://spacelift.example.test/mcp"
 runlayer_mcp_urls=(
   "bigquery https://bigquery.example.test/mcp"
