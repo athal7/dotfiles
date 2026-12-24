@@ -33,6 +33,7 @@ packages:
     - name: athal7/tap/git-worktree-sync
     - name: athal7/tap/launchd-yaml
     - name: athal7/tap/kb
+    - name: athal7/tap/omp-stats-menubar
     - name: git-spice
     - name: jc
     - name: jq

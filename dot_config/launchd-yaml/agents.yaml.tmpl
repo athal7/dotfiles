@@ -42,6 +42,22 @@ launchagents:
       PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
 {{ template "omp-launchd-env" . }}
 
+  omp-stats-menubar:
+    Label: com.$USER.omp-stats-menubar
+    # `open` launches the app in the Aqua session; the app bundle lives under
+    # Homebrew's stable opt prefix so upgrades keep this path valid.
+    ProgramArguments:
+      - /usr/bin/open
+      - -a
+      - /opt/homebrew/opt/omp-stats-menubar/OmpStatsMenubar.app
+    RunAtLoad: true
+    LimitLoadToSessionType: Aqua
+    StandardOutPath: $HOME/Library/Logs/omp-stats-menubar.log
+    StandardErrorPath: $HOME/Library/Logs/omp-stats-menubar.error.log
+    EnvironmentVariables:
+      PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin
+      HOME: $HOME
+
 
 
   # The weekday maintenance run is a scheduled session in the AoE cron plugin
