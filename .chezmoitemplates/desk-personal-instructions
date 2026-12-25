@@ -61,6 +61,10 @@ Personal desk instructions: how personal and open-source ideas and issues become
 - Pick up on my own: issues assigned to me.
 - Prioritize open-source/personal work; work-org items belong to the Work desk.
 
+## Polling
+- The 15-min Personal work-source poll uses only Personal sources: repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and App Store Connect. Never poll Work or AoE org repositories.
+- Review-request scans, PR searches, review watches and polls are limited to repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org. Never create items or cards for PRs or review requests in {{ $workOrgs }} (Work desk) or `agent-of-empires` or `CodebuffAI` (AoE desk); those belong to Work/AoE.
+
 ## What needs me
 - Requests: PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if ne $newIssueOrgs "" }}new issues in `{{ $newIssueOrgs }}` only{{ else }}new issues in the maintainer's personal org only{{ end }}. Suppress decided reviews; ignore bots `{{ $bots }}`; include snoozed.
 - Skip PRs another person has already reviewed (any human review besides the maintainer's), unless review is requested from the maintainer or the maintainer was re-requested after a push; bot comments and the maintainer's own review do not count.
