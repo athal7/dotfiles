@@ -60,8 +60,8 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 - Prioritize AoE work; work-org items belong to the Work desk, and Personal-desk items ({{ if ne $personalOrgs "" }}{{ $personalOrgs }} and ASC{{ else }}Personal orgs and ASC{{ end }}) belong to the Personal desk.
 
 ## Polling
-- Keep one `AoE work-source poll (15 min)` item with `due` `{what, at}` armed 15 minutes ahead, staggered about 5 minutes after Personal's own poll (Personal keeps its p93 poll for {{ if ne $personalOrgs "" }}{{ $personalOrgs }} and ASC{{ else }}its own orgs and ASC{{ end }}; do not poll those here).
-- On each wake, poll only AoE's own sources (its GitHub orgs, PR watches, assigned issues, item state), surface stalled, failed or contradictory needs on a card, and re-arm `due` 15 minutes ahead. Do not start sessions just for a poll; hooks are the future replacement.
+- Keep one `AoE work-source poll (30 min)` item with `due `{what, at}` armed 30 minutes ahead, staggered about 5 minutes after Personal's own poll (Personal keeps its p93 poll for {{ if ne $personalOrgs "" }}{{ $personalOrgs }} and ASC{{ else }}its own orgs and ASC{{ end }}; do not poll those here).
+- On each wake, poll only AoE's own sources (its GitHub orgs, PR watches, assigned issues, item state), surface stalled, failed or contradictory needs on a card, and re-arm `due` 30 minutes ahead. Do not start sessions just for a poll; hooks are the future replacement.
 
 ## What needs me
 - Requests: PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if ne $aoeOrgs "" }}new issues in {{ $aoeOrgs }} only{{ else }}new issues in the AoE orgs only{{ end }}. Suppress decided reviews; ignore bots `{{ $bots }}`; include snoozed.

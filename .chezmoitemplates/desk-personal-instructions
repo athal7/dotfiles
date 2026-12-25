@@ -73,7 +73,7 @@ Personal desk instructions: how personal and open-source ideas and issues become
 - Prioritize open-source/personal work; work-org items belong to the Work desk.
 
 ## Polling
-- The 15-min Personal work-source poll uses only Personal sources: repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and App Store Connect. Never poll Work ({{ $workOrgs }}) or AoE ({{ $aoeOrgs }}) org repositories.
+- The 30-min Personal work-source poll uses only Personal sources: repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and App Store Connect. Never poll Work ({{ $workOrgs }}) or AoE ({{ $aoeOrgs }}) org repositories.
 - Review-request scans, PR searches, review watches and polls are limited to repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org. Never create items or cards for PRs or review requests in {{ $workOrgs }} (Work desk) or {{ $aoeOrgs }} (AoE desk); those belong to Work/AoE.
 
 ## What needs me
