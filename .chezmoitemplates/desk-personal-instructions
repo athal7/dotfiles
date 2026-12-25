@@ -24,14 +24,19 @@
 {{- if eq $bots "" -}}
 {{-   $bots = "chatgpt-codex-connector, codecov, coderabbitai, copilot-pull-request-reviewer, github-code-quality, tessl-reviewer" -}}
 {{- end -}}
+{{- $aoeList := list -}}
 {{- $workList := list -}}
 {{- $personalList := list -}}
 {{- $issueList := list -}}
 {{- range $name, $o := (index . "orgs" | default dict) -}}
 {{-   $desks := dig "desks" (list) $o -}}
 {{-   $explicit := and (kindIs "slice" $desks) (gt (len $desks) 0) -}}
+{{-   $isAoe := and $explicit (has "aoe" $desks) -}}
 {{-   $isWork := or (and $explicit (has "work" $desks)) (and (not $explicit) (eq (dig "attention" "" $o) "Work")) -}}
 {{-   $isPersonal := or (and $explicit (has "personal" $desks)) (and (not $explicit) (ne (dig "attention" "" $o) "Work")) -}}
+{{-   if $isAoe -}}
+{{-     $aoeList = append $aoeList (printf "`%s`" $name) -}}
+{{-   end -}}
 {{-   if $isWork -}}
 {{-     $workList = append $workList (printf "`%s`" $name) -}}
 {{-     if dig "issues" "" $o }}{{ $issueList = append $issueList (printf "`%s`" $name) }}{{ end -}}
@@ -45,6 +50,12 @@
 {{-   $workOrgs = printf "%s and %s" (index $workList 0) (index $workList 1) -}}
 {{- else -}}
 {{-   $workOrgs = join ", " $workList -}}
+{{- end -}}
+{{- $aoeOrgs := "" -}}
+{{- if eq (len $aoeList) 2 -}}
+{{-   $aoeOrgs = printf "%s and %s" (index $aoeList 0) (index $aoeList 1) -}}
+{{- else -}}
+{{-   $aoeOrgs = join ", " $aoeList -}}
 {{- end -}}
 {{- $personalOrgs := join ", " $personalList -}}
 Personal desk instructions: how personal and open-source ideas and issues become merged PRs here, and which personal PRs and issues need me.
@@ -62,8 +73,8 @@ Personal desk instructions: how personal and open-source ideas and issues become
 - Prioritize open-source/personal work; work-org items belong to the Work desk.
 
 ## Polling
-- The 15-min Personal work-source poll uses only Personal sources: repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and App Store Connect. Never poll Work or AoE org repositories.
-- Review-request scans, PR searches, review watches and polls are limited to repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org. Never create items or cards for PRs or review requests in {{ $workOrgs }} (Work desk) or `agent-of-empires` or `CodebuffAI` (AoE desk); those belong to Work/AoE.
+- The 15-min Personal work-source poll uses only Personal sources: repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and App Store Connect. Never poll Work ({{ $workOrgs }}) or AoE ({{ $aoeOrgs }}) org repositories.
+- Review-request scans, PR searches, review watches and polls are limited to repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org. Never create items or cards for PRs or review requests in {{ $workOrgs }} (Work desk) or {{ $aoeOrgs }} (AoE desk); those belong to Work/AoE.
 
 ## What needs me
 - Requests: PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if ne $newIssueOrgs "" }}new issues in `{{ $newIssueOrgs }}` only{{ else }}new issues in the maintainer's personal org only{{ end }}. Suppress decided reviews; ignore bots `{{ $bots }}`; include snoozed.
