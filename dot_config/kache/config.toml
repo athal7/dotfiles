@@ -1,0 +1,11 @@
+# Default user daemon configuration (separate from aoe.toml, which cargo-shared
+# selects for its receipt-aware store). Kache's size budget counts only the
+# store's own blobs; target directories that still hold cloned outputs count
+# outside it until they are removed, so keep target growth trimmed.
+[cache]
+# Mirror workspace-cleanup's stale-target threshold hourly instead of waiting
+# for the daily run.
+auto_clean_idle_targets_days = 2
+# Frequent test runs accumulate old test binaries in active worktree targets.
+# Keep the two most recent builds of each executable.
+auto_clean_superseded_executables = 2
