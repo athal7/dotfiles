@@ -1,7 +1,2 @@
 ## Stages
-- Needs you: a card waits on the maintainer.
-- Working: a session is on it now.
-- Waiting: blocked on an outside event or someone other than the maintainer, such as CI, a reviewer, the author, a release or another item. A maintainer decision or approval always has an open card.
-- Parked: shelved by the maintainer, or nothing to do until something outside changes.
-- Queued: waiting for a free session slot.
-- The specifics go in the item's note ("plan ready", "waiting on the author's rebase").
+- Waiting is for outside events or someone other than the maintainer; a maintainer decision or approval always has an open card. Parked is for shelved or externally blocked items. Put the specifics in the item's note ("plan ready", "waiting on the author's rebase").

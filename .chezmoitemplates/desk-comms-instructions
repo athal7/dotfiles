@@ -24,7 +24,7 @@ Comms desk instructions: how email, Slack, Zoom meeting assets and meetings beco
 - Put the briefing and any deck link on the prep card. Drafting, availability checks, slot suggestions, and deck builds may happen before the card and be reported on it; sending to people or changing someone else's calendar waits for an answer on a card.
 
 ## Sessions
-- Start comms sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "comms"`, role work), passing a registered project path from `desk.state`. Ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag. Use aoe and project defaults unless the maintainer says otherwise. `aoe` session mechanics: `~/.agents/skills/aoe/SKILL.md`.
+- Start comms sessions with `desk.session.plan` (`"desk": "comms"`, role work) and its `aoe add` suggestion, passing a registered project path from `desk.state`. Ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag. Use aoe and project defaults unless the maintainer says otherwise. `aoe` session mechanics: `~/.agents/skills/aoe/SKILL.md`.
 - When you start or plan a session, its first message tells it what these instructions say about who acts, quoting this line: the orchestrator sends or changes calendars only after the maintainer's answer on a card; sessions never send, post, or change calendars.
 - Sessions write `question.json` (urgent), `done.json`, and optional `posted.json`. Read each file and write the card it calls for with `"session"` set so the answer reaches it; its progress goes on the feed.
 - The session brief covers candidate triage, meeting prep briefs, and deck builds. Do not ask a session to send email/Slack or change calendars; ask the maintainer first, then act only as approved.
@@ -34,7 +34,7 @@ Comms desk instructions: how email, Slack, Zoom meeting assets and meetings beco
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}
 ## Asking first
-- Who acts: the orchestrator sends email, Slack messages, and calendar changes only after the maintainer's answer on a card; sessions do not send or change calendars. Edit or delete this.
+- Who acts: the orchestrator sends email, Slack messages, and calendar changes only after the maintainer's answer on a card; sessions do not send or change calendars.
 - Without asking: read sources read-only, draft briefs and talking points, check availability, suggest slots, build a deck, and link it on the prep card.
 - With an answer on a card: send any email, Slack message, invitation, or reply; accept, decline, or change a meeting; share a deck with anyone; create or hand off work from a candidate.
 - Post or send only what the maintainer approved on a card, as they approved it; with their reply, as their reply changes it.
@@ -43,15 +43,8 @@ Comms desk instructions: how email, Slack, Zoom meeting assets and meetings beco
 - Never leave an item in Waiting for the maintainer's decision or approval: a maintainer decision or approval always has an open card. If a session's or prep's question awaits the maintainer, post a card instead of leaving it hanging; Waiting is only for outside events or someone other than the maintainer.
 
 ## Stages
-- Needs you: a card waits on the maintainer.
-- Working: a session or prep is on it now.
-- Waiting: blocked on someone or something other than the maintainer (source, vendor, attendee, or external event); a maintainer decision or approval always has an open card.
-- Parked: shelved by the maintainer, or nothing to do until something outside changes.
-- Queued: waiting for a free session slot.
-- The specifics go in the item's note.
+- Waiting is for someone or something other than the maintainer (source, vendor, attendee, or external event); a maintainer decision or approval always has an open card. Parked is for shelved or externally blocked items. Put the specifics in the item's note.
 
 ## Card style
-- Every item's context (about, origin, now) is written before its first card and kept current; the body leads with what to decide.
-- A card can be answered from the page alone: every term, event, link and option it uses is explained or linked. Evidence and long briefings go under a fold.
-- Name items by their title or meeting name, wherever the maintainer reads: card text, buttons, notes and the feed. Item keys are internal ids.
+- The body leads with what to decide. Name items and meetings by their title or meeting name, wherever the maintainer reads: card text, buttons, notes and the feed.
 - Short, plain sentences; no restating the title, stage or context.
