@@ -1,0 +1,55 @@
+{{- $ctx := .ctx -}}
+{{- $desk := .desk -}}
+{{- $liveCfgPath := joinPath $ctx.chezmoi.homeDir ".config/agent-of-empires/config.toml" -}}
+{{- $liveCfg := dict -}}
+{{- if stat $liveCfgPath -}}
+{{-   $liveCfg = include $liveCfgPath | fromToml -}}
+{{- end -}}
+{{- $ghSettings := dig "plugins" "agent-of-empires.github" "settings" (dict) $liveCfg -}}
+{{- $newIssueOrgs := dig "suggestion_new_issue_organizations" "" $ghSettings | toString | trim -}}
+{{- $bots := dig "ignored_commenters" "" $ghSettings | toString | trim -}}
+{{- if eq $bots "" -}}
+{{-   $bots = "chatgpt-codex-connector, codecov, coderabbitai, copilot-pull-request-reviewer, github-code-quality, tessl-reviewer" -}}
+{{- end -}}
+{{- $remNames := list -}}
+{{- range $listId, $reminder := (dig "reminders" (dict) $ctx) -}}
+{{-   $desks := dig "desks" (list) $reminder -}}
+{{-   if and (kindIs "slice" $desks) (has $desk $desks) -}}
+{{-     $remName := dig "name" "" $reminder | toString | trim -}}
+{{-     if ne $remName "" }}{{ $remNames = append $remNames (printf "`%s`" $remName) }}{{ end -}}
+{{-   end -}}
+{{- end -}}
+{{- $aoeList := list -}}
+{{- $workList := list -}}
+{{- $personalList := list -}}
+{{- $issueList := list -}}
+{{- range $name, $o := (index $ctx "orgs" | default dict) -}}
+{{-   $desks := dig "desks" (list) $o -}}
+{{-   $explicit := and (kindIs "slice" $desks) (gt (len $desks) 0) -}}
+{{-   $isAoe := and $explicit (has "aoe" $desks) -}}
+{{-   $isWork := or (and $explicit (has "work" $desks)) (and (not $explicit) (eq (dig "attention" "" $o) "Work")) -}}
+{{-   $isPersonal := or (and $explicit (has "personal" $desks)) (and (not $explicit) (ne (dig "attention" "" $o) "Work")) -}}
+{{-   if $isAoe -}}
+{{-     $aoeList = append $aoeList (printf "`%s`" $name) -}}
+{{-   end -}}
+{{-   if $isWork -}}
+{{-     $workList = append $workList (printf "`%s`" $name) -}}
+{{-     if dig "issues" "" $o }}{{ $issueList = append $issueList (printf "`%s`" $name) }}{{ end -}}
+{{-   end -}}
+{{-   if $isPersonal -}}
+{{-     $personalList = append $personalList (printf "`%s`" $name) -}}
+{{-   end -}}
+{{- end -}}
+{{- $workOrgs := join ", " $workList -}}
+{{- if eq (len $workList) 2 -}}
+{{-   $workOrgs = printf "%s and %s" (index $workList 0) (index $workList 1) -}}
+{{- end -}}
+{{- $aoeOrgs := join ", " $aoeList -}}
+{{- if eq (len $aoeList) 2 -}}
+{{-   $aoeOrgs = printf "%s and %s" (index $aoeList 0) (index $aoeList 1) -}}
+{{- end -}}
+{{- $personalOrgs := join ", " $personalList -}}
+{{- if eq $desk "work" -}}
+{{-   $personalOrgs = join ", " (reverse $personalList) -}}
+{{- end -}}
+{{- dict "bots" $bots "remNames" $remNames "newIssueOrgs" $newIssueOrgs "workList" $workList "aoeList" $aoeList "personalList" $personalList "workOrgs" $workOrgs "aoeOrgs" $aoeOrgs "personalOrgs" $personalOrgs "workIssueOrgs" (join ", " $issueList) | toJson -}}

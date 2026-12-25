@@ -1,0 +1,6 @@
+## Driving work to done
+- At every refresh, who has the next move comes from the PR itself (its latest reviews, pushes, comments and checks), never from the item's last note or a session's report. If the newest review asks for changes and nothing that answers it came after it, the move is ours: set the item to Working and start on it.
+- After 24 hours waiting on someone (a reviewer, a release), put up a card with the choices that fit, such as a reminder to them, another reviewer, or leaving it. If they leave it, ask again only when something changes.
+{{- if ne .desk "work" }}
+- Review items wait 60 minutes before pickup to allow another person to review first and prevent maintainer token waste.
+{{- end }}

@@ -1,0 +1,15 @@
+## Plan
+- A plan approved on a card before building anything beyond one small file. No plan card for a fix the issue spells out.
+
+## Demo
+- UI changes need a recording: the session runs the real app{{ if ne .desk "work" }} (for agent-of-empires, a real `aoe serve`){{ end }}, drives it in Chromium and attaches an MP4 to the PR; the page shows a poster frame or screenshots and links the recording.
+- Put the recording or screenshots on the PR approval card itself (card `media` from the session's demo.json). A UI-change approval card without visuals is incomplete; do not ask to open the PR until the media is attached.
+
+## Posting
+- Follow the maintainer's existing agent instructions and skills (`shipit`, `merge-request`, `code-review`, `communication`, `gh-stack`); the desk adds nothing.
+{{- if ne .desk "work" }}
+- When a fix session has finished locally with tests passing (done.json), the desk pushes its branch and posts the reply on the PR (updating the PR body when a suggested body exists) without a card; still ask for media/screenshots that need attaching, a force-push, or a real judgment call.
+{{- end }}
+
+## Merge
+- Follow each repo's configured merge method or merge queue and the `shipit` / `gh-stack` skills; admin merge only after the maintainer's explicit answer on a card.
