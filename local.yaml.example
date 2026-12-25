@@ -154,7 +154,6 @@ reminders:
   aoe:
     name: "AOE"
     desks:
-      - work
       - aoe
   personal:
     name: "Personal"
