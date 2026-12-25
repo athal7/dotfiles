@@ -14,17 +14,24 @@ rust_cache:
 # Per-org metadata keyed by GitHub org login. Orgs not listed use GitHub
 # Issues for issue tracking and do not use automated code review.
 #
+#   desks         : desks that cover this org (work, personal, aoe); omitted
+#                   orgs fall back to attention Work for the Work desk and
+#                   personal for the others.
 #   automated_review: config for AI/embedded code review (Copilot, Codex, etc.). Omit if not available.
 #     bot_login     : the GitHub user.login the bot posts as; merged into AoE's
 #                     ignored commenters without hiding unresolved threads.
 # Additional logins in AoE's local ignored_commenters setting are preserved.
 orgs:
   your-work-org:
+    desks:
+      - work
     kb_eligible: true
     issues: linear
     automated_review:
       bot_login: copilot-pull-request-reviewer
   your-personal-org:
+    desks:
+      - personal
     kb_eligible: false
 
 # AoE agent/view defaults and model selections are private machine data, not
@@ -142,12 +149,21 @@ calendars:
       lunch: Lunch
       standup: Standup
 
-# Reminders lists
+# Reminders lists. `desks` lists the desks that take open reminders from that list.
 reminders:
+  aoe:
+    name: "AOE"
+    desks:
+      - work
+      - aoe
   personal:
     name: "Personal"
+    desks:
+      - personal
   work:
     name: "Work"
+    desks:
+      - work
 
 # OMP model roles rendered into ~/.config/omp/agent/config.yml. These are
 # machine- and account-specific: the public template ships no model names, and
