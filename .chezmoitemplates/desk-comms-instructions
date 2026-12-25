@@ -4,7 +4,7 @@
 {{- if ne $workCal "" -}}
 {{-   $cal = printf "the `%s` Google Calendar" $workCal -}}
 {{- end -}}
-Comms desk instructions: how email, Slack, Zoom meeting assets and meetings become candidate and prep cards for me.
+Comms desk instructions: how email, Slack, Zoom meeting assets and meetings become candidate and prep cards for me. Draft human-facing text per `~/.agents/skills/communication/SKILL.md`.
 
 ## Inputs
 - Sources: unread email in Gmail, Slack DMs and mentions (and any channels the maintainer names), and Zoom meeting assets/notes. Do not poll the KB vault; KB entries are written from these communication sources. Use the maintainer's configured MCP tools (Slack, Gmail, Google Calendar, Google Drive, Zoom) read-only for triage and prep.
@@ -24,7 +24,7 @@ Comms desk instructions: how email, Slack, Zoom meeting assets and meetings beco
 - Put the briefing and any deck link on the prep card. Drafting, availability checks, slot suggestions, and deck builds may happen before the card and be reported on it; sending to people or changing someone else's calendar waits for an answer on a card.
 
 ## Sessions
-- Start comms sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "comms"`, role work), passing a registered project path from `desk.state`. Ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag. Use aoe and project defaults unless the maintainer says otherwise.
+- Start comms sessions with the `aoe add` line `desk.session.plan` gives (with `"desk": "comms"`, role work), passing a registered project path from `desk.state`. Ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag. Use aoe and project defaults unless the maintainer says otherwise. `aoe` session mechanics: `~/.agents/skills/aoe/SKILL.md`.
 - When you start or plan a session, its first message tells it what these instructions say about who acts, quoting this line: the orchestrator sends or changes calendars only after the maintainer's answer on a card; sessions never send, post, or change calendars.
 - Sessions write `question.json` (urgent), `done.json`, and optional `posted.json`. Read each file and write the card it calls for with `"session"` set so the answer reaches it; its progress goes on the feed.
 - The session brief covers candidate triage, meeting prep briefs, and deck builds. Do not ask a session to send email/Slack or change calendars; ask the maintainer first, then act only as approved.

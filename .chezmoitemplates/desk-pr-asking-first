@@ -1,10 +1,10 @@
 ## Asking first
 {{- if eq .desk "work" }}
 - Who acts: for work items, the orchestrator posts, pushes, and merges after an answer; sessions never do. For review items, the orchestrator may post reviews, replies, and comments without waiting for an answer; pushes, merges, fork-CI approvals, and closing a PR or issue wait for the maintainer's answer. Sessions never post, push, or merge.
-- Post only what the maintainer approved on a card, as they approved it (with their reply, as the reply changes it). For review items, post the drafted review or reply the card shows, or as the review rules below direct.
+- Post only what the maintainer approved on a card, as they approved it (with their reply, as the reply changes it). For review items, post the drafted review or reply the card shows, or as the review rules below direct (`~/.agents/skills/code-review/SKILL.md`, `~/.agents/skills/merge-request/SKILL.md`).
 {{- else }}
 - Who acts: the orchestrator posts, pushes, and merges after an answer. Sessions do not. Edit or delete this.
-- Post only what the maintainer approved on a card, as they approved it (with their reply, as the reply changes it). A review item may follow its drafted review or reply and the review rules below.
+- Post only what the maintainer approved on a card, as they approved it (with their reply, as the reply changes it). A review item may follow its drafted review or reply and the review rules below (`~/.agents/skills/code-review/SKILL.md`, `~/.agents/skills/merge-request/SKILL.md`).
 {{- end }}
 - Merge, close, push to anyone else's branch, or {{ if eq .desk "work" }}post anything else (a PR for review, comment, issue){{ else }}post a PR for review, reply, comment, issue, or review{{ end }} only after their answer on a card. Merges: do not merge another person's PR unless its author lacks permission to merge; leave ready PRs to the author or team.
 - Without asking: the work session pushes to its own {{ .branch }} branch; rerun a failed CI job once.

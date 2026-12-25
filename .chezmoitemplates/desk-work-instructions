@@ -28,7 +28,7 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 
 {{ includeTemplate "desk-before-starting-work" . }}
 ## Sessions
-- Start work and review sessions with the `aoe add` line `desk.session.plan` gives (`"desk": "work"`; role review for review sessions), using aoe and project defaults (omp). Ask for a non-sandboxed start in the plan (sandbox false), never pass the sandbox flag, and never use sandboxed sessions.
+- Start work and review sessions with the `aoe add` line `desk.session.plan` gives (`"desk": "work"`; role review for review sessions), using aoe and project defaults (omp). Ask for a non-sandboxed start in the plan (sandbox false), never pass the sandbox flag, and never use sandboxed sessions. `aoe` session and worktree mechanics: `~/.agents/skills/aoe/SKILL.md`.
 - Second sessions: none.
 - Harnesses: work and review sessions use aoe and project defaults (omp).
 {{ includeTemplate "desk-cargo-pool" . }}

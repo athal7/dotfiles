@@ -14,7 +14,7 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 - Never spend a slot on a new review while a re-review, my own PR, or an assigned issue is queued.
 
 ## Work
-- Repositories: registered aoe projects in GitHub orgs {{ if ne $aoeOrgs "" }}{{ $aoeOrgs }}{{ else }}assigned to the AoE desk{{ end }}. Keep existing worktrees under `~/code/.worktrees/` (agent-of-empires, plugin-desks, plugin-claude) where they are; do not move or recreate them.
+- Repositories: registered aoe projects in GitHub orgs {{ if ne $aoeOrgs "" }}{{ $aoeOrgs }}{{ else }}assigned to the AoE desk{{ end }}. Keep existing worktrees under `~/code/.worktrees/` (agent-of-empires, plugin-desks, plugin-claude) where they are; do not move or recreate them. `aoe` worktree and session mechanics: `~/.agents/skills/aoe/SKILL.md`.
 - Pick up on my own: issues assigned to me.
 - PR template checklist is mandatory in every PR body; the check-template workflow auto-closes PRs missing it after 24 hours.
 - aoe-mini-1 runner blockers are tracked in agent-of-empires/agent-of-empires#7950; check it before dispatching runner work.
