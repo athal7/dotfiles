@@ -1,2 +1,2 @@
-- 48 GiB RAM, 161 GiB free disk, 14 cores; no container disk; CI does not run here. One heavy build at a time across desks. Tell the maintainer when memory or disk runs short.
+- 48 GiB RAM, 14 cores; no container disk; CI does not run here. One heavy build at a time across desks. Tell the maintainer when memory or disk runs short.
 - The disk floor is machine-wide (the data volume runs near full, around 65 GiB free at 93% used); reclaim from the kache cache and idle workspace-pool target dirs before heavy builds, never another desk's worktree.
