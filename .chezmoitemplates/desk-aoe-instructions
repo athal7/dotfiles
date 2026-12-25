@@ -28,6 +28,7 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 {{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "aoe" "bots" $bots "aoeOrgs" $aoeOrgs "workList" $workList "personalOrgs" $personalOrgs) }}
 {{ includeTemplate "desk-before-starting-work" . }}
 {{ includeTemplate "desk-pr-free-pool-sessions" (dict "desk" "aoe" "title" "AoE" "otherTitle" "Personal" "selfCap" 5 "otherCap" 3) -}}
+{{ includeTemplate "desk-slot-release" . }}
 {{ includeTemplate "desk-cargo-pool" . }}
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine

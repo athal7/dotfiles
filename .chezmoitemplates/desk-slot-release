@@ -1,0 +1,1 @@
+- Only an actively running session holds a slot. When an item is Waiting, Needs you (waiting on a maintainer card), or Queued, stop/purge its idle session and keep the item, branch and PR; start a fresh session when the next action is due.

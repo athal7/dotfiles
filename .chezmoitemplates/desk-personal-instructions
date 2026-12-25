@@ -28,6 +28,7 @@ Personal desk instructions: how personal and open-source ideas and issues become
 {{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "personal" "bots" $bots "newIssueOrgs" $newIssueOrgs "workList" $workList) }}
 {{ includeTemplate "desk-before-starting-work" . }}
 {{ includeTemplate "desk-pr-free-pool-sessions" (dict "desk" "personal" "title" "Personal" "otherTitle" "AoE" "selfCap" 3 "otherCap" 5) -}}
+{{ includeTemplate "desk-slot-release" . }}
 {{ includeTemplate "desk-cargo-pool" . }}
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine

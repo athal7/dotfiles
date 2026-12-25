@@ -33,6 +33,7 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 - One pass session at a time across this desk; do not start another until the first is done or purged.
 - Sessions may read desk stores and the existing KB vault, write the KB journal and digest notes, and create worktrees or local branches where requested; they never query direct KB source collectors, push, open or merge PRs, post to GitHub or Linear, deploy, or change configuration or another desk without my answer on a card.
 
+{{ includeTemplate "desk-slot-release" . }}
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}

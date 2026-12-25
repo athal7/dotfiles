@@ -29,6 +29,7 @@ Comms desk instructions: how email, Slack, Zoom meeting assets and meetings beco
 - Sessions write `question.json` (urgent), `done.json`, and optional `posted.json`. Read each file and write the card it calls for with `"session"` set so the answer reaches it; its progress goes on the feed.
 - The session brief covers candidate triage, meeting prep briefs, and deck builds. Do not ask a session to send email/Slack or change calendars; ask the maintainer first, then act only as approved.
 
+{{ includeTemplate "desk-slot-release" . }}
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}
