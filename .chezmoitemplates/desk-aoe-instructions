@@ -8,10 +8,12 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 
 ## Priority
 - Order work this way, and start the highest-priority queued item first:
-  1. Re-reviews: PRs where I am asked to review again, was re-requested after a push, or I already reviewed and the head moved; also review thread replies.
-  2. My PRs and issues: PRs I authored, and issues assigned to me.
-  3. New reviews: PRs others ask me to review for the first time, only when 1 and 2 have nothing waiting and a session slot is free.
-- Never spend a slot on a new review while a re-review, my own PR, or an assigned issue is queued.
+  1. My PRs with unanswered change-request threads: an unanswered change request on a PR I authored is actionable, never Waiting; fix it and reply.
+  2. My other PRs and assigned issues: PRs I authored that need fixes, and issues assigned to me.
+  3. Reminders: actionable open Apple Reminders items on this desk.
+  4. Reviews of others' PRs: re-reviews (asked to review again, re-requested after a push, or the head moved since my review; also review thread replies) and new review requests, only when 1–3 have no runnable work and a lane slot is free.
+- Never start a new review while an own PR has an unanswered change-request thread or an assigned issue is queued or runnable; wait for 1–3 to have no runnable work before any re-review as well.
+- On every poll, refresh, and event cycle, promote items for 1–3 (own PRs, assigned issues, reminders) from new to Queued before any review item; queue review items only once 1–3 have no runnable work.
 
 ## Work
 - Repositories: registered aoe projects in GitHub orgs {{ if ne $aoeOrgs "" }}{{ $aoeOrgs }}{{ else }}assigned to the AoE desk{{ end }}. Keep existing worktrees under `~/code/.worktrees/` (agent-of-empires, plugin-desks, plugin-claude) where they are; do not move or recreate them. `aoe` worktree and session mechanics: `~/.agents/skills/aoe/SKILL.md`.
