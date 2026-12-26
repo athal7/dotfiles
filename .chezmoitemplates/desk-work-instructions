@@ -27,6 +27,7 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 - Meeting prep belongs to the comms desk, not here.
 
 {{ includeTemplate "desk-before-starting-work" . }}
+{{ includeTemplate "desk-wake-drain" . }}
 {{ includeTemplate "desk-skills-guide" (dict "desk" "work") }}
 ## Sessions
 - Start work and review sessions with `desk.session.plan` (`"desk": "work"`; role review for review sessions) and its `aoe add` suggestion, using omp project defaults. Pass `"sandbox": false` in the plan (the suggestion then uses `--no-sandbox` in place of `-s`); never sandbox. Second sessions: none.
