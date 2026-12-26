@@ -37,7 +37,7 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}
-
+{{ includeTemplate "desk-plugin-native" . }}
 ## Stages
 - Waiting is for a source, external event, or someone other than the maintainer; a maintainer decision or approval always has an open card. Parked is for shelved or externally blocked items. Put the specifics in the item's note.
 
