@@ -36,6 +36,7 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}
+{{ includeTemplate "desk-plugin-native" . }}
 ## Asking first
 - Who acts: the orchestrator relays results and decisions; sessions prepare work and write KB outputs. Sessions do not push, open or merge PRs, post to GitHub or Linear, deploy, or change configuration or another desk. Nothing reaches GitHub, another desk, or a deploy without my answer on a card.
 - Without asking: read desks' stores and read-only sources; run read-only checks and local analysis; write the dev journal entry and per-desk digest notes; start the daily pass session.
