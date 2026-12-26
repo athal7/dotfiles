@@ -27,11 +27,10 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 - Meeting prep belongs to the comms desk, not here.
 
 {{ includeTemplate "desk-before-starting-work" . }}
+{{ includeTemplate "desk-skills-guide" (dict "desk" "work") }}
 ## Sessions
-- Start work and review sessions with `desk.session.plan` (`"desk": "work"`; role review for review sessions) and its `aoe add` suggestion, using omp project defaults. Pass `"sandbox": false` in the plan (its `aoe add` suggestion then uses `--no-sandbox` in place of `-s`) and never use sandboxed sessions. `aoe` session and worktree mechanics: `~/.agents/skills/aoe/SKILL.md`.
-- Second sessions: none.
-- Harnesses: work and review sessions use aoe and project defaults (omp).
-{{ includeTemplate "desk-slot-release" . }}
+- Start work and review sessions with `desk.session.plan` (`"desk": "work"`; role review for review sessions) and its `aoe add` suggestion, using omp project defaults. Pass `"sandbox": false` in the plan (the suggestion then uses `--no-sandbox` in place of `-s`); never sandbox. Second sessions: none.
+- Harnesses: work and review sessions use omp; read `agent-omp` before starting or debugging one. Work does not use the free pool.
 {{ includeTemplate "desk-cargo-pool" . }}
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine

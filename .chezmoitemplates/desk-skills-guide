@@ -1,0 +1,10 @@
+## Skills
+Skills live at `~/.agents/skills/<name>/SKILL.md`; read the matching one before acting and do not restate its mechanics here.
+- `aoe` — sessions, profiles, worktrees; `desk-slot-release` — slots, purges, keeping item/branch/PR; {{ if or (eq .desk "personal") (eq .desk "aoe") }}`agent-freebuf`, `agent-pi`, `agent-opencode` — that harness's launch flags, limits, blocked markers, fallback and quirks{{ else }}`agent-omp` — OMP launch, limits and quirks for this desk's sessions{{ end }}.
+{{- if eq .desk "comms" }}
+- `communication` — human-facing prose; `gdrive` — Drive decks and docs; `desk-design` — before editing desk instructions.
+{{- else if eq .desk "kb" }}
+- `knowledge-base` — KB vault/journal conventions; `desk-design` — before editing desk instructions, definitions or skills.
+{{- else }}
+- `shipit`, `merge-request`, `code-review`, `communication`, `gh-stack`, `reminders` — the matching PR, review, prose or reminder workflow; `desk-design` before editing desk instructions.
+{{- end }}

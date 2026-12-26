@@ -29,8 +29,10 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 
 {{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "aoe" "bots" $bots "aoeOrgs" $aoeOrgs "workList" $workList "personalOrgs" $personalOrgs) }}
 {{ includeTemplate "desk-before-starting-work" . }}
-{{ includeTemplate "desk-pr-free-pool-sessions" (dict "desk" "aoe" "title" "AoE" "otherTitle" "Personal" "selfCap" 5 "otherCap" 3) -}}
-{{ includeTemplate "desk-slot-release" . }}
+{{ includeTemplate "desk-skills-guide" (dict "desk" "aoe") }}
+## Sessions
+- Start work sessions with `desk.session.plan` (`"desk": "aoe"`) and its `aoe add` suggestion; review sessions with role `review`. Pass `"sandbox": false`; never sandbox. Start new AoE-item sessions in group AoE. Second sessions: none.
+- Harnesses: the shared adaptive free pool with the Personal desk, never omp. Lanes: `--tool pi` (Otari `aoe-free` chain), `--tool freebuff`, OpenCode once verified; read `agent-pi`, `agent-freebuf`, `agent-opencode` for launch flags, limits, blocked markers and failure fallbacks. Keep at most 5 tracked work/review sessions yourself; Personal keeps at most 3. Read `sessionsCounted` from both desks' state before starting; check `aoe -p main ps` for a freebuff session on any desk before any `--tool freebuff` start.
 {{ includeTemplate "desk-cargo-pool" . }}
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine

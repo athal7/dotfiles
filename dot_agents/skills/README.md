@@ -11,6 +11,10 @@ How to drive a specific tool or API.
 | Skill | Covers |
 |---|---|
 | **aoe** | Agent of Empires: session creation, worktrees, dispatch |
+| **agent-freebuf** | Freebuf desk sessions: one free slot, pre-start `aoe -p main ps`, blocked markers, terminal-only quirks |
+| **agent-omp** | OMP desk sessions: project defaults, paid/project model scope, quirks |
+| **agent-opencode** | OpenCode desk sessions: verification, 1–2 free-model lanes, fallback |
+| **agent-pi** | Pi desk sessions: Otari `aoe-free` lane, 1 concurrent, 502 fallback |
 | **chezmoi** | This repo's deploy workflow, LaunchAgents, template gotchas |
 | **elasticsearch** | Production triage: logs, APM traces, errors |
 | **gdrive** | Google Drive files, including native Google Slides read/update/verify |
@@ -26,6 +30,8 @@ External skills come from `.chezmoidata/packages.yaml` `skills:` — [ical-cli](
 |---|---|
 | **code-review** | Review a pull request, post findings, and choose the review verdict. |
 | **communication** | Draft human-facing prose for an integration. |
+| **desk-design** | Design or edit AoE desk instructions and definitions: plugin capabilities and context-engineering rules. |
+| **desk-slot-release** | Desk session slots: purge idle/finished sessions, keep item/branch/PR, respect running sessions. |
 | **shipit** | Commit and ship small changes as stacked pull requests, or deploy this dotfiles repository. |
 | **homebrew-release** | Verify a release, update its Homebrew tap, and verify the local install. |
 | **merge-request** | Maintain a pull request after review feedback or conflicts. |

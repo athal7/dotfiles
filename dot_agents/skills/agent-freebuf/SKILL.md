@@ -1,0 +1,40 @@
+---
+name: agent-freebuf
+description: "Use when starting, admitting, or debugging a Freebuf (--tool freebuff) desk session — its 1-free/5-paid concurrency limits, the pre-start aoe -p main ps slot check, blocked markers, fallback to Pi/OpenCode, and terminal-only quirks."
+license: MIT
+---
+
+Freebuf is a terminal-only AoE agent plugin (`agent-of-empires.aoe-freebuf`): no ACP/structured view. Read `~/.agents/skills/aoe/SKILL.md` for `aoe add`, profile, and worktree mechanics.
+
+## Launch
+
+- Start from `desk.session.plan`'s suggestion or `aoe add <project> --tool freebuff --worktree <branch> --no-sandbox ...`; never `-s`/sandbox, and never `-y`.
+- The first task is typed into Freebuf's composer once its ready marker shows (`Enter a coding task or / for commands`); the host waits 150 ms before Enter. Use `aoe send`/the desk's `send` line; if a message stays an unsent draft, the composer swallowed Enter — wait for Idle and send once, never loop.
+
+## Limits and pre-start check
+
+- Free tier: **1 concurrent session machine-wide**. Paid `deepseek-flash`: up to **5 concurrent**.
+- Before **any** `--tool freebuff` start run `aoe -p main ps` and look for a `freebuff` row (running or attached) on any desk or profile. That row owns the free slot: do not start another; fall back to Pi or OpenCode when healthy, or leave the item Queued.
+- Never stop another desk's running or attached session to free the slot. Purge only idle, finished, or dead sessions (`desk-slot-release`).
+- The plugin enforces no cap; desk session budgets remain self-enforced.
+
+## Blocked markers: treat as limited, not failed
+
+If the pane shows any of these, Freebuf is limited:
+
+- `paid session is in use elsewhere`
+- `5 hour limit reached` / `5-hour limit reached`
+- `Weekly limit reached` / `Subscription limit reached`
+- `concurrent-session limit across CLI and Desktop`
+- `Press Enter to buy more credits`
+
+Do: stop/purge the dead or idle session (keep item, branch and PR), note the marker on the item, set Queued (or Waiting if blocked externally), and restart on another healthy lane (`agent-pi`, `agent-opencode`) or leave it Queued. Never loop retries on the same failing session. Never answer `Take over` or buy credits from a desk session — those stay in the Freebuf window.
+
+## Known quirks
+
+- Freebuf's composer treats a burst of keystrokes as paste and drops Enter; the host's 150 ms pause covers sends, but scripted typing needs the same pause.
+- Pane classification trusts only the bottom-most boxed card or dialog above the composer; quoted text in scrollback does not block a session.
+- The concurrent-limit modal's `Take over` action stops someone else's session; never choose it.
+- Freebuf's terms forbid scripted or third-party client driving: do not treat it as ACP or automate its TUI.
+- A released/ended session, quota or billing pause, API failure or hang, or `no capacity` is a harness fault: stop/purge (keep branch/PR), note it, move lanes or Queued, and never retry in a loop.
+- The plugin reports dialogs and status to AoE; answer legitimate prompts in the session or its row, never auto-approve.
