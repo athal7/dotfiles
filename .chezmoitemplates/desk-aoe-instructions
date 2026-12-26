@@ -23,7 +23,7 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 
 ## Polling
 - Keep one `AoE work-source poll (60 min)` item with `due` set 60 minutes ahead, staggered about 5 minutes after Personal's own poll (Personal keeps its p93 poll for {{ if ne $personalOrgs "" }}{{ $personalOrgs }} and ASC{{ else }}its own orgs and ASC{{ end }}; do not poll those here).
-- On each wake, poll only AoE's own sources (its GitHub orgs, PR watches, assigned issues, item state), skipping items unchanged since the last poll; surface stalled, failed or contradictory needs on a card, and re-arm `due` 60 minutes ahead. Do not start sessions just for a poll; hooks are the future replacement.
+- On each wake, poll only AoE's own sources (its GitHub orgs, assigned issues, Apple Reminders, item state), skipping items unchanged since the last poll; surface stalled, failed or contradictory needs on a card, and re-arm `due` 60 minutes ahead. PR waits are watched by the plugin's GitHub watch; do not start sessions just for a poll.
 
 {{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "aoe" "bots" $bots "aoeOrgs" $aoeOrgs "workList" $workList "personalOrgs" $personalOrgs) }}
 {{ includeTemplate "desk-before-starting-work" . }}

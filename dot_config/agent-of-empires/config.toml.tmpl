@@ -333,7 +333,7 @@ them.
 {{- end -}}
 {{- if hasKey $plugins "agent-of-empires.desks" -}}
 {{-   $desksSettings := deepCopy (dig "plugins" "agent-of-empires.desks" "settings" (dict) $existing) -}}
-{{/* cap_build/cap_review belonged to the old starter desks; own desks keep their native cap in the desk store. */}}
+{{/* cap_build/cap_review belonged to the old starter desks; the plugin no longer has a session cap. */}}
 {{-   $_ := unset $desksSettings "cap_build" -}}
 {{-   $_ := unset $desksSettings "cap_review" -}}
 {{-   $desksData := get . "aoe_desks" | default dict -}}

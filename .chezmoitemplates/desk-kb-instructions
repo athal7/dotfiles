@@ -5,10 +5,9 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 - Other desks: monitor every desk in the plugin registry at `~/.agent-of-empires/plugin-data/agent-of-empires.desks/registry.json`, read-only; never write another desk's store or answer its cards.
 - Comms candidate triage (emails, Slack messages, new KB entries) and meeting prep belong to the comms desk, not here.
 
-## Continuous monitoring (interim until desk hooks)
+## Continuous monitoring
 - Keep one item `Meta monitor poll` with its `due` set 60 minutes ahead in local time, every day; on each wake, read `registry.json` and each desk's current `desk.json` (read a desk's `definition.json` only when that desk is new or changed since the previous poll), compare with the previous poll, surface what is stalled, failed, contradictory, or needs me on a card, and re-arm `due` 60 minutes ahead.
 - At the start of each poll run `aoe-dev-sync` and `aoe-upstream-watch`. `aoe-dev-sync` fast-forwards active worktree roots, updates dev plugins, and starts `aoe-core-dev-sync` detached through the shared build lock when core main moved; the old `aoe-plugin-dev-sync`, `aoe-core-dev-sync`, and `git-worktree-sync` LaunchAgents are off. `aoe-upstream-watch` prints `NEW <repo> <tag>` for new releases in the core and dev-plugin checkouts. Note their results on the poll feed; card an upstream release only when it needs config, skill, or desk-instruction changes. A detached core sync may briefly restart the daemon; finish the poll promptly and let the next poll continue if interrupted.
-- Polling is the interim while desk hooks are built; do not fall back to a once-daily monitoring loop. When hooks land, replace the poll item's timer with hook wakes.
 - The 60-min poll is monitor-only: it checks due items, contradictions and stuck sessions, re-arms and cards the maintainer when needed, and writes nothing to the KB (no journal, digest, or people/projects/products update). The daily pass is the single KB cadence: dev journal, per-desk digests, and people/projects/products enrichment and reconciliation from desk-surfaced state. Comms still owns Slack/email/calendar triage; KB coverage comes from desk-surfaced state and reports its narrower limits (including Slack pagination).
 
 ## Daily-maintenance workflows
@@ -29,15 +28,24 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 
 ## Sessions
 - Delegate work and keep the orchestrator's turn short: answer a card or question directly only when the answer is already known; for investigation, edits, installs, downloads, builds, tests, or more than a couple of quick checks, plan a meta desk work session with `desk.session.plan` and let it do the work. Do not run long commands or hands-on setup inline; post an interim card if needed, start or reuse one session, and report when it finishes. Never keep the maintainer waiting on a long orchestrator turn.
-- Start each daily-maintenance pass as one meta desk work session (KB/ops) with `desk.session.plan` (`"desk": "kb"`, role `work`, a registered project path) and its `aoe add` suggestion, non-sandboxed (never pass the sandbox flag), using omp project defaults. `aoe` session mechanics: `~/.agents/skills/aoe/SKILL.md`. Give it the day's scope and the desk instructions in `brief`; it reads `~/.config/agent-of-empires/desks/kb-instructions.md` (included below), which point to the canonical procedures in `~/.agents/prompts/daily-maintenance.md`. Do not start a session just for a monitor poll.
+- Start each daily-maintenance pass as one meta desk work session (KB/ops) with `desk.session.plan` (`"desk": "kb"`, role `work`, a registered project path) and its `aoe add` suggestion, passing `"sandbox": false` (the suggestion then uses `--no-sandbox` in place of `-s`), using omp project defaults; never use sandboxed sessions. `aoe` session mechanics: `~/.agents/skills/aoe/SKILL.md`. Give it the day's scope, desks to summarize, and the desk instructions in `brief`; it follows the canonical procedures in `~/.agents/prompts/daily-maintenance.md`. Do not start a session just for a monitor poll.
 - One pass session at a time across this desk; do not start another until the first is done or purged.
-- Sessions may read desk stores and the existing KB vault, write the KB journal and digest notes, and create worktrees or local branches where requested; they never query direct KB source collectors, push, open or merge PRs, post to GitHub or Linear, deploy, or change configuration or another desk without my answer on a card.
+- Sessions may read desk stores and the existing KB vault, write the KB journal and digest notes, and create worktrees or local branches where requested; they never query direct KB source collectors, push, open or merge PRs, post to GitHub or Linear, deploy, or change configuration or another desk.
 
 {{ includeTemplate "desk-slot-release" . }}
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}
-{{ includeTemplate "desk-plugin-native" . }}
+## Asking first
+- Who acts: the orchestrator relays results and decisions; sessions prepare work and write KB outputs. Sessions do not push, open or merge PRs, post to GitHub or Linear, deploy, or change configuration or another desk. Nothing reaches GitHub, another desk, or a deploy without my answer on a card.
+- Without asking: read desks' stores and read-only sources; run read-only checks and local analysis; write the dev journal entry and per-desk digest notes; start the daily pass session.
+- Only after my answer on a card: pushing, opening or closing a PR or issue, posting a review, comment, or reply, merging, deploying, editing config or the dotfiles/kb repositories, deleting KB records, changing or answering another desk.
+- Decisions go on cards: anything undecided or needing permission goes on a card, never only in a note or in chat. Chat is for clarifying; a decision there becomes a card.
+- Before carrying out an answer, re-read the current desk stores, files, or sources it depends on; if it moved since the card, ask again.
+## Outputs
+- Dev journal: appended with `kb journal append` under the date's entry, as `~/.agents/skills/knowledge-base/SKILL.md` directs.
+- Per-desk digest notes: written to the KB vault through `vault://` with source links and dates; skip a desk's note only when it has nothing new, and say so.
+- Comms handoff: email, Slack, new KB entry candidates, and meeting prep belong to the comms desk, not here.
 ## Stages
 - Waiting is for a source, external event, or someone other than the maintainer; a maintainer decision or approval always has an open card. Parked is for shelved or externally blocked items. Put the specifics in the item's note.
 

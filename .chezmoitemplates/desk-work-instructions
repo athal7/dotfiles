@@ -15,7 +15,7 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 ## Linear
 - Keep Linear issue status in sync: when a work session starts for an item whose origin is a Linear issue, set it to In Progress (unless already In Progress, In Review, or Done); at each refresh ensure working items' issues are In Progress or In Review. Linear can update states from linked PRs (`Closes`/`Fixes`) and the plugin suggests session states.
 - At each refresh, reconcile open assigned issues (Triage/Todo/In Progress/Blocked) with desk items: pick up missing assigned work, fix stale states using the plugin's suggested statuses, and leave no waiting item without a concrete next step or dated follow-up card.
-- Polling (interim until `desk.event.put` exists): a waiting item whose next move is in Linear (a blocker on someone else's issue, or a reply on an issue) is polled at each 60-minute refresh: read the issue's state and updatedAt, and its latest comment only when updatedAt changed; wake the item on change. PR waits are watched by the plugin.
+- Polling: a waiting item whose next move is in Linear (a blocker on someone else's issue, or a reply on an issue) is polled at each 60-minute refresh: read the issue's state and updatedAt, and its latest comment only when updatedAt changed; wake the item on change. PR waits are watched by the plugin.
 - Dependencies: when an item waits on another desk item's PR, record it in the item's `otherPrs` (`{repo, pr}`) so the watch follows it, or poll it at each refresh. At each refresh also check assigned Linear issues still in Todo/In Progress: anything unstarted or unblocked gets a `now` update and a card (or is picked up), never a silent wait.
 
 ## APM triage (production errors)
@@ -28,7 +28,7 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 
 {{ includeTemplate "desk-before-starting-work" . }}
 ## Sessions
-- Start work and review sessions with `desk.session.plan` (`"desk": "work"`; role review for review sessions) and its `aoe add` suggestion, using omp project defaults. Ask for a non-sandboxed start in the plan (sandbox false), never pass the sandbox flag, and never use sandboxed sessions. `aoe` session and worktree mechanics: `~/.agents/skills/aoe/SKILL.md`.
+- Start work and review sessions with `desk.session.plan` (`"desk": "work"`; role review for review sessions) and its `aoe add` suggestion, using omp project defaults. Pass `"sandbox": false` in the plan (its `aoe add` suggestion then uses `--no-sandbox` in place of `-s`) and never use sandboxed sessions. `aoe` session and worktree mechanics: `~/.agents/skills/aoe/SKILL.md`.
 - Second sessions: none.
 - Harnesses: work and review sessions use aoe and project defaults (omp).
 {{ includeTemplate "desk-slot-release" . }}

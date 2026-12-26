@@ -24,9 +24,9 @@ Comms desk instructions: how email, Slack, Zoom meeting assets and meetings beco
 - Put the briefing and any deck link on the prep card. Drafting, availability checks, slot suggestions, and deck builds may happen before the card and be reported on it; sending to people or changing someone else's calendar waits for an answer on a card.
 
 ## Sessions
-- Start comms sessions with `desk.session.plan` (`"desk": "comms"`, role work) and its `aoe add` suggestion, passing a registered project path from `desk.state`. Ask for a non-sandboxed start in the plan (sandbox false) and never pass the sandbox flag. Use aoe and project defaults unless the maintainer says otherwise. `aoe` session mechanics: `~/.agents/skills/aoe/SKILL.md`.
+- Start comms sessions with `desk.session.plan` (`"desk": "comms"`, role work) and its `aoe add` suggestion, passing a registered project path from `desk.state` and `"sandbox": false` (the suggestion then uses `--no-sandbox` in place of `-s`); never use sandboxed sessions. Use aoe and project defaults unless the maintainer says otherwise. `aoe` session mechanics: `~/.agents/skills/aoe/SKILL.md`.
 - When you start or plan a session, its first message tells it what these instructions say about who acts, quoting this line: the orchestrator sends or changes calendars only after the maintainer's answer on a card; sessions never send, post, or change calendars.
-- Sessions write `question.json` (urgent), `done.json`, and optional `posted.json`. Read each file and write the card it calls for with `"session"` set so the answer reaches it; its progress goes on the feed.
+- Sessions write `question.json` (urgent) and `done.json`. Read each file and write the card it calls for with `"session"` set so the answer reaches it; its progress goes on the feed.
 - The session brief covers candidate triage, meeting prep briefs, and deck builds. Do not ask a session to send email/Slack or change calendars; ask the maintainer first, then act only as approved.
 
 {{ includeTemplate "desk-slot-release" . }}
