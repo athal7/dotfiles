@@ -111,11 +111,11 @@ mechanisms, not blame on any desk's orchestrator.
 | Symptom | Observation | Mechanism |
 | --- | --- | --- |
 | Finishing by stage instead of `item.end` | 35 active items on the review-heavy desk at stage `done`; 1 on the Meta desk; `k89` past due for 5.5h, `told/late/phoned` all true, still active | `stage` is a free label; `item.end` is not the only completion path; overdue state is not surfaced as an anomaly |
-| Work stuck in `new` | 43 active `new` items on the review-heavy desk (20 explicitly held by a maintainer "reviews paused" decision, 23 untriaged 1–6h); 6 `new` items on Personal 2 days old | Item creation (`look`/events) makes a bare `new` item with only a note; promotion is prose; no triage deadline, priority, or anomaly report |
+| Work stuck in `new` | 43 active `new` items on the review-heavy desk (18 explicitly held by a maintainer "reviews paused" decision, 25 untriaged roughly 1–42h old); 6 `new` items on Personal 2 days old | Item creation (`look`/events) makes a bare `new` item with only a note; promotion is prose; no triage deadline, priority, or anomaly report |
 | Queued work not started | 11 queued items on Work while 8 tracked sessions sit Idle on queued/waiting items; 5 queued on AoE | Queue drain is prose in a shared include; plugin exposes no runnable queue; priority is only prose |
-| Idle sessions hold slots | Work: 8 tracked sessions, all `Idle`, on queued/waiting items, against a stated cap of 5 | `sessionsCounted` conflates live work with unpurged/attached sessions; no automatic accounting split |
+| Idle sessions hold slots | Work: 8 tracked sessions, all `Idle`, on queued/waiting items (Work instructions state no numeric cap; AoE/Personal instructions do state caps, and their counters count the same idle/unpurged sessions) | `sessionsCounted` conflates live work with unpurged/attached sessions; no automatic accounting split |
 | One-shot due promises | `k89` due 15:42 still set at 21:15, `late` and `phoned` set; `wait_old` set on two AoE items and one Work item and never cleared | Due/waits fire once by design; no repeat/retry until acknowledged or cleared |
-| Answered cards on unchanged stages | All 35 `done`-stage active items were answered via cards; stage never moved | Card answer closes to `active`; no invariant or gate links answer to stage/queue |
+| Answered cards on unchanged stages | 24 of the 35 `done`-stage active items have an answered card in history; stage never moved and none ended | Card answer closes to `active`; no invariant or gate links answer to stage/queue |
 | Stage vocabulary drift | `Parked` as stage vs `parked: true`; poll item stages `queued` vs `waiting`; Comms uses `due` as a timed wake on `waiting` items (prep times); Meta `k89` stage `done` | Stages are free text; `due` has "promise" framing in the brief and "next timed wake" usage in practice |
 | Plugin defaults are undeclared | `new` and `asked` stages are written by the worker but absent from every live definition | Declared `stages` are advisory only; grouping silently falls back to In progress |
 
@@ -327,7 +327,7 @@ Ordered by leverage; each fixes an observed failure and keeps the worker hands-o
 3. **Stop restating slot accounting in skills/instructions as if it were policy.** The
    rule "only a running session holds a slot" is an accounting invariant; until the
    plugin splits the counters, every template repeats a workaround that fails (8 noted
-   sessions over a cap of 5).
+   sessions on one desk's queued/waiting items, none of them running).
 4. **Stop letting `look` create unclassified bare-`new` items.** On the same turn an
    event creates an item, require a card, a due/waits, or promotion/priority; the Meta
    desk flags untriaged `new` after one cadence.
