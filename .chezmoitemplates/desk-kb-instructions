@@ -22,11 +22,6 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 - Cross-desk writes are an instruction-level rule only: the plugin's `desk.*` commands reach any desk id and enforce no caller check, so Meta reads stores and messages the owning orchestrator instead. When a needed cross-desk repair is blocked by that rule, send the owning orchestrator one exact `aoe -p main send` command and record it in the gap ledger; file a plugin issue when the block is structural.
 - Once the plugin grants scoped cross-desk authority, Meta performs the repair itself — end, move, or promote items, purge idle sessions, and re-arm dues on other desks — with an audit trail, and records it in the gap ledger.
 
-## Weekly scorecard review
-- On the Monday daily pass, run `~/.local/bin/desk-scorecard` (read-only, default last 7 days) before writing the digests and compare its overall and per-desk numbers with last week's baseline.
-- Update the incident log per `desk-incidents` (add any new complaint with root cause, fix, and metric moved; update open entries whose number changed). Never invent a delta; quote the scorecard output.
-- Propose at most 3 structural improvements from the numbers (shared mechanism, skill, or plugin issue); card the maintainer for any change that needs approval, and do not write another desk's store.
-
 ## Daily-maintenance workflows
 - This desk owns the daily-maintenance work; there is no separate cron job. When the maintenance trigger fires, start one work session for the full pass; catch up once if missed, and never start two passes at once.
 - Pass steps, in order:

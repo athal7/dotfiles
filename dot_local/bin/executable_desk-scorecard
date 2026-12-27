@@ -218,6 +218,7 @@ def analyze_desks(desks_dir: Path, now: datetime, started_at: datetime):
         "ended_dropped": 0,
         "new_active": 0,
         "new_ages": [],
+        "oldest_new": None,
         "queued": 0,
         "waiting": 0,
         "needs_you": 0,
@@ -435,6 +436,8 @@ def analyze_desks(desks_dir: Path, now: datetime, started_at: datetime):
         overall["ended_dropped"] += dropped_count
         overall["new_active"] += len(new_items)
         overall["new_ages"].extend(new_ages)
+        if oldest_new and (overall["oldest_new"] is None or oldest_new[0] > overall["oldest_new"][0]):
+            overall["oldest_new"] = oldest_new
         overall["queued"] += queued
         overall["waiting"] += waiting
         overall["needs_you"] += needs_you
