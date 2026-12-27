@@ -1,0 +1,816 @@
+#!/usr/bin/env python3
+"""Read-only weekly scorecard for AoE desks.
+
+Reads the live desk stores under ~/.agent-of-empires/plugin-data/agent-of-empires.desks/
+(read-only) and, when available, `omp stats --json`. Prints a markdown report for a
+time window (default: last 7 days). Never writes to a desk store.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+DEFAULT_DESKS_DIR = Path.home() / ".agent-of-empires" / "plugin-data" / "agent-of-empires.desks"
+ENDED = {"done", "dropped"}
+NEEDS_YOU_STAGES = {"needs you"}
+NON_WORKING_STAGES = {"new", "asked", "queued", "waiting", "needs you", "parked", "done", "dropped"}
+LANE_CAPS = {
+    "freebuff": (5, "up to 5 paid (1 on free tier), machine-wide"),
+    "pi": (1, "1 machine-wide"),
+    "opencode": (2, "1-2 machine-wide"),
+}
+
+
+def parse_time(value) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def iso(dt: datetime | None) -> str:
+    if dt is None:
+        return "?"
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def fmt_age(seconds: float | None) -> str:
+    if seconds is None:
+        return "?"
+    seconds = max(0.0, seconds)
+    minutes = int(seconds // 60)
+    if minutes < 60:
+        return f"{minutes}m"
+    hours, rem = divmod(minutes, 60)
+    if hours < 24:
+        return f"{hours}h{rem:02d}m" if rem else f"{hours}h"
+    days, hours = divmod(hours, 24)
+    return f"{days}d {hours}h" if hours else f"{days}d"
+
+
+def norm_stage(value) -> str:
+    return " ".join(str(value or "").lower().replace("_", " ").split())
+
+
+def load_json(path: Path):
+    try:
+        with path.open("r", encoding="utf-8") as handle:
+            return json.load(handle), None
+    except FileNotFoundError:
+        return None, "missing"
+    except (OSError, ValueError) as error:
+        return None, str(error)
+
+
+def item_list(store: dict) -> list[dict]:
+    raw = store.get("items")
+    out: list[dict] = []
+    if isinstance(raw, dict):
+        for key, value in raw.items():
+            if isinstance(value, dict):
+                item = dict(value)
+                item.setdefault("key", str(key))
+                out.append(item)
+    elif isinstance(raw, list):
+        for value in raw:
+            if isinstance(value, dict):
+                out.append(dict(value))
+    return out
+
+
+def session_list(store: dict) -> list[dict]:
+    out: list[dict] = []
+    for field, source in (("sessions", "tracked"), ("trashed", "trashed")):
+        raw = store.get(field)
+        if isinstance(raw, dict):
+            rows = raw.items()
+        elif isinstance(raw, list):
+            rows = ((f"{field}-{i}", value) for i, value in enumerate(raw))
+        else:
+            continue
+        for sid, value in rows:
+            if isinstance(value, dict):
+                row = dict(value)
+                row.setdefault("sid", str(sid))
+                row["_source"] = source
+                out.append(row)
+    return out
+
+
+def session_phase(session: dict) -> str:
+    if session.get("_source") == "trashed":
+        return "trashed"
+    if session.get("archived"):
+        return "archived"
+    last = session.get("lastStatus")
+    if last is None:
+        state = str(session.get("state") or "").lower()
+        return state if state in ("running", "idle", "stopped") else "unknown"
+    last = str(last)
+    if last in ("Idle", "Waiting"):
+        return "idle"
+    if last in ("Stopped", "Error"):
+        return "stopped"
+    return "running"
+
+
+def self_cap(instructions: str) -> int | None:
+    match = re.search(r"Keep at most\s+(\d+)\s+tracked", instructions, re.I)
+    if match:
+        return int(match.group(1))
+    if re.search(r"\bone (?:pass )?(?:session|job) at a time\b", instructions, re.I):
+        return 1
+    return None
+
+
+def scope_claims(desks: list[dict]) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+    """Org ownership and explicit repo exclusions read from each desk's live instructions."""
+    orgs: dict[str, set[str]] = {}
+    excluded: dict[str, set[str]] = {}
+    for desk in desks:
+        text = desk.get("instructions") or ""
+        owned: set[str] = set()
+        excluded_repos: set[str] = set()
+        for line in text.splitlines():
+            match = re.search(r"GitHub orgs?\s+(.+?)(?:\.\s|\.$|\(|$)", line)
+            if match:
+                chunk = match.group(1).split("(")[0]
+                for token in re.findall(r"`([^`]+)`", chunk):
+                    token = token.strip().lower()
+                    if token and "/" not in token:
+                        owned.add(token)
+            if re.search(r"\bexclude[sd]?\b", line, re.I):
+                for token in re.findall(r"`([^`]+)`", line):
+                    token = token.strip().lower()
+                    if re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+", token):
+                        excluded_repos.add(token)
+        orgs[desk["id"]] = owned
+        excluded[desk["id"]] = excluded_repos
+    return orgs, excluded
+
+
+def analyze_desks(desks_dir: Path, now: datetime, started_at: datetime):
+    registry, reg_err = load_json(desks_dir / "registry.json")
+    ids: list[str] = []
+    if isinstance(registry, dict) and isinstance(registry.get("ids"), list):
+        ids = [str(i) for i in registry["ids"] if isinstance(i, str)]
+    if not ids and desks_dir.is_dir():
+        try:
+            ids = sorted(
+                p.name
+                for p in desks_dir.iterdir()
+                if p.is_dir() and p.name != "removed" and (p / "desk.json").is_file()
+            )
+        except OSError:
+            ids = []
+
+    warnings: list[str] = []
+    if reg_err and reg_err != "missing":
+        warnings.append(f"registry.json unreadable: {reg_err}")
+    if not ids:
+        warnings.append(f"no desks found under {desks_dir}")
+
+    desks: list[dict] = []
+    for desk_id in ids:
+        store, err = load_json(desks_dir / desk_id / "desk.json")
+        definition, _ = load_json(desks_dir / desk_id / "definition.json")
+        if not isinstance(store, dict):
+            warnings.append(f"{desk_id}: desk.json {err or 'unreadable'}; metrics skipped")
+            store = {}
+        if not isinstance(definition, dict):
+            definition = {}
+        instructions = store.get("instructions")
+        if not isinstance(instructions, str):
+            instructions = ""
+        desks.append(
+            {
+                "id": desk_id,
+                "store": store,
+                "unavailable": err is not None,
+                "instructions": instructions,
+                "items": item_list(store),
+                "sessions": session_list(store),
+                "self_cap": self_cap(instructions),
+            }
+        )
+
+    org_owners, excluded = scope_claims(desks)
+    overall = {
+        "started": 0,
+        "ended": 0,
+        "ended_done": 0,
+        "ended_dropped": 0,
+        "new_active": 0,
+        "new_ages": [],
+        "queued": 0,
+        "waiting": 0,
+        "needs_you": 0,
+        "due_misses": [],
+        "late_dues": [],
+        "cards_24h": [],
+        "contradictions": [],
+        "tracked": 0,
+        "phases": {"running": 0, "idle": 0, "stopped": 0, "trashed": 0, "archived": 0, "unknown": 0},
+        "tools": {},
+        "idle_slots": [],
+        "scope_leaks": [],
+    }
+    per_desk: dict[str, dict] = {}
+
+    for desk in desks:
+        desk_id = desk["id"]
+        items = desk["items"]
+        items_by_key = {str(it.get("key")): it for it in items if it.get("key") is not None}
+        active = [it for it in items if str(it.get("state") or "").lower() not in ENDED]
+
+        # Flow
+        started = [it for it in items if (t := parse_time(it.get("createdAt"))) and started_at <= t <= now]
+        ended_items = []
+        for it in items:
+            if str(it.get("state") or "").lower() in ENDED:
+                closed = parse_time(it.get("closedAt")) or parse_time(it.get("updatedAt"))
+                if closed and started_at <= closed <= now:
+                    ended_items.append(it)
+        done_count = sum(1 for it in ended_items if str(it.get("state")).lower() == "done")
+        dropped_count = len(ended_items) - done_count
+
+        new_items = [it for it in active if norm_stage(it.get("stage")) == "new"]
+        new_ages = []
+        for it in new_items:
+            created = parse_time(it.get("createdAt"))
+            if created:
+                new_ages.append(max(0.0, (now - created).total_seconds()))
+        oldest_new = None
+        if new_items:
+            candidates = [
+                (max(0.0, (now - created).total_seconds()), str(it.get("key") or "?"))
+                for it in new_items
+                if (created := parse_time(it.get("createdAt")))
+            ]
+            if candidates:
+                oldest_new = max(candidates)
+
+        queued = waiting = needs_you = 0
+        for it in active:
+            stage = norm_stage(it.get("stage"))
+            state = str(it.get("state") or "").lower()
+            if state == "open" or stage in NEEDS_YOU_STAGES:
+                needs_you += 1
+            elif stage == "queued":
+                queued += 1
+            elif stage == "waiting":
+                waiting += 1
+
+        # Reliability
+        due_misses: list[dict] = []
+        late_dues: list[dict] = []
+        for it in active:
+            due = it.get("due")
+            if not isinstance(due, dict):
+                continue
+            key = str(it.get("key") or "?")
+            at = parse_time(due.get("at"))
+            if at and at < now and due.get("told") is True:
+                due_misses.append(
+                    {"key": key, "what": str(due.get("what") or ""), "at": iso(at), "age": fmt_age((now - at).total_seconds())}
+                )
+            if due.get("late") is True:
+                late_dues.append({"key": key, "what": str(due.get("what") or ""), "at": iso(at)})
+
+        cards_24h: list[dict] = []
+        for it in active:
+            if str(it.get("state") or "").lower() != "open":
+                continue
+            card = it.get("card")
+            if not isinstance(card, dict):
+                continue
+            opened = parse_time(card.get("at")) or parse_time(it.get("updatedAt")) or parse_time(it.get("createdAt"))
+            if opened and (now - opened).total_seconds() > 24 * 3600:
+                cards_24h.append(
+                    {
+                        "key": str(it.get("key") or "?"),
+                        "card": card.get("n"),
+                        "age": fmt_age((now - opened).total_seconds()),
+                    }
+                )
+
+        contradictions: list[dict] = []
+        for it in active:
+            key = str(it.get("key") or "?")
+            state = str(it.get("state") or "").lower()
+            stage = norm_stage(it.get("stage"))
+            card_open = state == "open" and isinstance(it.get("card"), dict) and bool(it.get("card"))
+            reasons: list[str] = []
+            if state == "open" and not card_open:
+                reasons.append("open state without a card")
+            if stage in NEEDS_YOU_STAGES and not card_open:
+                reasons.append("needs_you without an open card")
+            if stage == "asked" and not card_open:
+                reasons.append("asked without an open card")
+            if stage in ("done", "dropped") and state not in ENDED:
+                reasons.append(f"stage {stage} with state {state or 'missing'}")
+            if stage == "waiting" and card_open:
+                reasons.append("waiting with an open card")
+            for reason in reasons:
+                contradictions.append({"key": key, "reason": reason})
+
+        # Utilisation
+        sessions = desk["sessions"]
+        phases = {"running": 0, "idle": 0, "stopped": 0, "trashed": 0, "archived": 0, "unknown": 0}
+        tools: dict[str, int] = {}
+        tracked = 0
+        idle_slots: list[dict] = []
+        for session in sessions:
+            phase = session_phase(session)
+            phases[phase] = phases.get(phase, 0) + 1
+            if phase == "archived":
+                continue
+            tracked += 1
+            tool = str(session.get("tool") or "unknown").lower()
+            tools[tool] = tools.get(tool, 0) + 1
+            if phase in ("idle", "stopped", "trashed"):
+                key = str(session.get("key") or "")
+                item = items_by_key.get(key)
+                releasable = phase == "trashed" or item is None
+                if item is not None and not releasable:
+                    state = str(item.get("state") or "").lower()
+                    stage = norm_stage(item.get("stage"))
+                    releasable = (
+                        state in ENDED
+                        or state in ("open", "answered")
+                        or bool(item.get("parked"))
+                        or stage in NON_WORKING_STAGES
+                    )
+                if releasable:
+                    idle_slots.append(
+                        {
+                            "sid": str(session.get("sid")),
+                            "key": key or "?",
+                            "tool": tool,
+                            "phase": phase,
+                            "item_state": item.get("state") if item else None,
+                            "item_stage": item.get("stage") if item else None,
+                            "reason": "session in trash" if phase == "trashed" else ("item missing" if item is None else "non-working item"),
+                        }
+                    )
+
+        # Scope leaks (simple heuristic, see report note)
+        leaks: list[dict] = []
+        own_orgs = org_owners.get(desk_id, set())
+        own_excluded = excluded.get(desk_id, set())
+        for it in active:
+            key = str(it.get("key") or "?")
+            repo = str(it.get("repo") or "").strip()
+            title = str(it.get("title") or "")
+            reason = None
+            if repo:
+                repo_l = repo.lower()
+                if repo_l in own_excluded:
+                    reason = f"repo {repo} is excluded from {desk_id} instructions"
+                elif "/" in repo_l:
+                    owner = repo_l.split("/", 1)[0]
+                    owners = sorted(d for d, claimed in org_owners.items() if owner in claimed and d != desk_id)
+                    if owner not in own_orgs and owners:
+                        reason = f"repo org '{owner}' is owned by {'/'.join(owners)} desk"
+            if not reason and title:
+                for token in re.findall(r"(?i)([a-z0-9_.-]+/[a-z0-9_.-]+)", title):
+                    token_l = token.lower()
+                    if token_l in own_excluded:
+                        reason = f"title names repo {token} excluded from {desk_id}"
+                        break
+                    owner = token_l.split("/", 1)[0]
+                    owners = sorted(d for d, claimed in org_owners.items() if owner in claimed and d != desk_id)
+                    if owner not in own_orgs and owners:
+                        reason = f"title names repo org '{owner}' owned by {'/'.join(owners)} desk"
+                        break
+            if reason:
+                leaks.append({"key": key, "title": title, "repo": repo, "reason": reason})
+
+        desk_metrics = {
+            "id": desk_id,
+            "unavailable": desk["unavailable"],
+            "started": len(started),
+            "ended": len(ended_items),
+            "ended_done": done_count,
+            "ended_dropped": dropped_count,
+            "new_active": len(new_items),
+            "new_ages": new_ages,
+            "oldest_new": oldest_new,
+            "queued": queued,
+            "waiting": waiting,
+            "needs_you": needs_you,
+            "due_misses": due_misses,
+            "late_dues": late_dues,
+            "cards_24h": cards_24h,
+            "contradictions": contradictions,
+            "tracked": tracked,
+            "phases": phases,
+            "tools": tools,
+            "self_cap": desk["self_cap"],
+            "idle_slots": idle_slots,
+            "scope_leaks": leaks,
+            "active": len(active),
+        }
+        per_desk[desk_id] = desk_metrics
+
+        overall["started"] += len(started)
+        overall["ended"] += len(ended_items)
+        overall["ended_done"] += done_count
+        overall["ended_dropped"] += dropped_count
+        overall["new_active"] += len(new_items)
+        overall["new_ages"].extend(new_ages)
+        overall["queued"] += queued
+        overall["waiting"] += waiting
+        overall["needs_you"] += needs_you
+        overall["due_misses"].extend({"desk": desk_id, **x} for x in due_misses)
+        overall["late_dues"].extend({"desk": desk_id, **x} for x in late_dues)
+        overall["cards_24h"].extend({"desk": desk_id, **x} for x in cards_24h)
+        overall["contradictions"].extend({"desk": desk_id, **x} for x in contradictions)
+        overall["tracked"] += tracked
+        for phase, count in phases.items():
+            overall["phases"][phase] = overall["phases"].get(phase, 0) + count
+        for tool, count in tools.items():
+            overall["tools"][tool] = overall["tools"].get(tool, 0) + count
+        overall["idle_slots"].extend({"desk": desk_id, **x} for x in idle_slots)
+        overall["scope_leaks"].extend({"desk": desk_id, **x} for x in leaks)
+
+    return {
+        "desks": per_desk,
+        "overall": overall,
+        "warnings": warnings,
+        "org_owners": {k: sorted(v) for k, v in org_owners.items()},
+    }
+
+
+def omp_spend(desk_ids: list[str], started_at: datetime, now: datetime):
+    exe = shutil.which("omp")
+    if not exe:
+        return None, "omp not found on PATH; spend skipped"
+    try:
+        proc = subprocess.run(
+            [exe, "stats", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return None, f"omp stats failed: {error}; spend skipped"
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip().splitlines()
+        return None, f"omp stats exited {proc.returncode}: {detail[-1] if detail else ''}; spend skipped"
+    try:
+        data = json.loads(proc.stdout)
+    except ValueError as error:
+        return None, f"omp stats --json unreadable: {error}; spend skipped"
+    if not isinstance(data, dict):
+        return None, "omp stats --json not an object; spend skipped"
+
+    folders = data.get("byFolder") if isinstance(data.get("byFolder"), list) else []
+    per_desk = {d: {"cost": 0.0, "requests": 0, "folders": []} for d in desk_ids}
+    other_cost = other_requests = other_folders = 0
+    top_other: list[tuple[float, str]] = []
+    for entry in folders:
+        if not isinstance(entry, dict):
+            continue
+        folder = str(entry.get("folder") or "")
+        cost = entry.get("totalCost") if isinstance(entry.get("totalCost"), (int, float)) else 0.0
+        requests = entry.get("totalRequests") if isinstance(entry.get("totalRequests"), int) else 0
+        matched = None
+        for desk_id in desk_ids:
+            if f"agent-of-empires.desks-{desk_id}-" in folder or folder.endswith(f"agent-of-empires.desks-{desk_id}"):
+                matched = desk_id
+                break
+        if matched:
+            per_desk[matched]["cost"] += cost
+            per_desk[matched]["requests"] += requests
+            per_desk[matched]["folders"].append(folder)
+        else:
+            other_cost += cost
+            other_requests += requests
+            other_folders += 1
+            top_other.append((cost, folder))
+
+    window_cost = None
+    window_requests = None
+    series = data.get("timeSeries") if isinstance(data.get("timeSeries"), list) else []
+    if series:
+        window_cost = 0.0
+        window_requests = 0
+        for entry in series:
+            if not isinstance(entry, dict):
+                continue
+            stamp = entry.get("timestamp")
+            if not isinstance(stamp, (int, float)):
+                continue
+            when = datetime.fromtimestamp(stamp / 1000, tz=timezone.utc)
+            if started_at <= when <= now:
+                cost = entry.get("cost") if isinstance(entry.get("cost"), (int, float)) else 0.0
+                requests = entry.get("requests") if isinstance(entry.get("requests"), int) else 0
+                window_cost += cost
+                window_requests += requests
+
+    first = data.get("overall", {}).get("firstTimestamp") if isinstance(data.get("overall"), dict) else None
+    last = data.get("overall", {}).get("lastTimestamp") if isinstance(data.get("overall"), dict) else None
+    range_start = datetime.fromtimestamp(first / 1000, tz=timezone.utc) if isinstance(first, (int, float)) else None
+    range_end = datetime.fromtimestamp(last / 1000, tz=timezone.utc) if isinstance(last, (int, float)) else None
+    return (
+        {
+            "desks": per_desk,
+            "other": {"cost": other_cost, "requests": other_requests, "folders": other_folders, "top": sorted(top_other, reverse=True)[:5]},
+            "window_cost": window_cost,
+            "window_requests": window_requests,
+            "range": [iso(range_start), iso(range_end)],
+        },
+        None,
+    )
+
+
+def median_age(ages: list[float]) -> str:
+    if not ages:
+        return "—"
+    return fmt_age(statistics.median(ages))
+
+
+def render_markdown(report: dict, spend, spend_err) -> str:
+    now = parse_time(report["now"])
+    started_at = parse_time(report["started_at"])
+    lines: list[str] = []
+    lines.append(f"# Desks scorecard — {iso(now)}")
+    lines.append("")
+    lines.append(f"- Window: last {report['days']} days ({iso(started_at)} → {iso(now)})")
+    lines.append(f"- Desk stores: `{report['desks_dir']}` (`<desk>/desk.json`, read-only)")
+    if spend:
+        lines.append(
+            f"- Spend: `omp stats --json` (retained range {spend['range'][0]} → {spend['range'][1]}; "
+            "folder totals are not window-filterable; window total from hourly series)"
+        )
+    else:
+        lines.append(f"- Spend: unavailable — {spend_err}")
+    lines.append("- Lane caps: `agent-*` skills; self caps parsed from each desk's live instructions")
+    if report["warnings"]:
+        lines.append("- Warnings: " + "; ".join(report["warnings"]))
+    else:
+        lines.append("- Warnings: none")
+    lines.append("")
+
+    overall = report["overall"]
+    lines.append("## Overall")
+    lines.append("")
+    lines.append("| Metric | Value |")
+    lines.append("|---|---|")
+    lines.append(f"| Flow: started in window | {overall['started']} |")
+    lines.append(f"| Flow: ended in window | {overall['ended']} (done {overall['ended_done']}, dropped {overall['ended_dropped']}) |")
+    oldest = overall.get("oldest_new")
+    oldest_new = f"oldest {fmt_age(oldest[0])} ({oldest[1]})" if oldest else "oldest —"
+    lines.append(f"| Flow: active new | {overall['new_active']} (median {median_age(overall['new_ages'])}, {oldest_new}) |")
+    lines.append(f"| Flow: queued / waiting / needs you | {overall['queued']} / {overall['waiting']} / {overall['needs_you']} |")
+    lines.append(f"| Reliability: due misses | {len(overall['due_misses'])} |")
+    lines.append(f"| Reliability: late dues | {len(overall['late_dues'])} |")
+    lines.append(f"| Reliability: cards unanswered >24h | {len(overall['cards_24h'])} |")
+    lines.append(f"| Reliability: contradictions | {len(overall['contradictions'])} |")
+    phases = overall["phases"]
+    lines.append(
+        f"| Utilisation: tracked sessions | {overall['tracked']} "
+        f"(running {phases.get('running', 0)}, idle {phases.get('idle', 0)}, stopped {phases.get('stopped', 0)}, "
+        f"trashed {phases.get('trashed', 0)}, archived {phases.get('archived', 0)}) |"
+    )
+    lines.append(f"| Utilisation: idle sessions holding slots | {len(overall['idle_slots'])} |")
+    lines.append(f"| Scope leaks | {len(overall['scope_leaks'])} |")
+    if spend:
+        lines.append(
+            f"| Spend (desk folders, retained range) | ${sum(d['cost'] for d in spend['desks'].values()):.2f} "
+            f"({sum(d['requests'] for d in spend['desks'].values())} req) |"
+        )
+        if spend["window_cost"] is not None:
+            lines.append(f"| Spend (window, hourly series) | ${spend['window_cost']:.2f} ({spend['window_requests']} req) |")
+    else:
+        lines.append("| Spend | unavailable |")
+    lines.append("")
+
+    desk_ids = list(report["desks"].keys())
+    lines.append("## Flow")
+    lines.append("")
+    lines.append("| Desk | Started | Ended (done/dropped) | Active new | Oldest new | Median new | Queued | Waiting | Needs you |")
+    lines.append("|---|---|---|---|---|---|---|---|---|")
+    for desk_id in desk_ids:
+        d = report["desks"][desk_id]
+        if d["unavailable"]:
+            lines.append(f"| {desk_id} | unavailable | — | — | — | — | — | — | — |")
+            continue
+        oldest = f"{fmt_age(d['oldest_new'][0])} ({d['oldest_new'][1]})" if d["oldest_new"] else "—"
+        lines.append(
+            f"| {desk_id} | {d['started']} | {d['ended']} ({d['ended_done']}/{d['ended_dropped']}) "
+            f"| {d['new_active']} | {oldest} | {median_age(d['new_ages'])} | {d['queued']} | {d['waiting']} | {d['needs_you']} |"
+        )
+    lines.append("")
+    over_day = []
+    for desk_id in desk_ids:
+        d = report["desks"][desk_id]
+        count = sum(1 for age in d["new_ages"] if age > 24 * 3600)
+        if count:
+            over_day.append(f"{desk_id} {count}")
+    lines.append("Active `new` items older than 24h: " + (", ".join(over_day) if over_day else "none"))
+    lines.append("")
+
+    lines.append("## Reliability")
+    lines.append("")
+    lines.append("| Desk | Due misses | Late dues | Cards unanswered >24h | Contradictions |")
+    lines.append("|---|---|---|---|---|")
+    for desk_id in desk_ids:
+        d = report["desks"][desk_id]
+        if d["unavailable"]:
+            lines.append(f"| {desk_id} | unavailable | — | — | — |")
+            continue
+        lines.append(
+            f"| {desk_id} | {len(d['due_misses'])} | {len(d['late_dues'])} | {len(d['cards_24h'])} | {len(d['contradictions'])} |"
+        )
+    lines.append("")
+    details = []
+    for desk_id in desk_ids:
+        d = report["desks"][desk_id]
+        if d["unavailable"]:
+            continue
+        parts = []
+        if d["due_misses"]:
+            parts.append(
+                "due misses: "
+                + ", ".join(f"{x['key']} ({x['age']} past; {x['what']})" for x in d["due_misses"])
+            )
+        if d["late_dues"]:
+            parts.append("late dues: " + ", ".join(x["key"] for x in d["late_dues"]))
+        if d["cards_24h"]:
+            parts.append(
+                "cards >24h: " + ", ".join(f"{x['key']}#{x['card']} ({x['age']})" for x in d["cards_24h"])
+            )
+        if d["contradictions"]:
+            parts.append(
+                "contradictions: "
+                + ", ".join(f"{x['key']} ({x['reason']})" for x in d["contradictions"])
+            )
+        if parts:
+            details.append(f"- **{desk_id}**: " + "; ".join(parts))
+    if details:
+        lines.extend(details)
+    else:
+        lines.append("- No reliability findings.")
+    lines.append("")
+
+    lines.append("## Utilisation")
+    lines.append("")
+    lines.append("| Desk | Tracked | Running | Idle | Stopped | Trashed | Tools | Self cap | Idle holding slots |")
+    lines.append("|---|---|---|---|---|---|---|---|---|")
+    for desk_id in desk_ids:
+        d = report["desks"][desk_id]
+        if d["unavailable"]:
+            lines.append(f"| {desk_id} | unavailable | — | — | — | — | — | — | — |")
+            continue
+        tools = ", ".join(f"{tool} {count}" for tool, count in sorted(d["tools"].items())) or "—"
+        cap = str(d["self_cap"]) if d["self_cap"] is not None else "—"
+        lines.append(
+            f"| {desk_id} | {d['tracked']} | {d['phases'].get('running', 0)} | {d['phases'].get('idle', 0)} "
+            f"| {d['phases'].get('stopped', 0)} | {d['phases'].get('trashed', 0)} | {tools} | {cap} | {len(d['idle_slots'])} |"
+        )
+    lines.append("")
+    tool_totals = overall["tools"]
+    free_totals = {t: tool_totals.get(t, 0) for t in LANE_CAPS}
+    lane_parts = []
+    for tool, (cap, note) in LANE_CAPS.items():
+        count = free_totals[tool]
+        flag = " OVER CAP" if count > cap else ""
+        lane_parts.append(f"{tool} {count}/{cap} ({note}){flag}")
+    lines.append("- Machine-wide lanes: " + "; ".join(lane_parts))
+    shared_ids = [d for d in desk_ids if d in ("personal", "aoe")]
+    if shared_ids:
+        shared_tracked = sum(report["desks"][d]["tracked"] for d in shared_ids)
+        caps = [report["desks"][d]["self_cap"] for d in shared_ids if report["desks"][d]["self_cap"]]
+        if caps:
+            total_cap = sum(caps)
+            flag = " OVER CAP" if shared_tracked > total_cap else ""
+            lines.append(f"- Shared free pool (personal + aoe): {shared_tracked}/{total_cap} tracked{flag}")
+        else:
+            lines.append(f"- Shared free pool (personal + aoe): {shared_tracked} tracked")
+    over = []
+    for desk_id in desk_ids:
+        d = report["desks"][desk_id]
+        if d["self_cap"] is not None and d["tracked"] > d["self_cap"]:
+            over.append(f"{desk_id} {d['tracked']}/{d['self_cap']}")
+    if over:
+        lines.append("- Desk over self cap: " + ", ".join(over))
+    for desk_id in desk_ids:
+        d = report["desks"][desk_id]
+        if d["idle_slots"]:
+            items = ", ".join(
+                f"{x['key']}:{x['sid'][:8]} ({x['phase']}, {x['reason']})" for x in d["idle_slots"]
+            )
+            lines.append(f"- Idle/trashed sessions holding slots on {desk_id} ({len(d['idle_slots'])}): {items}")
+    lines.append("")
+
+    lines.append("## Scope leaks")
+    lines.append("")
+    lines.append(
+        "Heuristic: an active item whose `repo` owner org is claimed by another desk's live instructions, "
+        "whose repo this desk's instructions explicitly exclude, or whose title names such a repo/org. "
+        "No free-text title keyword guesses."
+    )
+    lines.append("")
+    if overall["scope_leaks"]:
+        for leak in overall["scope_leaks"]:
+            lines.append(f"- **{leak['desk']}** {leak['key']} ({leak['title']}): {leak['reason']}")
+    else:
+        lines.append("- None found.")
+    lines.append("")
+
+    lines.append("## Spend")
+    lines.append("")
+    if not spend:
+        lines.append(f"- Unavailable: {spend_err}")
+    else:
+        lines.append("| Desk | Cost | Requests | Folder matches |")
+        lines.append("|---|---|---|---|")
+        for desk_id in desk_ids:
+            d = spend["desks"][desk_id]
+            lines.append(
+                f"| {desk_id} | ${d['cost']:.2f} | {d['requests']} | {len(d['folders'])} |"
+            )
+        other = spend["other"]
+        lines.append("")
+        lines.append(
+            f"Other (non-desk) folders: ${other['cost']:.2f} ({other['requests']} req across {other['folders']} folders)."
+        )
+        if other["top"]:
+            top = ", ".join(f"${cost:.2f} {folder}" for cost, folder in other["top"])
+            lines.append(f"Top other folders: {top}")
+        if spend["window_cost"] is not None:
+            lines.append(
+                f"Window total from hourly series: ${spend['window_cost']:.2f} ({spend['window_requests']} req); "
+                f"folder totals above span {spend['range'][0]} → {spend['range'][1]}."
+            )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Read-only desks scorecard (markdown report).")
+    parser.add_argument("--days", type=float, default=7, help="window length in days (default: 7)")
+    parser.add_argument("--now", help="reference time (ISO 8601); default: current UTC time")
+    parser.add_argument("--desks-dir", default=str(DEFAULT_DESKS_DIR), help="desks plugin data folder")
+    parser.add_argument("--json", action="store_true", help="print raw JSON metrics instead of markdown")
+    parser.add_argument("--no-omp-stats", action="store_true", help="skip the omp stats spend section")
+    args = parser.parse_args(argv)
+
+    now = parse_time(args.now) if args.now else datetime.now(timezone.utc)
+    if now is None:
+        print(f"desk-scorecard: invalid --now: {args.now}", file=sys.stderr)
+        return 2
+    if args.days <= 0:
+        print("desk-scorecard: --days must be positive", file=sys.stderr)
+        return 2
+    started_at = now - timedelta(days=args.days)
+    desks_dir = Path(args.desks_dir).expanduser()
+
+    report = analyze_desks(desks_dir, now, started_at)
+    desk_ids = list(report["desks"].keys())
+    if args.no_omp_stats:
+        spend, spend_err = None, "disabled with --no-omp-stats"
+    else:
+        spend, spend_err = omp_spend(desk_ids, started_at, now)
+
+    payload = {
+        "generated_at": iso(now),
+        "now": iso(now),
+        "started_at": iso(started_at),
+        "days": args.days,
+        "desks_dir": str(desks_dir),
+        "desks": report["desks"],
+        "overall": report["overall"],
+        "warnings": report["warnings"],
+        "spend": spend,
+        "spend_error": spend_err,
+    }
+    if args.json:
+        dumps_report = {**payload, "overall": {k: v for k, v in payload["overall"].items()}}
+        print(json.dumps(dumps_report, indent=2, sort_keys=True, default=str))
+    else:
+        print(render_markdown(payload, spend, spend_err))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
