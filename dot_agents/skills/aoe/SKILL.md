@@ -14,6 +14,16 @@ AoE (Agent of Empires) creates and drives agent sessions. **Run `aoe --help` and
 - **Check `list_sessions` before dispatch.** Verify the recipient's ID, profile, and transport; one task per session. Do not restart, convert, cancel, or revive an existing session to deliver a message.
 - **Retry a create only with its `idempotency_key`.** A repeated create with the same key returns the original session with `fresh: false` and delivers nothing; a bare retry can leave two workers on one task.
 
+## Desks
+
+Desk items are person-facing work items; drive them through the desks plugin's `desk.item.*` tools.
+
+- `stage` is a free holding label, not state: only `desk.item.end` sets state done, and `desk.item.put` refuses `stage` done or dropped.
+- `desk.item.put` without a key creates a new item; with a key it only edits that existing item.
+- A `due` stays in the store until acknowledged: a missed wake does not lose it, and ten minutes past it shows as Late and notifies the phone.
+- Cards are answered on the desk page or in the item's session; never answer another desk's card.
+- One item per thread.
+
 ## Peer communication
 
 - **`send` is the peer channel; keep it out of a live editor.** `send` types into a terminal session's pane, so it can still land in a dialog the agent's status rules do not recognise: check `read_output` first, and treat an unexplained wait as a person's decision to make, not a message to deliver. Unlike `aoe send`, the tool refuses with `waiting` when a status rule does detect a dialog or approval, and with `not_running` rather than restarting a stopped session.
