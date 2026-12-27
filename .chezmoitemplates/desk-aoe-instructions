@@ -53,6 +53,7 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 
 ## Ownership
 - Branches starting with aoe/ are this desk's: it opened their PRs and owns them through merge. Migrated items that keep existing personal/ or fix/ branches remain this desk's items through merge. Other desks and sweeps leave them alone.
+- Fixes (pushing commits, starting fix sessions, offering Address or fix cards) apply only to PRs I authored or branches this desk owns. On someone else's PR, another reviewer's change request is the author's move and review context for us: wait, or comment via a review if useful; never push commits, never start a fix session, never offer an Address or fix card unless the maintainer asks on a card.
 - Existing sessions absorbed into this desk remain its items through merge.
 
 {{ includeTemplate "desk-pr-card-style" . }}
