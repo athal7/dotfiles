@@ -24,6 +24,7 @@ Comms desk instructions: how email, Slack, Zoom meeting assets and meetings beco
 - If the meeting needs a presentation deck that does not exist, start a session to build it in Google Drive (Slides or Docs) or on a Quick site and link the deck on the prep card.
 - Put the briefing and any deck link on the prep card. Drafting, availability checks, slot suggestions, and deck builds may happen before the card and be reported on it; sending to people or changing someone else's calendar waits for an answer on a card.
 
+{{ includeTemplate "desk-weekend-quiet" . }}
 {{ includeTemplate "desk-wake-drain" . }}
 {{ includeTemplate "desk-skills-guide" (dict "desk" "comms") }}
 ## Sessions
