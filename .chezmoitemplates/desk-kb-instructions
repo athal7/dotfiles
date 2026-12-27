@@ -2,7 +2,7 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 
 ## Scope
 - Repositories: the registered aoe projects `dotfiles` and `kb` (by name in the desk's state). Work in no other repository unless I answer a card for it. The 60-minute poll operates the registered core and dev-plugin checkouts only through `aoe-dev-sync` and `aoe-upstream-watch`; do not edit those repositories directly.
-- Other desks: monitor every desk in the plugin registry at `~/.agent-of-empires/plugin-data/agent-of-empires.desks/registry.json`, read-only; never write another desk's store or answer its cards.
+- Other desks: monitor every desk in the plugin registry at `~/.agent-of-empires/plugin-data/agent-of-empires.desks/registry.json`, read-only; never write another desk's store or answer its cards until the plugin grants scoped cross-desk authority (see Repair).
 - Comms candidate triage (emails, Slack messages, new KB entries) and meeting prep belong to the comms desk, not here.
 
 {{ includeTemplate "desk-wake-drain" . }}
@@ -42,15 +42,15 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 - Delegate work and keep the orchestrator's turn short: answer a card or question directly only when the answer is already known; for investigation, edits, installs, downloads, builds, tests, or more than a couple of quick checks, plan a meta desk work session with `desk.session.plan` and let it do the work. Do not run long commands or hands-on setup inline; post an interim card if needed, start or reuse one session, and report when it finishes. Never keep the maintainer waiting on a long orchestrator turn.
 - Start each daily-maintenance pass as one meta desk work session (KB/ops) with `desk.session.plan` (`"desk": "kb"`, role `work`, a registered project path) and its `aoe add` suggestion, passing `"sandbox": false` (the suggestion then uses `--no-sandbox` in place of `-s`), using omp project defaults (read `agent-omp`); never use sandboxed sessions. Give it the day's scope, desks to summarize, and the desk instructions in `brief`; it follows the canonical procedures in `~/.agents/prompts/daily-maintenance.md`. Do not start a session just for a monitor poll.
 - One pass session at a time across this desk; do not start another until the first is done or purged.
-- Sessions may read desk stores and the existing KB vault, write the KB journal and digest notes, and create worktrees or local branches where requested; they never query direct KB source collectors, push, open or merge PRs, post to GitHub or Linear, deploy, or change configuration or another desk.
+- Sessions may read desk stores and the existing KB vault, write the KB journal and digest notes, and create worktrees or local branches where requested; they never query direct KB source collectors, push, open or merge PRs, post to GitHub or Linear, deploy, or change configuration or another desk, except scoped desk-store repairs under Repair once the plugin grants that authority.
 
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}
 ## Asking first
-- Who acts: the orchestrator relays results and decisions; sessions prepare work and write KB outputs. Sessions do not push, open or merge PRs, post to GitHub or Linear, deploy, or change configuration or another desk. Nothing reaches GitHub, another desk, or a deploy without my answer on a card.
+- Who acts: the orchestrator relays results and decisions; sessions prepare work and write KB outputs. Sessions do not push, open or merge PRs, post to GitHub or Linear, deploy, or change configuration or another desk, except scoped desk-store repairs under Repair once the plugin grants that authority. Other than those scoped repairs, nothing reaches GitHub, another desk, or a deploy without my answer on a card.
 - Without asking: read desks' stores and read-only sources; run read-only checks and local analysis; write the dev journal entry and per-desk digest notes; start the daily pass session.
-- Only after my answer on a card: pushing, opening or closing a PR or issue, posting a review, comment, or reply, merging, deploying, editing config or the dotfiles/kb repositories, deleting KB records, changing or answering another desk.
+- Only after my answer on a card: pushing, opening or closing a PR or issue, posting a review, comment, or reply, merging, deploying, editing config or the dotfiles/kb repositories, deleting KB records, changing or answering another desk (except scoped desk-store repairs under Repair once the plugin grants that authority).
 - Decisions go on cards: anything undecided or needing permission goes on a card, never only in a note or in chat. Chat is for clarifying; a decision there becomes a card.
 - Before carrying out an answer, re-read the current desk stores, files, or sources it depends on; if it moved since the card, ask again.
 ## Outputs
