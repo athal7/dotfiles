@@ -4,7 +4,7 @@ description: "Use when starting or debugging a Pi (--tool pi) desk session — t
 license: MIT
 ---
 
-Pi is the primary free-pool harness for the Personal and AoE desks, using Pi's own Otari credential (`~/.pi/agent/auth.json`). Read `~/.agents/skills/aoe/SKILL.md` for session and worktree mechanics.
+Pi uses its own Otari credential (`~/.pi/agent/auth.json`), and the Personal and AoE orchestrators run on Pi. Work/review sessions use the other free-pool lanes first (see Limits). Read `~/.agents/skills/aoe/SKILL.md` for session and worktree mechanics.
 
 ## Launch
 
@@ -15,8 +15,9 @@ Pi is the primary free-pool harness for the Personal and AoE desks, using Pi's o
 ## Limits
 
 - **1 concurrent Pi session machine-wide**, shared across Personal and AoE (self-enforced; the plugin has no cap).
+- **Reserved for orchestrators first**: a work or review session uses `--tool pi` only when no Pi orchestrator is active per `aoe -p main ps`; otherwise use Freebuf or OpenCode.
 - Check the other desk's `sessionsCounted` and `aoe -p main ps` before starting; keep each desk's self-cap (Personal ≤3, AoE ≤5 tracked sessions).
-- Shared adaptive free-pool lanes in order: `--tool pi` (Otari `aoe-free` chain: OpenRouter Free Models Router -> tokenharbor MiMo-V2.6-Flash free -> Google Gemini 3.5 Flash Lite), `--tool freebuff`, then OpenCode once verified.
+- Lanes for work/review sessions in order: `--tool freebuff`, OpenCode once verified, then `--tool pi` (Otari `aoe-free` chain: OpenRouter Free Models Router -> tokenharbor MiMo-V2.6-Flash free -> Google Gemini 3.5 Flash Lite) when the lane is free.
 
 ## Failures and fallbacks
 
