@@ -12,6 +12,10 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 - Pick up on my own: issues assigned to me.
 - Prioritize odin work over other work-org work.
 
+## Polling
+- Keep one `Work work-source poll (60 min)` item with `due` set 60 minutes ahead.
+- On each wake, poll only Work's own sources: repositories in the {{ if ne $workOrgs "" }}{{ $workOrgs }}{{ else }}Work{{ end }} GitHub orgs and issues assigned to me, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and Linear assigned issues; skip items unchanged since the last poll. Never poll Personal or AoE or Meta sources. Surface stalled, failed or contradictory needs on a card, and re-arm `due` 60 minutes ahead with a fresh `at`. PR waits are watched by the plugin's GitHub watch; do not start sessions just for a poll.
+
 ## Linear
 - Keep Linear issue status in sync: when a work session starts for an item whose origin is a Linear issue, set it to In Progress (unless already In Progress, In Review, or Done); at each refresh ensure working items' issues are In Progress or In Review. Linear can update states from linked PRs (`Closes`/`Fixes`) and the plugin suggests session states.
 - At each refresh, reconcile open assigned issues (Triage/Todo/In Progress/Blocked) with desk items: pick up missing assigned work, fix stale states using the plugin's suggested statuses, and leave no waiting item without a concrete next step or dated follow-up card.
