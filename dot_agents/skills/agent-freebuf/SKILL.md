@@ -13,9 +13,10 @@ Freebuf is a terminal-only AoE agent plugin (`agent-of-empires.aoe-freebuf`): no
 
 ## Limits and pre-start check
 
-- Free tier: **1 concurrent session machine-wide**. Paid `deepseek-flash`: up to **5 concurrent**.
-- Before **any** `--tool freebuff` start run `aoe -p main ps` and look for a `freebuff` row (running or attached) on any desk or profile. That row owns the free slot: do not start another; fall back to Pi or OpenCode when healthy, or leave the item Queued.
-- Never stop another desk's running or attached session to free the slot. Purge only idle, finished, or dead sessions (`desk-slot-release`).
+- Free tier: **1 concurrent session machine-wide**. Paid `deepseek-flash` (efficient tier): up to **5 concurrent** across CLI and Desktop, shared machine-wide, until the 5-hour / weekly quota runs out — capacity is not 1.
+- Before a `--tool freebuff` start run `aoe -p main ps` to see live `freebuff` rows on any desk or profile. On the paid tier, start up to the cap (5 total, counting your new one); on the free tier, any live row fills the single slot.
+- When a blocked marker below appears, treat the quota as exhausted for now: no new Freebuf starts until it resets; fall back to Pi or OpenCode when healthy, or leave the item Queued.
+- Never stop another desk's running or attached session to free a slot. Purge only idle, finished, or dead sessions (`desk-slot-release`).
 - The plugin enforces no cap; desk session budgets remain self-enforced.
 
 ## Blocked markers: treat as limited, not failed
