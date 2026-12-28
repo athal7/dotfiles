@@ -12,6 +12,7 @@ usage() { echo "usage: chezmoi-deploy [branch]" >&2; exit 2; }
 
 main() {
   local branch="${1:-}"
+  local branch_worktree="" candidate="" line=""
   if [ -z "$branch" ]; then
     branch="$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
     [ -n "$branch" ] || { echo "chezmoi-deploy: unable to infer branch; pass it explicitly" >&2; exit 1; }
@@ -30,7 +31,6 @@ main() {
   fi
 
   if ! git -C "$PRIMARY" merge-base --is-ancestor main "$branch"; then
-    local branch_worktree="" candidate="" line=""
     while IFS= read -r line; do
       case "$line" in
         "worktree "*) candidate="${line#worktree }" ;;
@@ -59,6 +59,14 @@ main() {
       git -C "$PRIMARY" switch main >/dev/null \
         || { echo "chezmoi-deploy: unable to return primary checkout to main after rebase" >&2; exit 1; }
     fi
+  fi
+
+  # Validate the branch's desk renders before it reaches main when the branch
+  # has a worktree; the merged-main check below covers branches without one.
+  if [ -n "$branch_worktree" ] && [ -f "$branch_worktree/scripts/validate-desk-renders.py" ]; then
+    echo "chezmoi-deploy: validating desk renders on '$branch'…"
+    python3 "$branch_worktree/scripts/validate-desk-renders.py" --source "$branch_worktree" \
+      || { echo "chezmoi-deploy: desk render validation failed; aborting before merge" >&2; exit 1; }
   fi
 
   echo "chezmoi-deploy: fast-forward merging '$branch' into main…"
