@@ -2,10 +2,13 @@
 - A plan approved on a card before building anything beyond one small file. No plan card for a fix the issue spells out.
 
 ## Demo
-- UI changes need a recording: the session runs the real app{{ if ne .desk "work" }} (for agent-of-empires, a real `aoe serve`){{ end }}, drives it in Chromium and attaches an MP4 to the PR; the page shows a poster frame or screenshots and links the recording.
-- Put the recording or screenshots on the PR approval card itself (card `media` from the session's demo.json). A UI-change approval card without visuals is incomplete; do not ask to open the PR until the media is attached.
+- Changes users see or do (UI, docs, settings) need a demo: for UI the session runs the real app{{ if ne .desk "work" }} (for agent-of-empires, a real `aoe serve`){{ end }} and drives it in Chromium; it attaches the recording or screenshots to the PR, and the page shows a poster frame or screenshots and links the recording.
+- Record a short silent clip (only the first 30 seconds play; MP4/MOV/WebM) or screenshots (PNG/JPG/GIF/WebP), up to 4 media files of at most 25 MB each.
+- Put the recording or screenshots on the PR approval card itself (card `media` from the session's demo.json, with its captions), rendered on the card. A user-visible change's approval card without visuals is incomplete; do not ask to open the PR until the media is attached.
+- When no visual applies (CLI, backend, config), show a terminal capture or test output on the card with logs under a fold, or say in one sentence why no evidence applies.
 
 ## Posting
+- Show the session's drafted PR text (pr.json) on the PR card under a fold, as it will post; put long evidence in the PR body under `<details><summary>` folds.
 - Follow the maintainer's skills when a task matches (`~/.agents/skills/<name>/SKILL.md`): `shipit` (commits, PR body, review gates, merge), `merge-request` (review replies, threads, stale-review dismissal), `code-review` (findings and verdicts), `communication` (prose), `gh-stack` (stacked PRs), `homebrew-release` (merged release tap updates); the desk adds nothing.
 {{- if ne .desk "work" }}
 - When a fix session has finished locally with tests passing (done.json), the desk pushes its branch and posts the reply on the PR (updating the PR body when a suggested body exists) without a card; still ask for media/screenshots that need attaching, a force-push, or a real judgment call.
