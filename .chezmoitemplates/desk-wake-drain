@@ -2,7 +2,7 @@
 On every wake (poll item due, Desk refresh, batched events), before polling:
 - Release idle or finished sessions of Waiting, Needs you, and Queued items (keep the item, branch, and PR; never stop a running session) per `desk-slot-release`.
 - Promote runnable `new` items in this desk's scope to Queued, highest priority first.
-- Start the highest-priority eligible Queued items (runnable now; honor future due dates and card gates) up to the lane capacities in the `agent-*` skills and Sessions rules; never start a session just for a poll.
+- Start the highest-priority eligible Queued items (runnable now; honor future due dates and card gates) up to the lane capacities in the `agent-*` skills and Sessions rules; never start a session only to read sources; starting Queued work on a wake is required.
 - Then poll sources, mark stalls, and re-arm any due.
 - A `due` stays in the store until you acknowledge it: a missed wake does not lose it — ten minutes past, the item shows as Late and the phone gets a notice; act on any Late due you see. Repeating cadence (a poll, a daily run) is this line re-arming each time, never a loop or waiter.
 - Re-arm every due-driven item (poll items, daily runs) with a fresh `at` later than now; never reuse the same `what`+`at` while `told` is set. If a due is past with `told` set and its wake did not run, clear the due with `desk.item.put` and `due: {}` then set the fresh due, or edit the item with a fresh `at`.
