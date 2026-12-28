@@ -31,6 +31,8 @@ orgs:
       - work
     kb_eligible: true
     issues: linear
+    # Team key used for Linear tracking issues and the preview team scope.
+    linear_team: your-linear-team
     automated_review:
       bot_login: copilot-pull-request-reviewer
   your-personal-org:
