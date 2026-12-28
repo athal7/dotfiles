@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Runtime checks for the AoE daemon start/restart helpers:
-# - aoe-serve-start is idempotent, uses the 0600 passphrase file, clears a
-#   foreign :443 route, and retries once after a cleared-route race.
+# - aoe-serve-start leaves a tailnet + passphrase daemon alone, replaces a
+#   daemon in another mode (token or non-tailnet) after stopping it, uses the
+#   0600 passphrase file, clears a foreign :443 route, and retries once after a
+#   cleared-route race.
 # - aoe-core-dev-sync clears a stale non-owned route before restart and falls
 #   back to the tailnet passphrase helper when restart fails.
 set -euo pipefail
@@ -19,17 +21,27 @@ no() { printf '  FAIL %s\n' "$1"; fail=$((fail + 1)); }
 assert_eq() { if [ "$2" = "$3" ]; then ok "$1"; else no "$1 (want '$3', got '$2')"; fi; }
 assert_contains() { if printf '%s' "$2" | grep -Fq -- "$3"; then ok "$1"; else no "$1 (missing '$3' in: $2)"; fi; }
 
+write_launch() {
+  local dir="$1" tailnet="$2" auth="$3"
+  printf '{"tailnet": %s, "auth_mode": "%s"}\n' "$tailnet" "$auth" \
+    >"$dir/home/.config/agent-of-empires/serve.launch"
+}
+
 make_env() {
   local dir="$1"
   mkdir -p "$dir/home/.config/agent-of-empires" "$dir/home/Library/Logs" "$dir/bin" "$dir/state"
   printf 'test-passphrase\n' >"$dir/home/.config/agent-of-empires/serve-passphrase"
   chmod 600 "$dir/home/.config/agent-of-empires/serve-passphrase"
-  cat >"$dir/bin/aoe" <<'EOF'
+  cat >"$dir/bin/aoe" <<'AOE'
 #!/bin/sh
 printf '%s\n' "$*" >>"$TEST_STATE/aoe_calls"
 case "$1 $2" in
   "serve --status")
     [ -f "$TEST_STATE/running" ] && exit 0 || exit 1 ;;
+  "serve --stop")
+    rm -f "$TEST_STATE/running"
+    rm -f "$HOME/.config/agent-of-empires/serve.launch"
+    exit 0 ;;
   "serve --restart")
     [ -n "${AOE_SERVE_PASSPHRASE-}" ] && printf '%s' "$AOE_SERVE_PASSPHRASE" >"$TEST_STATE/restart_passphrase"
     if [ -f "$TEST_STATE/restart_fail" ]; then exit 1; fi
@@ -38,13 +50,14 @@ case "$1 $2" in
   "serve --tailnet")
     printf '%s' "${AOE_SERVE_PASSPHRASE-}" >"$TEST_STATE/passphrase_seen"
     if [ -f "$TEST_STATE/fail_once" ]; then rm -f "$TEST_STATE/fail_once"; exit 1; fi
+    printf '{"auth_mode": "passphrase", "tailnet": true}\n' >"$HOME/.config/agent-of-empires/serve.launch"
     touch "$TEST_STATE/running"
     exit 0 ;;
 esac
 exit 0
-EOF
+AOE
   chmod +x "$dir/bin/aoe"
-  cat >"$dir/bin/tailscale" <<'EOF'
+  cat >"$dir/bin/tailscale" <<'TS'
 #!/bin/sh
 printf '%s\n' "$*" >>"$TEST_STATE/tailscale_calls"
 case "$1 $2" in
@@ -58,7 +71,7 @@ case "$1 $2" in
     rm -f "$TEST_STATE/route_8080" "$TEST_STATE/route_4097" ;;
 esac
 exit 0
-EOF
+TS
   chmod +x "$dir/bin/tailscale"
 }
 
@@ -73,9 +86,27 @@ echo "aoe-serve-start"
 D="$WORK/start"
 make_env "$D"
 touch "$D/state/running"
+write_launch "$D" true passphrase
 run_start "$D"
-assert_eq "running daemon is left alone" "$(cat "$D/state/aoe_calls")" "serve --status"
+assert_eq "matching daemon is left alone" "$(cat "$D/state/aoe_calls")" "serve --status"
 if [ ! -f "$D/state/passphrase_seen" ]; then ok "no duplicate start"; else no "started a second daemon"; fi
+
+D="$WORK/start-token"
+make_env "$D"
+touch "$D/state/running"
+write_launch "$D" false token
+run_start "$D"
+assert_contains "token-mode daemon stopped" "$(cat "$D/state/aoe_calls")" "serve --stop"
+assert_contains "token-mode daemon replaced tailnet passphrase" "$(cat "$D/state/aoe_calls")" "serve --tailnet --auth passphrase --port 4097 --no-open"
+assert_eq "replacement passphrase comes from file" "$(cat "$D/state/passphrase_seen")" "test-passphrase"
+
+D="$WORK/start-tailnet-token"
+make_env "$D"
+touch "$D/state/running"
+write_launch "$D" true token
+run_start "$D"
+assert_contains "tailnet token-auth daemon stopped" "$(cat "$D/state/aoe_calls")" "serve --stop"
+assert_contains "tailnet token-auth daemon replaced" "$(cat "$D/state/aoe_calls")" "serve --tailnet --auth passphrase --port 4097 --no-open"
 
 D="$WORK/start-route"
 make_env "$D"
@@ -118,6 +149,7 @@ case "\$1 \$2" in
     exit 0 ;;
   "serve --tailnet")
     printf '%s' "\${AOE_SERVE_PASSPHRASE-}" >"\$TEST_STATE/passphrase_seen"
+    printf '{"auth_mode": "passphrase", "tailnet": true}\n' >"\$HOME/.config/agent-of-empires/serve.launch"
     touch "\$TEST_STATE/running"
     exit 0 ;;
 esac

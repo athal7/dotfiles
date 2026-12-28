@@ -120,13 +120,17 @@ daily use in without typing it.
 
 The `aoe` MCP server in `.chezmoidata/mcp.yaml` expects the daemon on port 4097,
 which `[serve] port` in `~/.config/agent-of-empires/config.toml` sets. The
-`aoe-serve-start` helper (run by a login LaunchAgent that retries failed starts
-every 30 seconds) starts it with
+`aoe-serve-start` helper starts it with
 `aoe serve --tailnet --auth passphrase`, reading the passphrase from the 0600
-`serve-passphrase` file: that binds loopback on 4097 and serves
-`https://<machine>.<tailnet>.ts.net` through `tailscale serve`, reachable only
-inside the tailnet, and removes the route when the daemon stops. It detaches
-into a managed daemon, which is what lets `aoe serve --stop` and `aoe update`
+`serve-passphrase` file. The login LaunchAgent runs it at load, every 5
+minutes, and retries a failed start after 30 seconds, so a crash or a TUI/CLI
+autostart in local token mode is repaired automatically. The helper checks
+`~/.config/agent-of-empires/serve.launch` for `"tailnet": true` and
+`"auth_mode": "passphrase"`; if another mode is running it stops that daemon
+(detached) before starting the tailnet passphrase daemon. It binds loopback on
+4097 and serves `https://<machine>.<tailnet>.ts.net` through `tailscale serve`,
+reachable only inside the tailnet, and removes the route when the daemon stops.
+It detaches into a managed daemon, which is what lets `aoe serve --stop` and `aoe update`
 manage it later. The helper is idempotent, so `aoe-serve-start` is also safe
 to run manually. `aoe serve --restart` replays the recorded launch and recalls
 the recorded passphrase, so the tailnet passphrase policy survives daemon

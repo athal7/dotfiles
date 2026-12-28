@@ -1,8 +1,10 @@
 #!/bin/sh
-# aoe-serve-start - start the AoE daemon in tailnet + passphrase mode.
+# aoe-serve-start - ensure the AoE daemon runs in tailnet + passphrase mode.
 #
-# Idempotent: exits 0 while a daemon is already running, so it is safe as a
-# login LaunchAgent and as the recovery path for a failed `serve --restart`.
+# Idempotent: leaves a daemon alone when serve.launch records tailnet true and
+# auth_mode passphrase. A daemon in another mode (token, non-tailnet) is stopped
+# first, then replaced with a tailnet + passphrase daemon. Safe as a periodic
+# LaunchAgent and as the recovery path for a failed `serve --restart`.
 # The passphrase is read from the 0600 file instead of being stored in source.
 set -u
 
@@ -10,6 +12,7 @@ export AOE_NO_AUTOSTART=1
 
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/agent-of-empires"
 PASSPHRASE_FILE="$CONFIG_DIR/serve-passphrase"
+LAUNCH_FILE="$CONFIG_DIR/serve.launch"
 PORT="${AOE_SERVE_PORT:-4097}"
 AOE="${AOE_BIN:-$HOME/.local/bin/aoe}"
 if [ ! -x "$AOE" ]; then
@@ -28,9 +31,51 @@ if [ -z "$AOE" ]; then
   exit 0
 fi
 
+# True when serve.launch records the tailnet + passphrase launch we manage.
+daemon_mode_matches() {
+  [ -f "$LAUNCH_FILE" ] || return 1
+  normalized="$(tr -d ' \t\r\n' <"$LAUNCH_FILE" 2>/dev/null || true)"
+  case "$normalized" in
+    *'"tailnet":true'*'"auth_mode":"passphrase"'*) return 0 ;;
+    *'"auth_mode":"passphrase"'*'"tailnet":true'*) return 0 ;;
+  esac
+  return 1
+}
+
+# Stop a running daemon in its own session so a shutdown signal aimed at this
+# script's process group cannot kill the stop command, then wait for it to exit.
+stop_running_daemon() {
+  log "stopping daemon in wrong mode"
+  if command -v perl >/dev/null 2>&1; then
+    perl -MPOSIX=setsid -e 'setsid(); exec @ARGV' "$AOE" serve --stop >>"$LOG" 2>&1
+  else
+    "$AOE" serve --stop >>"$LOG" 2>&1
+  fi
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    log "warn: serve --stop exited $rc"
+  fi
+  i=0
+  while [ "$i" -lt 60 ]; do
+    if ! "$AOE" serve --status >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.25
+    i=$((i + 1))
+  done
+  log "daemon still running after serve --stop"
+  return 1
+}
+
 if "$AOE" serve --status >/dev/null 2>&1; then
-  echo "aoe daemon already running"
-  exit 0
+  if daemon_mode_matches; then
+    echo "aoe daemon already running in tailnet passphrase mode"
+    exit 0
+  fi
+  if ! stop_running_daemon; then
+    echo "aoe daemon is running in another mode and could not be stopped; see $LOG" >&2
+    exit 1
+  fi
 fi
 
 if [ ! -s "$PASSPHRASE_FILE" ]; then

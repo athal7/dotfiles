@@ -74,6 +74,11 @@ launchagents:
     ProgramArguments:
       - $HOME/.local/bin/aoe-serve-start
     RunAtLoad: true
+    # Re-check every 5 minutes so a crash or a TUI/CLI autostart in local token
+    # mode is repaired back to tailnet + passphrase. A login can happen before
+    # the Tailscale system extension has finished starting; KeepAlive retries a
+    # failed start, but a successful exit waits for the next interval.
+    StartInterval: 300
     # A login can happen before the Tailscale system extension has finished
     # starting. Keep retrying after a failed start, but stop once the helper
     # succeeds so an intentional `aoe serve --stop` stays stopped.
