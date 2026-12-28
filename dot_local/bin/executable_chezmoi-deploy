@@ -72,6 +72,15 @@ main() {
       || { echo "chezmoi-deploy: could not decrypt local.yaml.sops (age key in Keychain chezmoi/sops_age_key?)" >&2; exit 1; }
   fi
 
+  # Desks plugin gate: render every desk definition and instruction before the
+  # apply. Invalid JSON, schema or field limits, or an instruction diff over the
+  # plugin's 8 KB proposal gate blocks the deploy while ~ is still untouched.
+  if [ -f "$PRIMARY/scripts/validate-desk-renders.py" ]; then
+    echo "chezmoi-deploy: validating desk renders…"
+    python3 "$PRIMARY/scripts/validate-desk-renders.py" --source "$PRIMARY" \
+      || { echo "chezmoi-deploy: desk render validation failed; aborting before apply" >&2; exit 1; }
+  fi
+
   # Render review: the pending diff is the change report for the deploy. It is
   # printed before applying so the change can be judged on its rendered output
   # instead of on a script of expected template values.

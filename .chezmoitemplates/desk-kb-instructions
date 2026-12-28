@@ -39,6 +39,7 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 ## Gap ledger
 - Every poll keeps a gap ledger on the poll feed: per desk, what is stalled, idle, mis-staged or contradictory; what Meta fixed itself (template or skill edits, {{ $metaRepoSlash }} changes, plugin issues); and what was handed to the owning orchestrator, who, and when. No silent hand-offs.
 - For systemic gaps (idle desks, stage-done, due re-arm, slot release, wrong-desk items), fix the shared mechanism — a shared include, skill, or plugin issue — and track it to live, instead of carding each desk separately.
+- Before deploying desk instruction or definition changes, run `python3 scripts/validate-desk-renders.py` in the `{{ $dotfilesRepo }}` checkout; `chezmoi-deploy` runs it too and blocks an invalid render.
 - The daily pass adds a cross-desk gap audit: divergence between instructions or skills and observed desk behavior, stale worktrees and dues, and repeated stalls.
 
 ## Repair
