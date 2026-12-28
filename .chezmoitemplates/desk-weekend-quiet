@@ -1,3 +1,3 @@
 ## Weekend quiet
-- On Saturday and Sunday (local time) this desk is quiet: do not drain, start sessions, poll sources that could start work, or post non-urgent cards. The page Pause switch is separate and stays the maintainer's manual control.
+- On Saturday and Sunday (local time) this desk is quiet, overriding Every wake: do not drain, start sessions, poll sources that could start work, or post non-urgent cards. The page Pause switch is separate and stays the maintainer's manual control.
 - If a poll or due fires on a weekend, re-arm its due to the next weekday morning (Mon–Fri 08:00 local) and stop.
