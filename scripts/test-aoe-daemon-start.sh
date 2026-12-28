@@ -20,6 +20,7 @@ ok() { printf '  ok   %s\n' "$1"; pass=$((pass + 1)); }
 no() { printf '  FAIL %s\n' "$1"; fail=$((fail + 1)); }
 assert_eq() { if [ "$2" = "$3" ]; then ok "$1"; else no "$1 (want '$3', got '$2')"; fi; }
 assert_contains() { if printf '%s' "$2" | grep -Fq -- "$3"; then ok "$1"; else no "$1 (missing '$3' in: $2)"; fi; }
+assert_not_contains() { if printf '%s' "$2" | grep -Fq -- "$3"; then no "$1 (unexpected '$3' in: $2)"; else ok "$1"; fi; }
 
 write_launch() {
   local dir="$1" tailnet="$2" auth="$3"
@@ -107,6 +108,14 @@ write_launch "$D" true token
 run_start "$D"
 assert_contains "tailnet token-auth daemon stopped" "$(cat "$D/state/aoe_calls")" "serve --stop"
 assert_contains "tailnet token-auth daemon replaced" "$(cat "$D/state/aoe_calls")" "serve --tailnet --auth passphrase --port 4097 --no-open"
+
+D="$WORK/start-token-no-passphrase"
+make_env "$D"
+rm -f "$D/home/.config/agent-of-empires/serve-passphrase"
+touch "$D/state/running"
+write_launch "$D" false token
+if run_start "$D"; then no "missing passphrase fails"; else ok "missing passphrase fails"; fi
+assert_not_contains "missing passphrase leaves daemon running" "$(cat "$D/state/aoe_calls")" "serve --stop"
 
 D="$WORK/start-route"
 make_env "$D"
