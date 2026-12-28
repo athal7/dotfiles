@@ -1,7 +1,10 @@
 {{- $d := includeTemplate "desk-pr-data" (dict "ctx" . "desk" "personal") | fromJson -}}
 {{- $handle := index $d "handle" -}}
+{{- $aoeList := index $d "aoeList" -}}
+{{- $aoeOrg := "" -}}
+{{- if gt (len $aoeList) 0 -}}{{- $aoeOrg = replace "`" "" (index $aoeList 0) -}}{{- end -}}
 {
-  "about": "Personal ({{ $handle }}) ideas, reminders and apps: build and review with adaptive free models (Pi/Otari aoe-free, Freebuf, OpenCode). AoE/CodebuffAI org work belongs to the AoE desk.",
+  "about": "Personal ({{ $handle }}) ideas, reminders and apps: build and review with adaptive free models (Pi/Otari aoe-free, Freebuf, OpenCode). {{ if ne $aoeOrg "" }}AoE/{{ $aoeOrg }} org work{{ else }}AoE org work{{ end }} belongs to the AoE desk.",
   "convert": null,
   "enabled": true,
   "group": "Personal",
