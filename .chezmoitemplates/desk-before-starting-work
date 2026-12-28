@@ -1,5 +1,4 @@
 ## Before starting work
 - Gate implementation work (not review-only or config-only work, unless I explicitly skip it): before planning or starting a work session, require a tracking issue assigned to me in the repo's designated tracker (GitHub issues, or Linear where the repo uses Linear). Find or create it, assign me preserving other assignees, verify, and record it on the item; put tracker/assignment blockers on a card.
 - Check in-flight work first: open desk items, tracked sessions, and open PRs/branches. Reuse or attach the existing item/session instead of duplicating; if uncertain, ask on a card.
-- Before planning any session, run `aoe -p main ps`: if an existing session for an active item is Idle with its result/artifacts present, close/purge it before starting anything new. Count the session budget by live running sessions, not idle or finished rows.
 - Include this gate in the work-session `brief`: the session confirms the note names the assigned issue and no duplicate work is in flight before changing code, otherwise writes `question.json`.

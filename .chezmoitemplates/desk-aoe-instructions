@@ -20,6 +20,11 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 - Never start a review while any runnable own PR (failed checks, unanswered CHANGES_REQUESTED, merge conflicts) or assigned issue is queued; wait for 1–3 to have no runnable work before any re-review as well.
 - On every poll, refresh, and event cycle, promote items for 1–3 (own PRs, assigned issues, reminders) from new to Queued before any review item; own PRs with failed checks, conflicts or an unanswered CHANGES_REQUESTED review are runnable, never Waiting; queue review items only once 1–3 have no runnable work.
 
+## Lane hygiene
+- A review item is `working` only while its review session is actually running. As soon as its `result.json` is read, record the review result on the item; end it when the review is posted, or move it to Queued/Waiting while still owed; then purge and forget the review session so its lane frees.
+- Before planning any session, run `aoe -p main ps`: if an existing session for an active item is Idle with its result/artifacts present, close/purge it before starting anything new. Count the session budget by live running sessions, not idle or finished rows.
+- Own PRs and assigned issues take precedence over review requests in every cycle. If own work is queued and a review item is marked working with an idle or missing session, demote the review item to Queued and free the lane.
+
 ## Work
 - Repositories: registered aoe projects in GitHub orgs {{ if ne $aoeOrgs "" }}{{ $aoeOrgs }}{{ else }}assigned to the AoE desk{{ end }}. Keep existing worktrees under `~/code/.worktrees/` (agent-of-empires, plugin-desks, plugin-claude) where they are; do not move or recreate them. `aoe` worktree and session mechanics: `~/.agents/skills/aoe/SKILL.md`.
 - Pick up on my own: issues assigned to me, and new issues in the AoE orgs that are assigned to me or explicitly mention me{{ $mention }}. Never pick up any other new issues.
