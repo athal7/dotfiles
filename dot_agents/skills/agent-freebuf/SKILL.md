@@ -1,6 +1,6 @@
 ---
 name: agent-freebuf
-description: "Use when starting, admitting, or debugging a Freebuf (--tool freebuff) desk session — its 1-free/5-paid concurrency limits, the pre-start aoe -p main ps slot check, blocked markers, fallback to Pi/OpenCode, and terminal-only quirks."
+description: "Use when starting, admitting, or debugging a Freebuf (--tool freebuff) desk session — its free-tier and 1x concurrency limits, the pre-start aoe -p main ps slot check, blocked markers, fallback to Pi/OpenCode, and terminal-only quirks."
 license: MIT
 ---
 
@@ -13,9 +13,9 @@ Freebuf is a terminal-only AoE agent plugin (`agent-of-empires.aoe-freebuf`): no
 
 ## Limits and pre-start check
 
-- Free tier: **1 concurrent session machine-wide**. Paid `deepseek-flash` (efficient tier, 1x): up to **5 concurrent** across CLI and Desktop, shared machine-wide, until the daily hours run out; then concurrency drops to **1 session** until the nightly reset. Capacity is not 1 while hours remain.
+- Free tier: **1 concurrent session machine-wide**. `DeepSeek Flash Efficient` (1x): up to **5 concurrent** across CLI and Desktop, shared machine-wide, until the daily hours run out; it does **NOT** count as a "paid session". The `paid session is in use elsewhere` limit counts only paid models (non-1x), which desks do not use. Capacity is not 1 while daily hours remain; if they are exhausted, fall back to Pi/OpenCode until the nightly reset.
 - Remaining 1x hours show at the **top of a Freebuf terminal session** (signed-in TUI header) and on the freebuff.com account page — not in any local file; the CLI has no usage command. Allowance resets nightly, no rollover. Plan daily hours: Free 30h, Starter 50h, Plus 80h, Pro 130h.
-- Before a `--tool freebuff` start run `aoe -p main ps` to see live `freebuff` rows on any desk or profile. On the paid tier, start up to the cap (5 total, counting your new one); on the free tier, any live row fills the single slot.
+- Before a `--tool freebuff` start run `aoe -p main ps` to see live `freebuff` rows on any desk or profile. With 1x daily hours remaining, start up to the 1x cap (5 total, counting your new one) — that cap is not a paid-session cap; on the free tier, any live row fills the single slot.
 - When a blocked marker below appears, treat the quota as exhausted for now: no new Freebuf starts until it resets; fall back to Pi or OpenCode when healthy, or leave the item Queued.
 - Never stop another desk's running or attached session to free a slot. Purge only idle, finished, or dead sessions (`desk-slot-release`).
 - The plugin enforces no cap; desk session budgets remain self-enforced.
@@ -24,7 +24,7 @@ Freebuf is a terminal-only AoE agent plugin (`agent-of-empires.aoe-freebuf`): no
 
 If the pane shows any of these, Freebuf is limited:
 
-- `paid session is in use elsewhere`
+- `paid session is in use elsewhere` (non-1x paid models only; desks use 1x)
 - `5 hour limit reached` / `5-hour limit reached`
 - `Weekly limit reached` / `Subscription limit reached`
 - `concurrent-session limit across CLI and Desktop`
