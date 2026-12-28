@@ -9,7 +9,7 @@ license: MIT
 - Keep each pull request tiny and independently reviewable without splitting one coherent behavior across arbitrary layers.
 - When related changes depend on one another, use `gh stack` for bottom-to-top branch order and stacked PR bases. Load `gh-stack` for stack operations and their hazards.
 - One independent PR: use the normal GitHub workflow, not `gh stack`.
-- This dotfiles repository is the exception: no PRs; deploy with `chezmoi-deploy <branch>`.
+- A repository that deploys without pull requests (its AGENTS.md says so) skips the PR sections below.
 
 ## Commit
 
@@ -36,7 +36,6 @@ After review feedback, add commits instead of rewriting history.
 - Show unpushed commits in chat first: branch name and one subject per line.
 - Do not rerun the full suite during push unless a push-time check fails and needs a fix, or I ask for it.
 - Do not flip draft or ready state as part of a push; keep it a separate action. When I ask for both at once, readiness still gets its own step.
-- Approval prompts follow person-visibility: creating and pushing a draft, and updating its branch, run unattended, while marking ready, commenting, requesting review, and enabling auto-merge, enqueuing, or merging prompt.
 
 For repositories that use pull requests:
 
@@ -51,11 +50,8 @@ Review gates below are defaults: an explicit user override for the specified PR/
 - Upload PR-description images with gh 2.99+ native attachments: `gh pr edit <number> --repo <owner>/<repo> --body-file <file> --attach '<path>#<alt>'` (repeat `--attach` for multiple files). Local references in the body such as `![alt](./file.png)` are rewritten to `https://github.com/user-attachments/assets/...`; keep body references and `--attach` paths matching the actual local filenames so images are not duplicated.
 - Do not commit screenshots to an evidence branch or embed `raw.githubusercontent.com`, `/raw/`, or `/blob/...?raw=true` URLs for private repositories. GitHub image fetches for raw private URLs fail without user auth, so viewers see 404s; forking may also be disabled. Never claim raw links work based only on authenticated curl.
 - Verify the rendered PR body with `gh api -H 'Accept: application/vnd.github.full+json' repos/<owner>/<repo>/pulls/<number> --jq .body_html`; confirm image srcs are signed `private-user-images.githubusercontent.com/...` URLs and each returns `200 image/png`. Unauthenticated 404s on `github.com/user-attachments/assets/...` are expected for private repos and are not proof the upload failed; verify the rendered signed URLs instead.
-- Preserve the existing shipit PR-body rules. Do not add employer/internal names, private repo identifiers, or secrets to this public dotfiles repo; use generic placeholders.
-- Use `Resolves`, `Fixes`, or `Closes` for auto-close.
+- Link the tracking issue with a closing reference (`Closes #123` for GitHub issues, `Closes ABC-123` for Linear issues) so it links and auto-closes; `Resolves`, `Fixes`, and `Closes` all auto-close.
 - Never reference private issue keys in public repositories.
-
-For this dotfiles repository, keep deployment separate from the commit.
 
 ## Deferred merge
 

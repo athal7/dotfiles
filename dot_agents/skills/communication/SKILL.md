@@ -1,9 +1,8 @@
 ---
 name: communication
-description: Load when composing human-facing prose through an integration — chat messages, review comments, merge request descriptions, emails, doc bodies, ticket descriptions. Carries the AI-authorship attribution rule.
+description: Load when composing human-facing prose through an integration — chat messages, review comments, pull request descriptions, emails, doc bodies, ticket descriptions. Carries the AI-authorship attribution rule.
 license: MIT
 ---
-Use Mnemopi recall for relevant agent-learned context. For authoritative collected facts, citations, or source verification, use OMP’s `vault://` interface; never substitute memory, CQ, or direct backing-file access for the vault.
 
 ## Concision
 
@@ -31,7 +30,7 @@ When posting a message through an integration on the user's behalf, include this
 *Co-authored with <model id>*
 ```
 
-Skip it when: relaying the user's words verbatim · titles · commit messages and merge request descriptions (the `Co-Authored-By` trailer already signals it) · Slack (its own send attribution covers it).
+Skip it when: relaying the user's words verbatim · titles · commit messages and pull request descriptions (the `Co-Authored-By` trailer already signals it) · Slack (its own send attribution covers it).
 
 ## No AI slop
 

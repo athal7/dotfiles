@@ -7,7 +7,7 @@ license: MIT
 ## Choose the path
 
 - Fetch a named PR first. Inspect its base, head, and downstack PRs with the official GitHub MCP; a branch name or installed extension alone does not establish a stack.
-- Keep changes small and independently reviewable. Use `gh stack` when dependent PRs form a stack; one independent PR uses the normal GitHub workflow. The dotfiles repository deploys without PRs.
+- Keep changes small and independently reviewable. Use `gh stack` when dependent PRs form a stack; one independent PR uses the normal GitHub workflow. A repository that deploys without PRs has no stack.
 - Check `gh stack --help` for extension availability and `gh stack view --json` for a locally tracked stack. If unavailable or untracked, do not assume stack metadata; inspect PRs through the MCP. Run CLI operations through Bash, not Eval.
 
 ## Build or maintain
@@ -21,4 +21,4 @@ license: MIT
 
 A bot such as Copilot Agent Merge can push to any member branch, including a mid-stack one, without touching local tracking. Fetch and compare each member branch against its local branch before any `gh stack` operation, and never let a stack push race a watcher that is already fixing the same branch.
 
-OMP permissions configuration governs prompts. Do not add conversational approval requests or bypass configured gates. Re-read remote state after a partial or uncertain write before retrying it.
+Re-read remote state after a partial or uncertain write before retrying it.
