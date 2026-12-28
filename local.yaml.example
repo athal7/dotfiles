@@ -2,6 +2,10 @@
 # Copy this shape to the private `.chezmoidata/local.yaml` file in your
 # chezmoi source directory and fill in your values.
 
+# Maintainer GitHub login (handle), used for @mentions in desk instructions.
+# Falls back to the single personal-desk org login in `orgs` when unset.
+github_handle: your-github-login
+
 # Optional shared Rust cache. Omit rust_cache for local-only caching.
 # Credentials stay in the named local AWS profile, not in this file.
 rust_cache:
@@ -49,8 +53,10 @@ aoe_session:
 # Work and personal desk session caps are native own-desk settings on the Desks
 # page, not plugin settings.
 # aoe_desks:
-#   build_priority: "myapp over mylib"
+#   build_priority: "myapp over mylib"   # first name is the Work desk's build focus
 #   review_priority: "work PRs over open-source PRs"
+#   # Registered projects the Meta desk owns; defaults to [dotfiles, kb].
+#   meta_repos: [dotfiles, kb]
 #   orchestrator_acp: true
 #   orchestrator_agent: "omp"
 

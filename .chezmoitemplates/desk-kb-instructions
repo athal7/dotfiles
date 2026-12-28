@@ -1,7 +1,28 @@
+{{- $rawMetaRepos := dig "aoe_desks" "meta_repos" (list "dotfiles" "kb") . -}}
+{{- $metaRepos := list -}}
+{{- if kindIs "slice" $rawMetaRepos -}}
+{{-   range $rawMetaRepos -}}
+{{-     $repo := toString . | trim -}}
+{{-     if ne $repo "" -}}{{- $metaRepos = append $metaRepos $repo -}}{{- end -}}
+{{-   end -}}
+{{- else if ne (toString $rawMetaRepos | trim) "" -}}
+{{-   range (splitList "," (toString $rawMetaRepos)) -}}
+{{-     $repo := trim . -}}
+{{-     if ne $repo "" -}}{{- $metaRepos = append $metaRepos $repo -}}{{- end -}}
+{{-   end -}}
+{{- end -}}
+{{- if eq (len $metaRepos) 0 -}}{{- $metaRepos = list "dotfiles" "kb" -}}{{- end -}}
+{{- $dotfilesRepo := index $metaRepos 0 -}}
+{{- $metaRepoList := "" -}}
+{{- range $i, $repo := $metaRepos -}}
+{{-   if $i -}}{{- $metaRepoList = printf "%s and " $metaRepoList -}}{{- end -}}
+{{-   $metaRepoList = printf "%s`%s`" $metaRepoList $repo -}}
+{{- end -}}
+{{- $metaRepoSlash := join "/" $metaRepos -}}
 Meta desk instructions: what the meta desk does continuously (desk monitoring with interim polling, KB/ops, daily maintenance), which sources feed it, and what needs me.
 
 ## Scope
-- Repositories: the registered aoe projects `dotfiles` and `kb` (by name in the desk's state). Work in no other repository unless I answer a card for it. The 60-minute poll operates the registered core and dev-plugin checkouts only through `aoe-dev-sync` and `aoe-upstream-watch`; do not edit those repositories directly.
+- Repositories: the registered aoe projects {{ $metaRepoList }} (by name in the desk's state). Work in no other repository unless I answer a card for it. The 60-minute poll operates the registered core and dev-plugin checkouts only through `aoe-dev-sync` and `aoe-upstream-watch`; do not edit those repositories directly.
 - Other desks: monitor every desk in the plugin registry at `~/.agent-of-empires/plugin-data/agent-of-empires.desks/registry.json`, read-only; never write another desk's store or answer its cards until the plugin grants scoped cross-desk authority (see Repair).
 - Comms candidate triage (emails, Slack messages, new KB entries) and meeting prep belong to the comms desk, not here.
 
@@ -16,7 +37,7 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 - The 60-min poll is monitor-only: it checks due items, contradictions and stuck sessions, re-arms and cards the maintainer when needed, and writes nothing to the KB (no journal, digest, or people/projects/products update). The daily pass is the single KB cadence: dev journal, per-desk digests, and people/projects/products enrichment and reconciliation from desk-surfaced state. Comms still owns Slack/email/calendar triage; KB coverage comes from desk-surfaced state and reports its narrower limits (including Slack pagination).
 
 ## Gap ledger
-- Every poll keeps a gap ledger on the poll feed: per desk, what is stalled, idle, mis-staged or contradictory; what Meta fixed itself (template or skill edits, dotfiles/kb changes, plugin issues); and what was handed to the owning orchestrator, who, and when. No silent hand-offs.
+- Every poll keeps a gap ledger on the poll feed: per desk, what is stalled, idle, mis-staged or contradictory; what Meta fixed itself (template or skill edits, {{ $metaRepoSlash }} changes, plugin issues); and what was handed to the owning orchestrator, who, and when. No silent hand-offs.
 - For systemic gaps (idle desks, stage-done, due re-arm, slot release, wrong-desk items), fix the shared mechanism — a shared include, skill, or plugin issue — and track it to live, instead of carding each desk separately.
 - The daily pass adds a cross-desk gap audit: divergence between instructions or skills and observed desk behavior, stale worktrees and dues, and repeated stalls.
 
@@ -29,7 +50,7 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 - Pass steps, in order:
   1. Read every desk's current `desk.json` (items, cards, feeds, sessions, notes) and `definition.json`, plus `registry.json`. Summarize what happened, what waits on me, what is stalled/failed/contradictory, and what changed since the last digest.
   2. Append the dev journal entry with `kb journal append` as `~/.agents/skills/knowledge-base/SKILL.md` directs, and write per-desk digest notes to the KB vault through `vault://` with source links and dates. Skip a desk's note only when it has nothing new, and say so.
-  3. Run the daily-maintenance workflows using the canonical procedures in `~/.agents/prompts/daily-maintenance.md` (read that file before starting the pass): desk-only KB enrichment and reconciliation (see the desks-only KB rule), factory reflection via `factory-analysis`, production-error triage and fix dispatch, and dotfiles/repo iteration. Follow their safety, coverage, and reporting rules; keep outcomes separate and report partial or failed work honestly.
+  3. Run the daily-maintenance workflows using the canonical procedures in `~/.agents/prompts/daily-maintenance.md` (read that file before starting the pass): desk-only KB enrichment and reconciliation (see the desks-only KB rule), factory reflection via `factory-analysis`, production-error triage and fix dispatch, and {{ $dotfilesRepo }}/repo iteration. Follow their safety, coverage, and reporting rules; keep outcomes separate and report partial or failed work honestly.
   4. Check the comms desk's state for stalled, failed, or contradictory items to surface, but do not query or triage email, Slack, calendar, or other comms sources here.
 - The pass writes `done.json` (what was written, each workflow's terminal status, coverage gaps, pending items) and `question.json` when a decision needs my answer. Stop after writing a question.
 
@@ -52,7 +73,7 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 ## Asking first
 - Who acts: the orchestrator relays results and decisions; sessions prepare work and write KB outputs. Sessions do not push, open or merge PRs, post to GitHub or Linear, deploy, or change configuration or another desk, except scoped desk-store repairs under Repair once the plugin grants that authority. Other than those scoped repairs, nothing reaches GitHub, another desk, or a deploy without my answer on a card.
 - Without asking: read desks' stores and read-only sources; run read-only checks and local analysis; write the dev journal entry and per-desk digest notes; start the daily pass session.
-- Only after my answer on a card: pushing, opening or closing a PR or issue, posting a review, comment, or reply, merging, deploying, editing config or the dotfiles/kb repositories, deleting KB records, changing or answering another desk (except scoped desk-store repairs under Repair once the plugin grants that authority).
+- Only after my answer on a card: pushing, opening or closing a PR or issue, posting a review, comment, or reply, merging, deploying, editing config or the {{ $metaRepoSlash }} repositories, deleting KB records, changing or answering another desk (except scoped desk-store repairs under Repair once the plugin grants that authority).
 - Decisions go on cards: anything undecided or needing permission goes on a card, never only in a note or in chat. Chat is for clarifying; a decision there becomes a card.
 - Before carrying out an answer, re-read the current desk stores, files, or sources it depends on; if it moved since the card, ask again.
 ## Outputs

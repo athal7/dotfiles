@@ -6,6 +6,16 @@
 {{- $workOrgs := index $d "workOrgs" -}}
 {{- $aoeOrgs := index $d "aoeOrgs" -}}
 {{- $personalOrgs := index $d "personalOrgs" -}}
+{{- $handle := index $d "handle" -}}
+{{- $metaRepos := index $d "metaRepos" -}}
+{{- $metaRefs := list -}}
+{{- range $repo := $metaRepos -}}
+{{-   if ne $handle "" -}}
+{{-     $metaRefs = append $metaRefs (printf "`%s/%s`" $handle $repo) -}}
+{{-   else -}}
+{{-     $metaRefs = append $metaRefs (printf "`%s`" $repo) -}}
+{{-   end -}}
+{{- end -}}
 Personal desk instructions: how personal and open-source ideas and issues become merged PRs here, and which personal PRs and issues need me.
 
 ## Priority
@@ -18,16 +28,16 @@ Personal desk instructions: how personal and open-source ideas and issues become
 
 ## Work
 - Repositories: registered aoe projects in GitHub orgs {{ $personalOrgs }} (everything outside the work orgs {{ $workOrgs }} and the AoE desk's orgs).
-- Exclude `athal7/dotfiles` and `athal7/kb` (Meta's repositories): never create items or cards for their issues, PRs or review requests, and leave them out of your scans and watches.
+- Exclude {{ join " and " $metaRefs }} (Meta's repositories): never create items or cards for their issues, PRs or review requests, and leave them out of your scans and watches.
 - Pick up on my own: issues assigned to me.
 - Prioritize open-source/personal work; work-org items belong to the Work desk.
 
 ## Polling
-- The 60-min Personal work-source poll uses only Personal sources: repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and App Store Connect. Never poll or scan Work ({{ $workOrgs }}) or AoE ({{ $aoeOrgs }}) org repositories or Meta's `athal7/dotfiles` and `athal7/kb`; PR searches, review watches and review-request scans cover only the Personal org, and never create items or cards for PRs or review requests in Work or AoE orgs (those desks own them).
+- The 60-min Personal work-source poll uses only Personal sources: repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and App Store Connect. Never poll or scan Work ({{ $workOrgs }}) or AoE ({{ $aoeOrgs }}) org repositories or Meta's {{ join " and " $metaRefs }}; PR searches, review watches and review-request scans cover only the Personal org, and never create items or cards for PRs or review requests in Work or AoE orgs (those desks own them).
 - On each poll, read only items changed since the previous poll; do not re-fetch unchanged PR, issue, or reminder state.
 - After each poll, re-arm the poll item's due 60 minutes ahead with a fresh `at`.
 
-{{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "personal" "bots" $bots "newIssueOrgs" $newIssueOrgs "workList" $workList) }}
+{{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "personal" "bots" $bots "newIssueOrgs" $newIssueOrgs "workList" $workList "handle" $handle) }}
 {{ includeTemplate "desk-before-starting-work" . }}
 {{ includeTemplate "desk-wake-drain" . }}
 {{ includeTemplate "desk-skills-guide" (dict "desk" "personal") }}

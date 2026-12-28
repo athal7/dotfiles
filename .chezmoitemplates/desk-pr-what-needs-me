@@ -1,5 +1,9 @@
+{{- $mention := " by name" -}}
+{{- if and .handle (ne .handle "") -}}
+{{-   $mention = printf " (@%s)" .handle -}}
+{{- end -}}
 ## What needs me
-- Requests: my PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if eq .desk "work" }}{{ if ne .workIssueOrgs "" }}new issues in {{ .workIssueOrgs }} only{{ else }}no new issues{{ end }}{{ else if eq .desk "personal" }}{{ if ne .newIssueOrgs "" }}new issues in `{{ .newIssueOrgs }}` only{{ else }}new issues in the maintainer's personal org only{{ end }}{{ else }}{{ if ne .aoeOrgs "" }}new issues in {{ .aoeOrgs }} only when assigned to me or explicitly mentioning me (@athal7){{ else }}new issues in the AoE orgs only when assigned to me or explicitly mentioning me (@athal7){{ end }}{{ end }}. Suppress decided reviews; ignore bots `{{ .bots }}`; include snoozed.
+- Requests: my PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if eq .desk "work" }}{{ if ne .workIssueOrgs "" }}new issues in {{ .workIssueOrgs }} only{{ else }}no new issues{{ end }}{{ else if eq .desk "personal" }}{{ if ne .newIssueOrgs "" }}new issues in `{{ .newIssueOrgs }}` only{{ else }}new issues in the maintainer's personal org only{{ end }}{{ else }}{{ if ne .aoeOrgs "" }}new issues in {{ .aoeOrgs }} only when assigned to me or explicitly mentioning me{{ $mention }}{{ else }}new issues in the AoE orgs only when assigned to me or explicitly mentioning me{{ $mention }}{{ end }}{{ end }}. Suppress decided reviews; ignore bots `{{ .bots }}`; include snoozed.
 - Skip PRs another person has already reviewed (any human review besides the maintainer's), unless review is requested from the maintainer or the maintainer was re-requested after a push; bot comments and the maintainer's own review do not count.
 - A review requested from the maintainer (or re-requested after a push) always needs the maintainer, even if another person reviewed or approved the PR; a direct request counts as work.
 {{- if eq .desk "work" }}

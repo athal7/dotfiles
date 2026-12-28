@@ -22,6 +22,7 @@
 {{- $aoeList := list -}}
 {{- $workList := list -}}
 {{- $personalList := list -}}
+{{- $personalLogins := list -}}
 {{- $issueList := list -}}
 {{- range $name, $o := (index $ctx "orgs" | default dict) -}}
 {{-   $desks := dig "desks" (list) $o -}}
@@ -38,7 +39,28 @@
 {{-   end -}}
 {{-   if $isPersonal -}}
 {{-     $personalList = append $personalList (printf "`%s`" $name) -}}
+{{-     $personalLogins = append $personalLogins $name -}}
 {{-   end -}}
+{{- end -}}
+{{- $handle := dig "github_handle" "" $ctx | toString | trim -}}
+{{- if and (eq $handle "") (eq (len $personalLogins) 1) -}}
+{{-   $handle = index $personalLogins 0 -}}
+{{- end -}}
+{{- $rawMetaRepos := dig "aoe_desks" "meta_repos" (list "dotfiles" "kb") $ctx -}}
+{{- $metaRepos := list -}}
+{{- if kindIs "slice" $rawMetaRepos -}}
+{{-   range $rawMetaRepos -}}
+{{-     $repo := toString . | trim -}}
+{{-     if ne $repo "" }}{{ $metaRepos = append $metaRepos $repo }}{{ end -}}
+{{-   end -}}
+{{- else if ne (toString $rawMetaRepos | trim) "" -}}
+{{-   range (splitList "," (toString $rawMetaRepos)) -}}
+{{-     $repo := trim . -}}
+{{-     if ne $repo "" }}{{ $metaRepos = append $metaRepos $repo }}{{ end -}}
+{{-   end -}}
+{{- end -}}
+{{- if eq (len $metaRepos) 0 -}}
+{{-   $metaRepos = list "dotfiles" "kb" -}}
 {{- end -}}
 {{- $workOrgs := join ", " $workList -}}
 {{- if eq (len $workList) 2 -}}
@@ -52,4 +74,4 @@
 {{- if eq $desk "work" -}}
 {{-   $personalOrgs = join ", " (reverse $personalList) -}}
 {{- end -}}
-{{- dict "bots" $bots "remNames" $remNames "newIssueOrgs" $newIssueOrgs "workList" $workList "aoeList" $aoeList "personalList" $personalList "workOrgs" $workOrgs "aoeOrgs" $aoeOrgs "personalOrgs" $personalOrgs "workIssueOrgs" (join ", " $issueList) | toJson -}}
+{{- dict "bots" $bots "remNames" $remNames "newIssueOrgs" $newIssueOrgs "workList" $workList "aoeList" $aoeList "personalList" $personalList "workOrgs" $workOrgs "aoeOrgs" $aoeOrgs "personalOrgs" $personalOrgs "workIssueOrgs" (join ", " $issueList) "handle" $handle "metaRepos" $metaRepos | toJson -}}

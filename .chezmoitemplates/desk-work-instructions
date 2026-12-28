@@ -4,13 +4,19 @@
 {{- $workOrgs := index $d "workOrgs" -}}
 {{- $workIssueOrgs := index $d "workIssueOrgs" -}}
 {{- $priority := dig "aoe_desks" "review_priority" "" . | toString | trim -}}
+{{- $buildPriority := dig "aoe_desks" "build_priority" "" . | toString | trim -}}
+{{- $buildFocus := "" -}}
+{{- if ne $buildPriority "" -}}
+{{-   $buildFocus = first (splitList " " $buildPriority) -}}
+{{- end -}}
 {{- $remNames := index $d "remNames" -}}
+{{- $handle := index $d "handle" -}}
 Work desk instructions: how work ideas and issues become merged PRs here, and which work PRs and issues need me.
 
 ## Work
 - Repositories: registered aoe projects in GitHub orgs {{ $workOrgs }}.
 - Pick up on my own: issues assigned to me.
-- Prioritize odin work over other work-org work.
+- Prioritize {{ if ne $buildFocus "" }}{{ $buildFocus }} work over other work-org work{{ else }}work-org work{{ end }}.
 
 ## Polling
 - Keep one `Work work-source poll (60 min)` item with `due` set 60 minutes ahead.
@@ -27,7 +33,7 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 - At each refresh, adopt every ledger `pending` session that has no Work item: read its ledger line, create or reuse an item (repo, branch, origin), attach the session, read its history (`aoe acp history` for that session) for its verdict and local changes, set about/now (error group, exception, occurrences, trace id), move the session into group Work, and card the next step (push + PR when it has local changes; the recommendation when it is noise).
 - After adopting, append a reconciliation line to the ledger naming the item, disposition and evidence. Reconcile outstanding `pending` entries at each refresh; close an item when its PR merges or the external filter lands.
 
-{{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "work" "bots" $bots "workIssueOrgs" $workIssueOrgs "priority" $priority "workList" $workList) -}}
+{{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "work" "bots" $bots "workIssueOrgs" $workIssueOrgs "priority" $priority "workList" $workList "handle" $handle) -}}
 - Meeting prep belongs to the comms desk, not here.
 
 {{ includeTemplate "desk-before-starting-work" . }}
