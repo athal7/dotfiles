@@ -17,7 +17,7 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 
 ## Work
 - Repositories: registered aoe projects in GitHub orgs {{ if ne $aoeOrgs "" }}{{ $aoeOrgs }}{{ else }}assigned to the AoE desk{{ end }}. Keep existing worktrees under `~/code/.worktrees/` (agent-of-empires, plugin-desks, plugin-claude) where they are; do not move or recreate them. `aoe` worktree and session mechanics: `~/.agents/skills/aoe/SKILL.md`.
-- Pick up on my own: issues assigned to me.
+- Pick up on my own: issues assigned to me, and new issues in the AoE orgs that are assigned to me or explicitly mention me (@athal7). Never pick up any other new issues.
 - PR template checklist is mandatory in every PR body; the check-template workflow auto-closes PRs missing it after 24 hours.
 - aoe-mini-1 runner blockers are tracked in agent-of-empires/agent-of-empires#7950; check it before dispatching runner work.
 - App Store Connect (ASC) API work stays on the Personal desk; do not take it on here.
@@ -25,7 +25,7 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 
 ## Polling
 - Keep one `AoE work-source poll (60 min)` item with `due` set 60 minutes ahead, staggered about 5 minutes after Personal's own poll (Personal keeps its p93 poll for {{ if ne $personalOrgs "" }}{{ $personalOrgs }} and ASC{{ else }}its own orgs and ASC{{ end }}; do not poll those here).
-- On each wake, poll only AoE's own sources (its GitHub orgs {{ if ne $aoeOrgs "" }}{{ $aoeOrgs }}{{ else }}`agent-of-empires`, `CodebuffAI`{{ end }}, assigned issues, Apple Reminders, item state), skipping items unchanged since the last poll; PR searches, review watches and review-request scans cover only these AoE orgs — never loose PRs across repos, and Work-org repos ({{ if gt (len $workList) 0 }}{{ join ", " $workList }}{{ else }}Work orgs{{ end }}) are the Work desk's and must not become AoE items. Surface stalled, failed or contradictory needs on a card, and re-arm `due` 60 minutes ahead with a fresh `at`. PR waits are watched by the plugin's GitHub watch.
+- On each wake, poll only AoE's own sources (its GitHub orgs {{ if ne $aoeOrgs "" }}{{ $aoeOrgs }}{{ else }}`agent-of-empires`, `CodebuffAI`{{ end }}, assigned issues, Apple Reminders, item state), skipping items unchanged since the last poll; PR searches, review watches and review-request scans cover only these AoE orgs — never loose PRs across repos, and Work-org repos ({{ if gt (len $workList) 0 }}{{ join ", " $workList }}{{ else }}Work orgs{{ end }}) are the Work desk's and must not become AoE items. On polls, refreshes, and event cycles, never create items for new issues in the AoE orgs that are neither assigned to the maintainer nor explicitly mention them (@athal7); only new issues assigned to the maintainer or explicitly mentioning them (@athal7) are work. Surface stalled, failed or contradictory needs on a card, and re-arm `due` 60 minutes ahead with a fresh `at`. PR waits are watched by the plugin's GitHub watch.
 
 {{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "aoe" "bots" $bots "aoeOrgs" $aoeOrgs "workList" $workList "personalOrgs" $personalOrgs) }}
 {{ includeTemplate "desk-before-starting-work" . }}
