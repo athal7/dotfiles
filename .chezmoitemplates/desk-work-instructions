@@ -13,6 +13,11 @@
 {{- $handle := index $d "handle" -}}
 Work desk instructions: how work ideas and issues become merged PRs here, and which work PRs and issues need me.
 
+## Priority
+- Start runnable own work before any review: PRs I authored with failed checks, merge conflicts or unanswered CHANGES_REQUESTED reviews, then assigned issues, then reviews of others' PRs.
+- Never start a review session while any runnable own PR or assigned issue is queued; start a review only when own work has no runnable items and a live running lane slot is free.
+- On every poll, refresh, and event cycle, promote runnable own PRs and assigned issues to Queued before any review item; own PRs that are runnable are never Waiting.
+
 ## Work
 - Repositories: registered aoe projects in GitHub orgs {{ $workOrgs }}.
 - Pick up on my own: issues assigned to me.

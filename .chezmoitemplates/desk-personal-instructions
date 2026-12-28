@@ -20,11 +20,11 @@ Personal desk instructions: how personal and open-source ideas and issues become
 
 ## Priority
 - Order work this way, and start the highest-priority queued item first:
-  1. Re-reviews: PRs where I am asked to review again, was re-requested after a push, or I already reviewed and the head moved; also review thread replies.
-  2. My PRs and issues: PRs I authored, and issues assigned to me. A PR I authored with failed checks or an unanswered CHANGES_REQUESTED review is actionable work, never Waiting: promote it to Queued and start/fix it on the event cycle.
-  3. New reviews: PRs others ask me to review for the first time, only when 1 and 2 have nothing waiting and a session slot is free.
-- Never spend a slot on a new review while a re-review, my own PR, or an assigned issue is queued.
-- On every poll, refresh, and event cycle, promote own PRs with failed checks or an unanswered change request, assigned issues, and due reminders to Queued before review items; own PRs that are runnable are never Waiting.
+  1. My PRs and issues: PRs I authored and issues assigned to me. A PR with failed checks, merge conflicts or an unanswered CHANGES_REQUESTED review is runnable work, never Waiting: promote it to Queued and start/fix it on the event cycle.
+  2. Re-reviews: PRs where I am asked to review again, was re-requested after a push, or I already reviewed and the head moved; also review thread replies.
+  3. New reviews: PRs others ask me to review for the first time.
+- Start 2–3 only when 1 has no runnable work and a live running lane slot is free; never spend a slot on a review while my own PR or an assigned issue is queued.
+- On every poll, refresh, and event cycle, promote own PRs with failed checks, conflicts or an unanswered change request, assigned issues, and due reminders to Queued before review items; own PRs that are runnable are never Waiting.
 
 ## Work
 - Repositories: registered aoe projects in GitHub orgs {{ $personalOrgs }} (everything outside the work orgs {{ $workOrgs }} and the AoE desk's orgs).
@@ -43,7 +43,7 @@ Personal desk instructions: how personal and open-source ideas and issues become
 {{ includeTemplate "desk-skills-guide" (dict "desk" "personal") }}
 ## Sessions
 - Start work sessions with `desk.session.plan` (`"desk": "personal"`) and its `aoe add` suggestion; review sessions with role `review`. Pass `"sandbox": false`; never sandbox. Second sessions: none.
-- Harnesses: the shared adaptive free pool with the AoE desk, never omp. Lane order is `--tool freebuff`, OpenCode once verified, then `--tool pi` (Otari `aoe-free` chain) only when no Pi orchestrator is active; read `agent-pi`, `agent-freebuf`, and `agent-opencode` before starting or diagnosing a session - they own launch flags, the free-tier/1x capacity check, footer model, blocked markers, and failure fallbacks. Keep at most 3 tracked work/review sessions yourself; AoE keeps at most 5. Read `sessionsCounted` from both desks' state before starting.
+- Harnesses: the shared adaptive free pool with the AoE desk, never omp. Lane order is `--tool freebuff`, OpenCode once verified, then `--tool pi` (Otari `aoe-free` chain) only when no Pi orchestrator is active; read `agent-pi`, `agent-freebuf`, and `agent-opencode` before starting or diagnosing a session - they own launch flags, the free-tier/1x capacity check, footer model, blocked markers, and failure fallbacks. Keep at most 3 live running work/review sessions yourself; AoE keeps at most 5. Read `sessionsCounted` from both desks' state and `aoe -p main ps` before starting, purging idle/finished sessions first; count by live running sessions, not idle rows.
 {{ includeTemplate "desk-cargo-pool" . }}
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine
