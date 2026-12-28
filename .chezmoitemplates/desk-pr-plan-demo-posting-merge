@@ -9,7 +9,7 @@
 
 ## Posting
 - Show the session's drafted PR text (pr.json) on the PR card under a fold, as it will post; put long evidence in the PR body under `<details><summary>` folds.
-- Follow the maintainer's skills when a task matches (`~/.agents/skills/<name>/SKILL.md`): `shipit` (commits, PR body, review gates, merge), `merge-request` (review replies, threads, stale-review dismissal), `code-review` (findings and verdicts), `communication` (prose), `gh-stack` (stacked PRs), `homebrew-release` (merged release tap updates); the desk adds nothing.
+- Follow the matching skill under `~/.agents/skills/<name>/SKILL.md` when a task matches (`shipit`, `merge-request`, `code-review`, `communication`, `gh-stack`, `homebrew-release`); their descriptions say when each applies, and the desk adds nothing.
 {{- if ne .desk "work" }}
 - When a fix session has finished locally with tests passing (done.json), the desk pushes its branch and posts the reply on the PR (updating the PR body when a suggested body exists) without a card; still ask for media/screenshots that need attaching, a force-push, or a real judgment call.
 {{- end }}
