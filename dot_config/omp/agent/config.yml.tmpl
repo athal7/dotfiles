@@ -199,9 +199,9 @@ tools:
     hub: allow
     task: allow
     write: allow
-{{- range $server := .mcp_servers }}
 {{/* Tool and approval lists apply to local servers too (e.g. the read-only
-     Discord bot); servers without those keys render nothing here. */}}
+     Discord bot); servers without those entries render nothing here. */}}
+{{- range $server := .mcp_servers }}
 {{- $serverName := regexReplaceAll "[^a-z0-9_]" (lower $server.name) "_" }}
 {{- if hasKey $server "approval_allow" }}
 {{- range $tool := $server.approval_allow }}
