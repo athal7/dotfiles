@@ -1,6 +1,8 @@
 extensions: {{ if .omp_approval_extension_paths }}{{ toJson .omp_approval_extension_paths }}{{ else }}[]{{ end }}
 advisor:
-  enabled: true
+  # Off: the advisor subagent was ~40-45% of paid desk-orchestrator OMP spend
+  # (k181, 2026-12-29).
+  enabled: false
   immuneTurns: 0
   maxNotesPerUpdate: 1
 astGrep:
