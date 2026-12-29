@@ -74,36 +74,6 @@
         "command": ["firefox-mcp-broker"],
       },
       {
-        "name": "discord",
-        # Read-only Discord bot server authored in dot_local/share/discord-bot-mcp
-        # (pinned by this repo's commit, Python stdlib only, GET requests only).
-        # The wrapper reads the bot token from ~/.config/discord-bot-mcp/token
-        # (0600) and exits non-zero when it is absent, so the server is simply
-        # unavailable until the maintainer creates that file. Comms desk
-        # sessions under AoE receive it.
-        "aoe_acp": true,
-        "transport": "local",
-        "command": ["discord-mcp"],
-        "tools":
-          [
-            "get_me",
-            "list_guilds",
-            "list_channels",
-            "read_messages",
-            "search_messages",
-            "list_mentions",
-          ],
-        "approval_allow":
-          [
-            "get_me",
-            "list_guilds",
-            "list_channels",
-            "read_messages",
-            "search_messages",
-            "list_mentions",
-          ],
-      },
-      {
         "name": "spacelift",
         "aoe_acp": false,
         "transport": "remote",

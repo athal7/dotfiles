@@ -200,8 +200,7 @@ tools:
     task: allow
     write: allow
 {{- range $server := .mcp_servers }}
-{{/* Tool and approval lists apply to local servers too (e.g. the read-only
-     Discord bot); servers without those keys render nothing here. */}}
+{{- if eq $server.transport "remote" }}
 {{- $serverName := regexReplaceAll "[^a-z0-9_]" (lower $server.name) "_" }}
 {{- if hasKey $server "approval_allow" }}
 {{- range $tool := $server.approval_allow }}
@@ -232,6 +231,7 @@ tools:
 {{- end }}
 {{- if and (or $mutating $globPrompt) (not (and (hasKey $server "approval_allow") (has $tool $server.approval_allow))) }}
     mcp__{{ $serverName }}_{{ $toolName }}: prompt
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}
