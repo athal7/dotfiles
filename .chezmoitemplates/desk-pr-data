@@ -23,6 +23,7 @@
 {{- $workList := list -}}
 {{- $personalList := list -}}
 {{- $personalLogins := list -}}
+{{- $noPrList := list -}}
 {{- $issueList := list -}}
 {{- range $name, $o := (index $ctx "orgs" | default dict) -}}
 {{-   $desks := dig "desks" (list) $o -}}
@@ -40,6 +41,10 @@
 {{-   if $isPersonal -}}
 {{-     $personalList = append $personalList (printf "`%s`" $name) -}}
 {{-     $personalLogins = append $personalLogins $name -}}
+{{-     $prs := dig "prs" true $o -}}
+{{-     if and (kindIs "bool" $prs) (not $prs) -}}
+{{-       $noPrList = append $noPrList (printf "`%s`" $name) -}}
+{{-     end -}}
 {{-   end -}}
 {{- end -}}
 {{- $handle := dig "github_handle" "" $ctx | toString | trim -}}
@@ -74,4 +79,8 @@
 {{- if eq $desk "work" -}}
 {{-   $personalOrgs = join ", " (reverse $personalList) -}}
 {{- end -}}
-{{- dict "bots" $bots "remNames" $remNames "newIssueOrgs" $newIssueOrgs "workList" $workList "aoeList" $aoeList "personalList" $personalList "workOrgs" $workOrgs "aoeOrgs" $aoeOrgs "personalOrgs" $personalOrgs "workIssueOrgs" (join ", " $issueList) "handle" $handle "metaRepos" $metaRepos | toJson -}}
+{{- $noPrOrgs := join ", " $noPrList -}}
+{{- if eq (len $noPrList) 2 -}}
+{{-   $noPrOrgs = printf "%s and %s" (index $noPrList 0) (index $noPrList 1) -}}
+{{- end -}}
+{{- dict "bots" $bots "remNames" $remNames "newIssueOrgs" $newIssueOrgs "workList" $workList "aoeList" $aoeList "personalList" $personalList "noPrOrgs" $noPrOrgs "workOrgs" $workOrgs "aoeOrgs" $aoeOrgs "personalOrgs" $personalOrgs "workIssueOrgs" (join ", " $issueList) "handle" $handle "metaRepos" $metaRepos | toJson -}}

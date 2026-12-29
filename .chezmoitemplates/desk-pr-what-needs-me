@@ -6,6 +6,9 @@
 - Requests: my PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if eq .desk "work" }}{{ if ne .workIssueOrgs "" }}new issues in {{ .workIssueOrgs }} only{{ else }}no new issues{{ end }}{{ else if eq .desk "personal" }}{{ if ne .newIssueOrgs "" }}new issues in `{{ .newIssueOrgs }}` only{{ else }}new issues in the maintainer's personal org only{{ end }}{{ else }}{{ if ne .aoeOrgs "" }}new issues in {{ .aoeOrgs }} only when assigned to me or explicitly mentioning me{{ $mention }}{{ else }}new issues in the AoE orgs only when assigned to me or explicitly mentioning me{{ $mention }}{{ end }}{{ end }}. Suppress decided reviews; ignore bots `{{ .bots }}`; include snoozed.
 - Skip PRs another person has already reviewed (any human review besides the maintainer's), unless review is requested from the maintainer or the maintainer was re-requested after a push; bot comments and the maintainer's own review do not count.
 - A review requested from the maintainer (or re-requested after a push) always needs the maintainer, even if another person reviewed or approved the PR; a direct request counts as work.
+{{- if and (eq .desk "personal") (ne .noPrOrgs "") }}
+- Repositories in {{ .noPrOrgs }} have no PRs: exclude them from PR requests, review-request scans and PR review/check watches, and create no PR items or PR-text cards for them; their assigned issues and direct pushes still need me.
+{{- end }}
 {{- if eq .desk "work" }}
 - Prioritize {{ if ne .priority "" }}{{ .priority }}{{ else }}work-org PRs ({{ join ", " .workList }}) over open-source PRs{{ end }}.
 {{- else if eq .desk "personal" }}

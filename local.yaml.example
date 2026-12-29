@@ -21,6 +21,14 @@ rust_cache:
 #   desks         : desks that cover this org (work, personal, aoe); omitted
 #                   orgs fall back to attention Work for the Work desk and
 #                   personal for the others.
+#   issues        : issue tracker for this org (github or linear); personal
+#                   orgs default to github.
+#   kb_eligible   : include this org in the KB collector allowlist.
+#   prs           : false when repositories in this org take changes pushed
+#                   directly to the default branch instead of pull requests
+#                   (default: true). The personal desk then pushes approved
+#                   session branches to the default branch and skips PR cards
+#                   and PR watches for those repos.
 #   automated_review: config for AI/embedded code review (Copilot, Codex, etc.). Omit if not available.
 #     bot_login     : the GitHub user.login the bot posts as; merged into AoE's
 #                     ignored commenters without hiding unresolved threads.
