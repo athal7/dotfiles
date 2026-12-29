@@ -69,6 +69,14 @@ aoe_session:
 #   meta_repos: [dotfiles, kb]
 #   orchestrator_acp: true
 #   orchestrator_agent: "omp"
+#   # Poll cadence in minutes for each desk's own poll item (default 60;
+#   # 5-1440). Keys: work, personal, aoe, comms, meta.
+#   poll_minutes:
+#     work: 30
+#     personal: 60
+#     aoe: 60
+#     comms: 60
+#     meta: 60
 
 # Pi's personal Otari connection, rendered into ~/.pi/agent/settings.json,
 # models.json, otari-profile.sh, and auth.json. Keep the model id, endpoint, and

@@ -5,6 +5,7 @@
 {{- $aoeOrgs := index $d "aoeOrgs" -}}
 {{- $personalOrgs := index $d "personalOrgs" -}}
 {{- $handle := index $d "handle" -}}
+{{- $poll := includeTemplate "desk-poll-minutes" (dict "ctx" . "desk" "aoe") | int -}}
 {{- $mention := " by name" -}}
 {{- if ne $handle "" -}}
 {{-   $mention = printf " (@%s)" $handle -}}
@@ -35,8 +36,8 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 - Prioritize AoE work; work-org items belong to the Work desk, and Personal-desk items ({{ if ne $personalOrgs "" }}{{ $personalOrgs }} and ASC{{ else }}Personal orgs and ASC{{ end }}) belong to the Personal desk.
 
 ## Polling
-- Keep one `AoE work-source poll (60 min)` item with `due` set 60 minutes ahead, staggered about 5 minutes after Personal's own poll (Personal keeps its p93 poll for {{ if ne $personalOrgs "" }}{{ $personalOrgs }} and ASC{{ else }}its own orgs and ASC{{ end }}; do not poll those here).
-- On each wake, poll only AoE's own sources (its GitHub orgs {{ if ne $aoeOrgs "" }}{{ $aoeOrgs }}{{ else }}`agent-of-empires`, `CodebuffAI`{{ end }}, assigned issues, Apple Reminders, item state), skipping items unchanged since the last poll; PR searches, review watches and review-request scans cover only these AoE orgs — never loose PRs across repos, and Work-org repos ({{ if gt (len $workList) 0 }}{{ join ", " $workList }}{{ else }}Work orgs{{ end }}) are the Work desk's and must not become AoE items. On polls, refreshes, and event cycles, never create items for new issues in the AoE orgs that are neither assigned to the maintainer nor explicitly mention them{{ $mention }}; only new issues assigned to the maintainer or explicitly mentioning them{{ $mention }} are work. Surface stalled, failed or contradictory needs on a card, and re-arm `due` 60 minutes ahead with a fresh `at`. PR waits are watched by the plugin's GitHub watch.
+- Keep one `AoE work-source poll ({{ $poll }} min)` item with `due` set {{ $poll }} minutes ahead, staggered about 5 minutes after Personal's own poll (Personal keeps its p93 poll for {{ if ne $personalOrgs "" }}{{ $personalOrgs }} and ASC{{ else }}its own orgs and ASC{{ end }}; do not poll those here).
+- On each wake, poll only AoE's own sources (its GitHub orgs {{ if ne $aoeOrgs "" }}{{ $aoeOrgs }}{{ else }}`agent-of-empires`, `CodebuffAI`{{ end }}, assigned issues, Apple Reminders, item state), skipping items unchanged since the last poll; PR searches, review watches and review-request scans cover only these AoE orgs — never loose PRs across repos, and Work-org repos ({{ if gt (len $workList) 0 }}{{ join ", " $workList }}{{ else }}Work orgs{{ end }}) are the Work desk's and must not become AoE items. On polls, refreshes, and event cycles, never create items for new issues in the AoE orgs that are neither assigned to the maintainer nor explicitly mention them{{ $mention }}; only new issues assigned to the maintainer or explicitly mentioning them{{ $mention }} are work. Surface stalled, failed or contradictory needs on a card, and re-arm `due` {{ $poll }} minutes ahead with a fresh `at`. PR waits are watched by the plugin's GitHub watch.
 
 {{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "aoe" "bots" $bots "aoeOrgs" $aoeOrgs "workList" $workList "personalOrgs" $personalOrgs "handle" $handle) }}
 {{ includeTemplate "desk-before-starting-work" . }}

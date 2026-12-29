@@ -11,6 +11,7 @@
 {{- end -}}
 {{- $remNames := index $d "remNames" -}}
 {{- $handle := index $d "handle" -}}
+{{- $poll := includeTemplate "desk-poll-minutes" (dict "ctx" . "desk" "work") | int -}}
 Work desk instructions: how work ideas and issues become merged PRs here, and which work PRs and issues need me.
 
 ## Work
@@ -19,13 +20,13 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 - Prioritize {{ if ne $buildFocus "" }}{{ $buildFocus }} work over other work-org work{{ else }}work-org work{{ end }}.
 
 ## Polling
-- Keep one `Work work-source poll (60 min)` item with `due` set 60 minutes ahead.
-- On each wake, poll only Work's own sources: repositories in the {{ if ne $workOrgs "" }}{{ $workOrgs }}{{ else }}Work{{ end }} GitHub orgs and issues assigned to me, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and Linear assigned issues; skip items unchanged since the last poll. Never poll Personal or AoE or Meta sources. Surface stalled, failed or contradictory needs on a card, and re-arm `due` 60 minutes ahead with a fresh `at`. PR waits are watched by the plugin's GitHub watch.
+- Keep one `Work work-source poll ({{ $poll }} min)` item with `due` set {{ $poll }} minutes ahead.
+- On each wake, poll only Work's own sources: repositories in the {{ if ne $workOrgs "" }}{{ $workOrgs }}{{ else }}Work{{ end }} GitHub orgs and issues assigned to me, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and Linear assigned issues; skip items unchanged since the last poll. Never poll Personal or AoE or Meta sources. Surface stalled, failed or contradictory needs on a card, and re-arm `due` {{ $poll }} minutes ahead with a fresh `at`. PR waits are watched by the plugin's GitHub watch.
 
 ## Linear
 - Keep Linear issue status in sync: when a work session starts for an item whose origin is a Linear issue, set it to In Progress (unless already In Progress, In Review, or Done); at each refresh ensure working items' issues are In Progress or In Review. Linear can update states from linked PRs (`Closes`/`Fixes`) and the plugin suggests session states.
 - At each refresh, reconcile open assigned issues (Triage/Todo/In Progress/Blocked) with desk items: pick up missing assigned work, fix stale states using the plugin's suggested statuses, and leave no waiting item without a concrete next step or dated follow-up card.
-- Polling: a waiting item whose next move is in Linear (a blocker on someone else's issue, or a reply on an issue) is polled at each 60-minute refresh: read the issue's state and updatedAt, and its latest comment only when updatedAt changed; wake the item on change. PR waits are watched by the plugin.
+- Polling: a waiting item whose next move is in Linear (a blocker on someone else's issue, or a reply on an issue) is polled at each {{ $poll }}-minute refresh: read the issue's state and updatedAt, and its latest comment only when updatedAt changed; wake the item on change. PR waits are watched by the plugin.
 - Dependencies: when an item waits on another desk item's PR, record it in the item's `otherPrs` (`{repo, pr}`) so the watch follows it, or poll it at each refresh. At each refresh also check assigned Linear issues still in Todo/In Progress: anything unstarted or unblocked gets a `now` update and a card (or is picked up), never a silent wait.
 
 ## APM triage (production errors)

@@ -1,0 +1,7 @@
+{{- $ctx := .ctx -}}
+{{- $desk := .desk -}}
+{{- $n := int (dig "aoe_desks" "poll_minutes" $desk 60 $ctx) -}}
+{{- if or (lt $n 5) (gt $n 1440) -}}
+{{-   $n = 60 -}}
+{{- end -}}
+{{- $n -}}

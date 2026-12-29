@@ -8,6 +8,7 @@
 {{- $personalOrgs := index $d "personalOrgs" -}}
 {{- $noPrOrgs := index $d "noPrOrgs" -}}
 {{- $handle := index $d "handle" -}}
+{{- $poll := includeTemplate "desk-poll-minutes" (dict "ctx" . "desk" "personal") | int -}}
 {{- $metaRepos := index $d "metaRepos" -}}
 {{- $metaRefs := list -}}
 {{- range $repo := $metaRepos -}}
@@ -41,9 +42,9 @@ Personal desk instructions: how personal and open-source ideas and issues become
 {{- end }}
 
 ## Polling
-- The 60-min Personal work-source poll uses only Personal sources: repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and App Store Connect. Never poll or scan Work ({{ $workOrgs }}) or AoE ({{ $aoeOrgs }}) org repositories or Meta's {{ join " and " $metaRefs }}; PR searches, review watches and review-request scans cover only the Personal org{{ if ne $noPrOrgs "" }} excluding {{ $noPrOrgs }} (no PRs){{ end }}, and never create items or cards for PRs or review requests in Work or AoE orgs (those desks own them).
+- The {{ $poll }}-min Personal work-source poll uses only Personal sources: repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and App Store Connect. Never poll or scan Work ({{ $workOrgs }}) or AoE ({{ $aoeOrgs }}) org repositories or Meta's {{ join " and " $metaRefs }}; PR searches, review watches and review-request scans cover only the Personal org{{ if ne $noPrOrgs "" }} excluding {{ $noPrOrgs }} (no PRs){{ end }}, and never create items or cards for PRs or review requests in Work or AoE orgs (those desks own them).
 - On each poll, read only items changed since the previous poll; do not re-fetch unchanged PR, issue, or reminder state.
-- After each poll, re-arm the poll item's due 60 minutes ahead with a fresh `at`.
+- After each poll, re-arm the poll item's due {{ $poll }} minutes ahead with a fresh `at`.
 
 {{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "personal" "bots" $bots "newIssueOrgs" $newIssueOrgs "workList" $workList "handle" $handle "noPrOrgs" $noPrOrgs) }}
 {{ includeTemplate "desk-before-starting-work" . }}
