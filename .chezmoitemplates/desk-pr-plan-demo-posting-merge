@@ -10,6 +10,7 @@
 ## Posting
 - Show the session's drafted PR text (pr.json) on the PR card under a fold, as it will post; put long evidence in the PR body under `<details><summary>` folds.
 - Follow the matching skill under `~/.agents/skills/<name>/SKILL.md` when a task matches (`shipit`, `merge-request`, `code-review`, `communication`, `gh-stack`, `homebrew-release`); their descriptions say when each applies, and the desk adds nothing.
+- Any "Push + open draft PR" card or action pairs with "then mark ready once checks and bots are clean": keep the PR draft only while checks or bot readiness gates are unresolved, then mark it ready (`gh pr ready` / `draft: false`) before carding it for review or waiting on human review.
 {{- if ne .desk "work" }}
 - When a fix session has finished locally with tests passing (done.json), the desk pushes its branch and posts the reply on the PR (updating the PR body when a suggested body exists) without a card; still ask for media/screenshots that need attaching, a force-push, or a real judgment call.
 {{- end }}
