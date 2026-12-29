@@ -24,6 +24,7 @@ Personal desk instructions: how personal and open-source ideas and issues become
   1. Re-reviews: PRs where I am asked to review again, was re-requested after a push, or I already reviewed and the head moved; also review thread replies.
   2. My PRs and issues: PRs I authored, and issues assigned to me. A PR I authored with failed checks or an unanswered CHANGES_REQUESTED review is actionable work, never Waiting: promote it to Queued and start/fix it on the event cycle.
   3. New reviews: PRs others ask me to review for the first time, only when 1 and 2 have nothing waiting and a session slot is free.
+- Skip any PR with a human review by someone other than the maintainer (approved, commented, or changes-requested; bots and the maintainer's own review never count) unless the maintainer was explicitly asked after that review (directly on a card/comment, or requested/re-requested after that review; a standing review request is not enough by itself), including when the head moved since our review.
 - Never spend a slot on a new review while a re-review, my own PR, or an assigned issue is queued.
 - On every poll, refresh, and event cycle, promote own PRs with failed checks or an unanswered change request, assigned issues, and due reminders to Queued before review items; own PRs that are runnable are never Waiting.
 

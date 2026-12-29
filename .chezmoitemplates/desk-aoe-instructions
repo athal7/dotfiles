@@ -17,6 +17,7 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
   2. My other PRs and assigned issues: PRs I authored that need fixes, and issues assigned to me.
   3. Reminders: actionable open Apple Reminders items on this desk.
   4. Reviews of others' PRs: re-reviews (asked to review again, re-requested after a push, or the head moved since my review; also review thread replies) and new review requests, only when 1–3 have no runnable work and a live running lane slot is free. For others' PRs that are review requests, another reviewer's change request is the author's move, not ours.
+- Skip any PR with a human review by someone other than the maintainer (approved, commented, or changes-requested; bots and the maintainer's own review never count) unless the maintainer was explicitly asked after that review (directly on a card/comment, or requested/re-requested after that review; a standing review request is not enough by itself), including when the head moved since our review.
 - Never start a review while any runnable own PR (failed checks, unanswered CHANGES_REQUESTED, merge conflicts) or assigned issue is queued; wait for 1–3 to have no runnable work before any re-review as well.
 - On every poll, refresh, and event cycle, promote items for 1–3 (own PRs, assigned issues, reminders) from new to Queued before any review item; own PRs with failed checks, conflicts or an unanswered CHANGES_REQUESTED review are runnable, never Waiting; queue review items only once 1–3 have no runnable work.
 
