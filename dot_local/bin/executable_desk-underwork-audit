@@ -94,11 +94,24 @@ def find_item(items_by_desk: dict[str, list[dict]], repo: str, num: int):
     return None
 
 
+def find_by_linear_key(items_by_desk: dict[str, list[dict]], body: str):
+    import re as _re
+    keys = set(_re.findall(r"\b[A-Z]{2,}-\d+\b", body or ""))
+    if not keys:
+        return None
+    for desk, items in items_by_desk.items():
+        for it in items:
+            title = it.get("title") or ""
+            if any(k in title for k in keys):
+                return desk, it
+    return None
+
+
 def gh_prs() -> list[dict]:
     query = (
         "query($q:String!){ search(query:$q, type:ISSUE, first:80){ nodes{ ... on PullRequest { "
         "number repository{ nameWithOwner } title isDraft reviewDecision mergeable "
-        "mergeStateStatus statusCheckRollup{ state } } } } }"
+        "mergeStateStatus statusCheckRollup{ state } updatedAt body } } } }"
     )
     out = run(
         [
@@ -223,9 +236,22 @@ def main() -> int:
 
     prs = gh_prs()
     for pr in prs:
-        if pr.get("isDraft"):
-            continue
         checks = ((pr.get("statusCheckRollup") or {}).get("state")) or "NONE"
+        repo = pr["repository"]["nameWithOwner"]
+        hit = find_item(items_by_desk, repo, int(pr["number"]))
+        if hit is None:
+            hit = find_by_linear_key(items_by_desk, pr.get("body") or "")
+        tracked = None
+        if hit:
+            tracked = {"desk": hit[0], "key": hit[1]["key"], "stage": hit[1].get("stage")}
+        if pr.get("isDraft"):
+            # An own draft whose item is not `working` and which has not moved in 20 min is stalled.
+            upd = parse_dt(pr.get("updatedAt"))
+            if tracked is None or (tracked["stage"] != "working" and upd and (now - upd) > timedelta(minutes=20)):
+                row = {"repo": repo, "number": pr["number"], "reasons": ["DRAFT_IDLE"], "checks": checks, "review": pr.get("reviewDecision") or "", "tracked": tracked}
+                report["prs"].append(row)
+                report["gaps"] += 1
+            continue
         review = pr.get("reviewDecision") or ""
         mergeable = pr.get("mergeable") or ""
         mss = pr.get("mergeStateStatus") or ""
@@ -240,11 +266,6 @@ def main() -> int:
             reasons.append("READY_TO_MERGE")
         if not reasons:
             continue
-        repo = pr["repository"]["nameWithOwner"]
-        hit = find_item(items_by_desk, repo, int(pr["number"]))
-        tracked = None
-        if hit:
-            tracked = {"desk": hit[0], "key": hit[1]["key"], "stage": hit[1].get("stage")}
         pr_row = {
             "repo": repo,
             "number": pr["number"],
