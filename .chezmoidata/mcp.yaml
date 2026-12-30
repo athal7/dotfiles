@@ -74,6 +74,41 @@
         "command": ["firefox-mcp-broker"],
       },
       {
+        "name": "figma",
+        "transport": "remote",
+        # Figma desktop's local Dev Mode MCP server: no credential, serves on
+        # 127.0.0.1:3845 only while the Figma app is open with "Enable Dev Mode
+        # MCP Server" turned on. A closed app leaves the server unreachable,
+        # like any other local server whose binary is missing.
+        "url": "http://127.0.0.1:3845/mcp",
+        "tools":
+          [
+            "get_design_context",
+            "get_variable_defs",
+            "get_screenshot",
+            "get_motion_context",
+            "get_code_connect_map",
+            "get_code_connect_suggestions",
+            "get_metadata",
+            "get_figjam",
+            "add_code_connect_map",
+            "send_code_connect_mappings",
+          ],
+        # Reads design nodes; the two Code Connect writers stay prompt-gated by
+        # the mutating-verb check (add, send).
+        "approval_allow":
+          [
+            "get_design_context",
+            "get_variable_defs",
+            "get_screenshot",
+            "get_motion_context",
+            "get_code_connect_map",
+            "get_code_connect_suggestions",
+            "get_metadata",
+            "get_figjam",
+          ],
+      },
+      {
         "name": "spacelift",
         "aoe_acp": false,
         "transport": "remote",
