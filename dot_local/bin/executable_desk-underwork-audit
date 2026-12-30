@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 DESKS_DIR = "/Users/athal/.agent-of-empires/plugin-data/agent-of-empires.desks"
 REGISTRY = DESKS_DIR + "/registry.json"
 FREE_POOL_CAPS = {"aoe": 4, "aoe-reviews": 2, "personal": 3}
-WORK_CAP = 8  # Work runs omp; capped to keep 48 GB RAM / swap sane
+UNCAPPED_DESKS = {"work"}
 DEFAULT_CAP = 1
 ORG_DESK = {
     "agent-of-empires": "aoe",
@@ -341,11 +341,11 @@ def main() -> int:
             done_at = datetime.fromtimestamp(os.path.getmtime(done_path), timezone.utc) if os.path.exists(done_path) else None
             idle_working.append({"item": label, "session": sid, "status": status, "since": upd.strftime("%H:%M:%SZ"),
                                  "result": bool(done_at), "done_at": done_at.strftime("%H:%M:%SZ") if done_at else None})
-        cap = WORK_CAP if d == "work" else FREE_POOL_CAPS.get(d)
+        cap = FREE_POOL_CAPS.get(d)
         if saturated:
             has_room = False
-        elif d == "work":
-            has_room = counted < cap
+        elif d in UNCAPPED_DESKS:
+            has_room = True
         else:
             has_room = (counted < cap) if cap is not None else (counted == 0)
         gap = bool(runnable) and has_room
