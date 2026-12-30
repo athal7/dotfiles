@@ -38,6 +38,7 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 {{ includeTemplate "desk-before-starting-work" . }}
 {{ includeTemplate "desk-wake-drain" . }}
 {{ includeTemplate "desk-skills-guide" (dict "desk" "aoe") }}
+{{ includeTemplate "desk-api" . }}
 ## Sessions
 - Start work sessions with `desk.session.plan` (`"desk": "aoe"`); `"sandbox": false`, group AoE, no review sessions, no seconds.
 - Harnesses: shared adaptive free pool, never omp. Order: `--tool freebuff`, OpenCode (free DeepSeek; `--model otari/aoe-free` on free limit), then `--tool pi` when no Pi orchestrator is active; read the `agent-*` skills. Cap 4 live work sessions here (AoE Reviews 2, Personal 3); check `sessionsCounted` and `aoe -p main ps` first.

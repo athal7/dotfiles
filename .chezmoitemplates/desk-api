@@ -1,0 +1,12 @@
+## Desk API
+`aoe -p main plugin call agent-of-empires.desks <call> --params '<json>'`; every call takes `"desk": "<desk id>"`. Never read plugin source for call shapes: use this block or `desk.brief`; name a missing shape on a card.
+- `desk.brief` `{desk}` → `{file}` (`briefs/orchestrator.md`); read once, in parts; re-read only if a desk note asks.
+- `desk.events` `{desk, ack?}` → `{batch, answers:[{key,card,button,text}], events, notes}`. Run each answer after re-checking what it depends on, report via `desk.item.update {desk,key,card,text}`; pass the previous `batch` as `ack` next call.
+- `desk.state` `{desk}`; `desk.choices` `{desk}`.
+- `desk.item.put` `{desk, key?, title?, stage?, note?, about?, now?, origin?, repo?, pr?, issue?, branch?, base?, link?, otherPrs?, parked?, due?, waits?}`. No `key` creates an item (returns `key`). `stage` = any label except `done`/`dropped` (use `item.end`); stage on an ended item reopens it. `about` = what and why (2–4 sentences); `now` = what happened / next; `origin` = string or `{text,url}`; `due` = `{what, at ISO-8601 Z}` (`{}` clears); `waits` = `{for, on: "people"|"checks"}` (`{}` clears).
+- `desk.item.update` `{desk, key, text, card?}` → feed line (≤2000 chars); `card` (number) records it as that card's report.
+- `desk.item.end` `{desk, key, as: "done"|"dropped", why}` → `why` ≤200 chars; withdraws the open card, lists sessions to purge.
+- `desk.card.put` `{desk, key, title?, body, buttons? | questions?, rec?, session?, review?, replies?, media?, labels?, stage?, note?, about?, now?, origin?, repo?, pr?, issue?}`. `body` ≤2000. `buttons` = 1–4 plain strings ≤40 chars; `rec` = one button's label. Or `questions` = 1–4 of `{"header","question","options":[{"label","description"?}] (2–4),"rec"?,"multi"?}`; no top-level `rec` with questions. Questions or buttons, not both. `session` = the item session receiving the answer (so "Open session" opens it); `review: true` renders a drafted PR review; `replies: true` renders drafted replies. Replaces any open card; no `key` also creates the item (send title + context).
+- `desk.card.drop` `{desk, key}` withdraws the open card.
+- `desk.session.plan` `{desk, key, role?, ...}` → returns the `aoe add` suggestion; `desk.session.attach` `{desk, key, session}`; `desk.session.forget` `{desk, session}` (after purging it).
+- `desk.instructions.put` `{desk, ...}`; `desk.view.set` `{desk, ...}`.

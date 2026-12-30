@@ -12,6 +12,7 @@ The Desks plugin (`agent-of-empires.desks` 0.21.0) owns the mechanics. Desk inst
 
 - Plugin docs: `~/code/plugin-desks/docs/guide.md` (user behavior), `docs/framework.md` (internals), `AGENTS.md` (settings policy), `aoe-plugin.toml` (API, settings, limits).
 - Desk templates in this repo: `.chezmoitemplates/desk-*` (instructions, shared includes, definitions) and `dot_config/agent-of-empires/desks/`.
+- Desk call shapes: shared template `.chezmoitemplates/desk-api` owns them; edit it there, not per desk.
 - Harness and workflow skills: `~/.agents/skills/agent-{freebuf,pi,opencode,omp}/SKILL.md`, `desk-slot-release`, `aoe`.
 - Render-only check: from the dotfiles checkout, `python3 scripts/validate-desk-renders.py --source . --data-file "$(chezmoi source-path)/.chezmoidata/local.yaml"` renders every desk definition/instruction target with `chezmoi cat`, validates definition JSON and limits, checks the instruction diff gate, and warns on hard-coded personal values. Never `chezmoi apply` from a worktree.
 

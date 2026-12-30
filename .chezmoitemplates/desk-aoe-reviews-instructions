@@ -28,6 +28,7 @@ AoE Reviews desk instructions: which PRs in the AoE orgs need my review, and how
 {{ includeTemplate "desk-before-starting-work" . }}
 {{ includeTemplate "desk-wake-drain" . }}
 {{ includeTemplate "desk-skills-guide" (dict "desk" "aoe-reviews") }}
+{{ includeTemplate "desk-api" . }}
 ## Sessions
 - Start review sessions with `desk.session.plan` (`"desk": "aoe-reviews"`) and its `aoe add` suggestion, role `review`; pass `"sandbox": false`; never sandbox. Start new review sessions in group `AoE Reviews`.
 - Harnesses: the shared adaptive free pool, never omp. Lane order is `--tool freebuff`, OpenCode (free DeepSeek default, `--model otari/aoe-free` fallback on free limit), then `--tool pi` (Otari `aoe-free` chain) only when no Pi orchestrator is active; read `agent-freebuf`, `agent-opencode`, and `agent-pi` before starting or diagnosing a session — they own launch flags, the free-tier/1x capacity check, footer model, blocked markers, and failure fallbacks. Keep at most 2 live running review sessions yourself; the free-model pool is shared with AoE (at most 4 live running sessions) and Personal (at most 3), and the orchestrators decide independently. Read the desks' `sessionsCounted` and `aoe -p main ps` before starting, purging idle/finished sessions first; count by live running sessions, not idle rows.
