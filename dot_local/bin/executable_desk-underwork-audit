@@ -21,6 +21,7 @@ from datetime import datetime, timedelta, timezone
 DESKS_DIR = "/Users/athal/.agent-of-empires/plugin-data/agent-of-empires.desks"
 REGISTRY = DESKS_DIR + "/registry.json"
 FREE_POOL_CAPS = {"aoe": 4, "aoe-reviews": 2, "personal": 3}
+UNCAPPED_DESKS = {"work"}
 DEFAULT_CAP = 1
 ORG_DESK = {
     "agent-of-empires": "aoe",
@@ -60,6 +61,62 @@ def parse_dt(value):
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
+
+
+BOT_ENDINGS = ("bot", "ai", "checks", "-reviewer", "connector", "actions", "codecov")
+
+
+def is_bot_login(login: str) -> bool:
+    l = (login or "").lower()
+    if not l:
+        return True
+    if "[bot]" in l:
+        return True
+    return l.startswith("copilot") or any(l.endswith(s) for s in BOT_ENDINGS)
+
+
+def gh_pr_review_state(prs: list[dict]) -> dict[str, dict]:
+    """For each open own PR: human COMMENTED/CHANGES_REQUESTED reviews after the last commit,
+    and unresolved review threads from people after the last commit."""
+    aliases = []
+    for i, pr in enumerate(prs[:40]):
+        owner, name = pr["repository"]["nameWithOwner"].split("/", 1)
+        aliases.append(
+            f'p{i}: repository(owner:"{owner}", name:"{name}"){{ pullRequest(number:{int(pr["number"])}){{ '
+            'reviews(last:30){nodes{author{login} state submittedAt}} '
+            'reviewThreads(last:60){nodes{isResolved comments(first:1){nodes{author{login} createdAt}}}} '
+            'commits(last:1){nodes{commit{committedDate}}} } }'
+        )
+    if not aliases:
+        return {}
+    out = run(["gh", "api", "graphql", "-f", "query=query{" + " ".join(aliases) + "}"], timeout=60)
+    try:
+        data = json.loads(out).get("data") or {}
+    except Exception:
+        return {}
+    res = {}
+    for i, pr in enumerate(prs[:40]):
+        p = (data.get(f"p{i}") or {}).get("pullRequest") or {}
+        key = f"{pr['repository']['nameWithOwner']}#{pr['number']}"
+        last_commit = ((p.get("commits") or {}).get("nodes") or [{}])[0].get("commit", {}).get("committedDate") or ""
+        humans, threads = set(), set()
+        for rv in ((p.get("reviews") or {}).get("nodes") or []):
+            login = ((rv.get("author") or {}).get("login")) or ""
+            if login == "athal7" or is_bot_login(login):
+                continue
+            if rv.get("state") in ("COMMENTED", "CHANGES_REQUESTED") and (rv.get("submittedAt") or "") > last_commit:
+                humans.add(login)
+        for th in ((p.get("reviewThreads") or {}).get("nodes") or []):
+            if th.get("isResolved"):
+                continue
+            c0 = ((th.get("comments") or {}).get("nodes") or [None])[0] or {}
+            login = ((c0.get("author") or {}).get("login")) or ""
+            if login == "athal7" or is_bot_login(login):
+                continue
+            if (c0.get("createdAt") or "") > last_commit:
+                threads.add(login)
+        res[key] = {"last_commit": last_commit, "human_reviews": sorted(humans), "unresolved_threads": len(threads)}
+    return res
 
 
 def worker_rows() -> list[str]:
@@ -200,7 +257,15 @@ def main() -> int:
         counted = s.get("sessionsCounted", 0)
         runnable, queued_later, deferred = [], [], []
         new_items = []
+        stuck_asked = []
         working = [i for i in items if i.get("stage") == "working"]
+        for it in items:
+            if it.get("stage") != "asked":
+                continue
+            hist = it.get("history") or []
+            ans = hist[-1].get("answer") if hist else None
+            if ans:
+                stuck_asked.append({"key": it["key"], "title": (it.get("title") or "")[:60], "answered_at": ans.get("at")})
         for it in items:
             st = it.get("stage")
             if st == "new":
@@ -223,10 +288,13 @@ def main() -> int:
             else:
                 runnable.append({"key": it["key"], "title": (it.get("title") or "")[:60], "note": (it.get("note") or "")[:70]})
         cap = FREE_POOL_CAPS.get(d)
-        has_room = (counted < cap) if cap is not None else (counted == 0)
+        if d in UNCAPPED_DESKS:
+            has_room = True
+        else:
+            has_room = (counted < cap) if cap is not None else (counted == 0)
         gap = bool(runnable) and has_room
         parked = bool(deferred) and has_room
-        if gap or parked:
+        if gap or parked or stuck_asked:
             report["gaps"] += 1
             if d in FREE_POOL_CAPS:
                 free_gap = True
@@ -239,11 +307,13 @@ def main() -> int:
             "queued_later": len(queued_later),
             "deferred_queued": deferred,
             "new": new_items,
+            "stuck_asked": stuck_asked,
             "gap": gap,
             "parked": parked,
         }
 
     prs = gh_prs()
+    reviews = gh_pr_review_state(prs)
     for pr in prs:
         checks = ((pr.get("statusCheckRollup") or {}).get("state")) or "NONE"
         repo = pr["repository"]["nameWithOwner"]
@@ -273,6 +343,9 @@ def main() -> int:
             reasons.append(f"CHECKS_{checks}")
         if review == "APPROVED" and mergeable == "MERGEABLE" and mss == "CLEAN":
             reasons.append("READY_TO_MERGE")
+        rv = reviews.get(f"{repo}#{pr['number']}") or {}
+        if rv.get("human_reviews"):
+            reasons.append("HUMAN_REVIEW_COMMENTS")
         if not reasons:
             continue
         pr_row = {
@@ -283,6 +356,9 @@ def main() -> int:
             "review": review,
             "tracked": tracked,
         }
+        if "HUMAN_REVIEW_COMMENTS" in reasons:
+            pr_row["human_reviewers"] = rv.get("human_reviews") or []
+            pr_row["unresolved_threads"] = rv.get("unresolved_threads") or 0
         if tracked is None or (tracked["stage"] != "working" and "READY_TO_MERGE" not in reasons):
             report["prs"].append(pr_row)
             if tracked is None or tracked["stage"] in ("queued", "waiting", "new"):
@@ -324,12 +400,18 @@ def main() -> int:
             keys = ", ".join(q["key"] for q in r["deferred_queued"][:20])
             due = r["deferred_queued"][0]["due"]
             print(f"   parked until {due}: {keys}" + (f" … +{len(r['deferred_queued']) - 20}" if len(r["deferred_queued"]) > 20 else ""))
+        if r.get("stuck_asked"):
+            for a in r["stuck_asked"]:
+                print(f"   ANSWERED_ASKED {a['key']}: {a['title']} (answered {a['answered_at']})")
     if report["prs"]:
         print("actionable own PRs (tracked item not working, or untracked):")
         for p in report["prs"]:
             tr = p["tracked"]
             tr_s = f"{tr['desk']}/{tr['key']}[{tr['stage']}]" if tr else "UNTRACKED"
-            print(f"   - {p['repo']}#{p['number']} {','.join(p['reasons'])} checks={p['checks']} review={p['review']} -> {tr_s}")
+            extra = ""
+            if p.get("human_reviewers") or p.get("unresolved_threads"):
+                extra = f" humans={','.join(p.get('human_reviewers') or [])} threads={p.get('unresolved_threads') or 0}"
+            print(f"   - {p['repo']}#{p['number']} {','.join(p['reasons'])}{extra} checks={p['checks']} review={p['review']} -> {tr_s}")
     if report["untracked_issues"]:
         print("assigned open issues with no desk item:")
         for i in report["untracked_issues"]:
