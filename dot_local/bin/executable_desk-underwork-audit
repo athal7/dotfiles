@@ -295,6 +295,18 @@ def main() -> int:
             ans = hist[-1].get("answer") if hist else None
             if ans:
                 stuck_asked.append({"key": it["key"], "title": (it.get("title") or "")[:60], "answered_at": ans.get("at")})
+        # An answer superseded by a newer card posted on the item is not stuck:
+        # the item is legitimately asked again on that new card.
+        if stuck_asked:
+            reasked = set()
+            for it in items:
+                ans = ((it.get("history") or [{}])[-1]).get("answer") or {}
+                card_at = parse_dt((it.get("card") or {}).get("at"))
+                ans_at = parse_dt(ans.get("at"))
+                if card_at and ans_at is not None and card_at > ans_at:
+                    reasked.add(it["key"])
+            if reasked:
+                stuck_asked = [s for s in stuck_asked if s["key"] not in reasked]
         for it in items:
             st = it.get("stage")
             if st == "new":
