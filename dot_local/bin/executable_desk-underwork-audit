@@ -198,7 +198,7 @@ def main() -> int:
         items = items_by_desk[d]
         orch = (s.get("orchestrator") or {}).get("status")
         counted = s.get("sessionsCounted", 0)
-        runnable, queued_later = [], []
+        runnable, queued_later, deferred = [], [], []
         new_items = []
         working = [i for i in items if i.get("stage") == "working"]
         for it in items:
@@ -209,17 +209,24 @@ def main() -> int:
             if st != "queued":
                 continue
             at = parse_dt((it.get("due") or {}).get("at"))
-            if it.get("waits") or (at and at > now + timedelta(minutes=2)):
+            if it.get("waits"):
                 queued_later.append(it["key"])
+            elif at and at > now + timedelta(minutes=2):
+                # Queued behind a near `due` (within 2h) with nothing in `waits`:
+                # a parked queue, not waiting work. Poll/reminder items legitimately
+                # carry a due, so skip titles that say poll.
+                title = (it.get("title") or "")
+                if at <= now + timedelta(hours=2) and "poll" not in title.lower():
+                    deferred.append({"key": it["key"], "title": title[:60], "due": (it.get("due") or {}).get("at")})
+                else:
+                    queued_later.append(it["key"])
             else:
                 runnable.append({"key": it["key"], "title": (it.get("title") or "")[:60], "note": (it.get("note") or "")[:70]})
         cap = FREE_POOL_CAPS.get(d)
-        if cap is not None:
-            gap = bool(runnable) and counted < cap
-        else:
-            cap = None
-            gap = bool(runnable) and counted == 0
-        if gap:
+        has_room = (counted < cap) if cap is not None else (counted == 0)
+        gap = bool(runnable) and has_room
+        parked = bool(deferred) and has_room
+        if gap or parked:
             report["gaps"] += 1
             if d in FREE_POOL_CAPS:
                 free_gap = True
@@ -230,8 +237,10 @@ def main() -> int:
             "working": len(working),
             "runnable_queued": runnable,
             "queued_later": len(queued_later),
+            "deferred_queued": deferred,
             "new": new_items,
             "gap": gap,
+            "parked": parked,
         }
 
     prs = gh_prs()
@@ -303,13 +312,18 @@ def main() -> int:
     for d in desks:
         r = report["desks"][d]
         cap_s = "none" if r["cap"] is None else str(r["cap"])
-        head = f"[{d}] orch={r['orchestrator']} counted={r['sessions_counted']} cap={cap_s} working={r['working']} runnable_queued={len(r['runnable_queued'])} queued_later={r['queued_later']} new={len(r['new'])}"
-        print(head + ("  ** GAP **" if r["gap"] else ""))
+        head = f"[{d}] orch={r['orchestrator']} counted={r['sessions_counted']} cap={cap_s} working={r['working']} runnable_queued={len(r['runnable_queued'])} deferred_queued={len(r['deferred_queued'])} queued_later={r['queued_later']} new={len(r['new'])}"
+        mark = "  ** GAP **" if r["gap"] else ("  ** PARKED QUEUE **" if r["parked"] else "")
+        print(head + mark)
         if r["runnable_queued"]:
             for q in r["runnable_queued"][:12]:
                 print(f"   - {q['key']}: {q['title']} | {q['note']}")
             if len(r["runnable_queued"]) > 12:
                 print(f"   … +{len(r['runnable_queued']) - 12} more")
+        if r["deferred_queued"]:
+            keys = ", ".join(q["key"] for q in r["deferred_queued"][:20])
+            due = r["deferred_queued"][0]["due"]
+            print(f"   parked until {due}: {keys}" + (f" … +{len(r['deferred_queued']) - 20}" if len(r["deferred_queued"]) > 20 else ""))
     if report["prs"]:
         print("actionable own PRs (tracked item not working, or untracked):")
         for p in report["prs"]:
