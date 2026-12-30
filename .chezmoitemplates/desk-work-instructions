@@ -45,6 +45,7 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 ## Sessions
 - Start work and review sessions with `desk.session.plan` (`"desk": "work"`; role review for review sessions) and its `aoe add` suggestion, using omp project defaults. Pass `"sandbox": false` in the plan (the suggestion then uses `--no-sandbox` in place of `-s`); never sandbox. Second sessions: none.
 - Harnesses: work and review sessions use omp; read `agent-omp` before starting or debugging one. Work does not use the free pool.
+- Cap: run at most {{ if .aoe_desks }}{{ index .aoe_desks "work_cap" }}{{ else }}8{{ end }} live worker sessions at once. Before planning a batch, count running Work sessions (`aoe -p main ps`); start only up to the cap, and never start another while at or above it — the queue waits for sessions to finish. When the machine is memory-saturated (swap over half used or load average over 2× cores), start nothing new until it clears.
 {{ includeTemplate "desk-cargo-pool" . }}
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine

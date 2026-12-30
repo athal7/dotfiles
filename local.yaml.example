@@ -69,6 +69,8 @@ aoe_session:
 #   meta_repos: [dotfiles, kb]
 #   orchestrator_acp: true
 #   orchestrator_agent: "omp"
+#   # Max live Work worker sessions started at once (default 8).
+#   work_cap: 8
 #   # Poll cadence in minutes for each desk's own poll item (default 60;
 #   # 5-1440). Keys: work, personal, aoe, aoe-reviews, comms, meta.
 #   poll_minutes:

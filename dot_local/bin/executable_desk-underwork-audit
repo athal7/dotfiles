@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 DESKS_DIR = "/Users/athal/.agent-of-empires/plugin-data/agent-of-empires.desks"
 REGISTRY = DESKS_DIR + "/registry.json"
 FREE_POOL_CAPS = {"aoe": 4, "aoe-reviews": 2, "personal": 3}
-UNCAPPED_DESKS = {"work"}
+WORK_CAP = 8  # Work runs omp; capped to keep 48 GB RAM / swap sane
 DEFAULT_CAP = 1
 ORG_DESK = {
     "agent-of-empires": "aoe",
@@ -48,6 +48,21 @@ def desk_state(desk: str) -> dict:
         ]
     )
     return json.loads(out)
+
+
+def machine_saturated() -> bool:
+    """True when the Mac is thrashing (swap > 50% of its file) or the run queue is over 2x cores."""
+    try:
+        out = run(["sysctl", "-n", "vm.swapusage"], timeout=10)
+        m = re.search(r"used = ([0-9.]+)M\s+free = ([0-9.]+)M", out)
+        if m:
+            used, free = float(m.group(1)), float(m.group(2))
+            if used + free > 0 and used / (used + free) > 0.5:
+                return True
+        cores = os.cpu_count() or 8
+        return os.getloadavg()[0] > 2 * cores
+    except Exception:
+        return False
 
 
 def session_status(sid: str) -> str:
@@ -253,7 +268,9 @@ def main() -> int:
         raw_sessions[d] = raw.get("sessions", {})
 
     workers = worker_rows()
+    saturated = machine_saturated()
     report = {
+        "saturated": saturated,
         "at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "desks": {},
         "prs": [],
@@ -324,9 +341,11 @@ def main() -> int:
             done_at = datetime.fromtimestamp(os.path.getmtime(done_path), timezone.utc) if os.path.exists(done_path) else None
             idle_working.append({"item": label, "session": sid, "status": status, "since": upd.strftime("%H:%M:%SZ"),
                                  "result": bool(done_at), "done_at": done_at.strftime("%H:%M:%SZ") if done_at else None})
-        cap = FREE_POOL_CAPS.get(d)
-        if d in UNCAPPED_DESKS:
-            has_room = True
+        cap = WORK_CAP if d == "work" else FREE_POOL_CAPS.get(d)
+        if saturated:
+            has_room = False
+        elif d == "work":
+            has_room = counted < cap
         else:
             has_room = (counted < cap) if cap is not None else (counted == 0)
         gap = bool(runnable) and has_room
@@ -422,7 +441,7 @@ def main() -> int:
         return 0
 
     print(f"desk-underwork-audit {report['at']}")
-    print(f"live worker sessions: {len(workers)}")
+    print(f"live worker sessions: {len(workers)}" + ("  ** SATURATED: no new starts recommended **" if report.get("saturated") else ""))
     for d in desks:
         r = report["desks"][d]
         cap_s = "none" if r["cap"] is None else str(r["cap"])
