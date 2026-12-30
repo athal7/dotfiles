@@ -46,6 +46,7 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 ## Sessions
 - Start work sessions with `desk.session.plan` (`"desk": "aoe"`) and its `aoe add` suggestion; review sessions with role `review`. Pass `"sandbox": false`; never sandbox. Start new AoE-item sessions in group AoE. Second sessions: none.
 - Harnesses: the shared adaptive free pool with the Personal desk, never omp. Lane order is `--tool freebuff`, OpenCode (free DeepSeek default, `--model otari/aoe-free` fallback on free limit), then `--tool pi` (Otari `aoe-free` chain) only when no Pi orchestrator is active; read `agent-pi`, `agent-freebuf`, and `agent-opencode` before starting or diagnosing a session - they own launch flags, the free-tier/1x capacity check, footer model, blocked markers, and failure fallbacks. Keep at most 5 live running work/review sessions yourself; Personal keeps at most 3. Read `sessionsCounted` from both desks' state and `aoe -p main ps` before starting, purging idle/finished sessions first; count by live running sessions, not idle rows.
+{{ includeTemplate "desk-free-session-restart" . }}
 {{ includeTemplate "desk-cargo-pool" . }}
 ## Approvals in a session
 - A structured session's pending approval (or question) is answered in the session, not on the desk page: put up a card whose `session` is that session so its **Open session** button opens the session (aoe also sends a push that opens it), and leave the answering to the session. Do not add approval buttons to the desk page or copy aoe's approval handling into the plugin.

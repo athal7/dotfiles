@@ -11,7 +11,7 @@ How to drive a specific tool or API.
 | Skill | Covers |
 |---|---|
 | **aoe** | Agent of Empires: session creation, worktrees, dispatch |
-| **agent-freebuf** | Freebuf desk sessions: one free slot, pre-start `aoe -p main ps`, blocked markers, terminal-only quirks |
+| **agent-freebuf** | Freebuf desk sessions: 5× 1x concurrency while daily hours remain, pre-start `aoe -p main ps`, blocked markers, restart in place after a free session ends, terminal-only quirks |
 | **agent-omp** | OMP desk sessions: project defaults, paid/project model scope, quirks |
 | **agent-opencode** | OpenCode desk sessions: free DeepSeek default, Otari `aoe-free` fallback, 1–2 concurrent |
 | **agent-pi** | Pi desk sessions: Otari `aoe-free` lane, 1 concurrent, 502 fallback |
