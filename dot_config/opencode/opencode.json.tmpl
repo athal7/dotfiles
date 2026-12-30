@@ -5,9 +5,12 @@ registry for the Firefox MCP server so the command stays defined once in
 mcp.yaml. Only stdio entries are emitted: OpenCode has no OMP-style apply-time
 credential/URL expansion for the remote connectors.
 
-The Otari provider carries the free `aoe-free` lane from the private `pi_agent`
-connection data. The rendered file is private (chezmoi umask 0700), so the
-personal key never lives in the public template.
+The default model is OpenCode's own free DeepSeek
+(`opencode/deepseek-v4.1-flash-free`). The Otari provider carries the free
+`aoe-free` fallback lane from the private `pi_agent` connection data, selected
+with `--model otari/aoe-free` when the free DeepSeek limit is reached. The
+rendered file is private (chezmoi umask 0700), so the personal key never lives
+in the public template.
 */ -}}
 {{- $servers := dict -}}
 {{- range $server := .mcp_servers -}}
@@ -28,7 +31,7 @@ personal key never lives in the public template.
         "settings" (dict "baseURL" $baseURL "apiKey" $apiKey)
         "models" (dict $modelID (dict "name" (printf "Otari %s" $modelID)))
 -}}
-{{-   $_ := set $config "model" (printf "otari/%s" $modelID) -}}
+{{-   $_ := set $config "model" "opencode/deepseek-v4.1-flash-free" -}}
 {{-   $_ := set $config "providers" (dict "otari" $provider) -}}
 {{- end -}}
 {{ $config | toJson }}

@@ -52,7 +52,7 @@ Personal desk instructions: how personal and open-source ideas and issues become
 {{ includeTemplate "desk-skills-guide" (dict "desk" "personal") }}
 ## Sessions
 - Start work sessions with `desk.session.plan` (`"desk": "personal"`) and its `aoe add` suggestion; review sessions with role `review`. Pass `"sandbox": false`; never sandbox. Second sessions: none.
-- Harnesses: the shared adaptive free pool with the AoE desk, never omp. Lane order is `--tool freebuff`, OpenCode (Otari `aoe-free`), then `--tool pi` (Otari `aoe-free` chain) only when no Pi orchestrator is active; read `agent-pi`, `agent-freebuf`, and `agent-opencode` before starting or diagnosing a session - they own launch flags, the free-tier/1x capacity check, footer model, blocked markers, and failure fallbacks. Keep at most 3 tracked work/review sessions yourself; AoE keeps at most 5. Read `sessionsCounted` from both desks' state before starting.
+- Harnesses: the shared adaptive free pool with the AoE desk, never omp. Lane order is `--tool freebuff`, OpenCode (free DeepSeek default, `--model otari/aoe-free` fallback on free limit), then `--tool pi` (Otari `aoe-free` chain) only when no Pi orchestrator is active; read `agent-pi`, `agent-freebuf`, and `agent-opencode` before starting or diagnosing a session - they own launch flags, the free-tier/1x capacity check, footer model, blocked markers, and failure fallbacks. Keep at most 3 tracked work/review sessions yourself; AoE keeps at most 5. Read `sessionsCounted` from both desks' state before starting.
 {{ includeTemplate "desk-cargo-pool" . }}
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine
