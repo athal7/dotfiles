@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -31,6 +32,7 @@ ORG_DESK = {
     "mozilla": "work",
 }
 PERSONAL_SKIP_REPOS = {"dotfiles", "kb"}
+ARTIFACTS = "/Users/athal/.config/agent-of-empires/artifacts"
 
 
 def run(cmd: list[str], timeout: int = 60) -> str:
@@ -46,6 +48,14 @@ def desk_state(desk: str) -> dict:
         ]
     )
     return json.loads(out)
+
+
+def session_status(sid: str) -> str:
+    try:
+        out = run(["aoe", "-p", "main", "session", "show", sid, "--json"], timeout=20)
+        return (json.loads(out).get("status") or "").lower()
+    except Exception:
+        return ""
 
 
 def parse_dt(value):
@@ -236,9 +246,11 @@ def main() -> int:
     states = {d: desk_state(d) for d in desks}
     # desk.state trims item fields (no pr/issue); read the store for the full items.
     items_by_desk = {}
+    raw_sessions = {}
     for d in desks:
         raw = json.loads(open(f"{DESKS_DIR}/{d}/desk.json").read())
         items_by_desk[d] = [i for i in raw.get("items", {}).values() if i.get("state") not in ("done", "dropped")]
+        raw_sessions[d] = raw.get("sessions", {})
 
     workers = worker_rows()
     report = {
@@ -291,6 +303,27 @@ def main() -> int:
                     queued_later.append(it["key"])
             else:
                 runnable.append({"key": it["key"], "title": (it.get("title") or "")[:60], "note": (it.get("note") or "")[:70]})
+        # IDLE_WORKING: an item still `working` whose attached session already went
+        # idle/error and nothing touched the item for 10+ minutes (result present or not).
+        idle_working = []
+        by_label = {}
+        for x in items:
+            by_label[x.get("key")] = x
+        for sid, s in raw_sessions[d].items():
+            label = s.get("key")
+            it = by_label.get(label)
+            if not it or it.get("stage") != "working":
+                continue
+            status = session_status(sid)
+            if status not in ("idle", "error", "stopped", "dead", "unknown"):
+                continue
+            upd = parse_dt(it.get("updatedAt")) or parse_dt(s.get("statusAt"))
+            if not upd or (now - upd) < timedelta(minutes=10):
+                continue
+            done_path = f"{ARTIFACTS}/{sid}/done.json"
+            done_at = datetime.fromtimestamp(os.path.getmtime(done_path), timezone.utc) if os.path.exists(done_path) else None
+            idle_working.append({"item": label, "session": sid, "status": status, "since": upd.strftime("%H:%M:%SZ"),
+                                 "result": bool(done_at), "done_at": done_at.strftime("%H:%M:%SZ") if done_at else None})
         cap = FREE_POOL_CAPS.get(d)
         if d in UNCAPPED_DESKS:
             has_room = True
@@ -298,7 +331,7 @@ def main() -> int:
             has_room = (counted < cap) if cap is not None else (counted == 0)
         gap = bool(runnable) and has_room
         parked = bool(deferred) and has_room
-        if gap or parked or stuck_asked:
+        if gap or parked or stuck_asked or idle_working:
             report["gaps"] += 1
             if d in FREE_POOL_CAPS:
                 free_gap = True
@@ -312,6 +345,7 @@ def main() -> int:
             "deferred_queued": deferred,
             "new": new_items,
             "stuck_asked": stuck_asked,
+            "idle_working": idle_working,
             "gap": gap,
             "parked": parked,
         }
@@ -393,7 +427,7 @@ def main() -> int:
         r = report["desks"][d]
         cap_s = "none" if r["cap"] is None else str(r["cap"])
         head = f"[{d}] orch={r['orchestrator']} counted={r['sessions_counted']} cap={cap_s} working={r['working']} runnable_queued={len(r['runnable_queued'])} deferred_queued={len(r['deferred_queued'])} queued_later={r['queued_later']} new={len(r['new'])}"
-        mark = "  ** GAP **" if r["gap"] else ("  ** PARKED QUEUE **" if r["parked"] else "")
+        mark = "  ** GAP **" if r["gap"] else ("  ** PARKED QUEUE **" if r["parked"] else ("  ** IDLE **" if r.get("idle_working") else ""))
         print(head + mark)
         if r["runnable_queued"]:
             for q in r["runnable_queued"][:12]:
@@ -407,6 +441,10 @@ def main() -> int:
         if r.get("stuck_asked"):
             for a in r["stuck_asked"]:
                 print(f"   ANSWERED_ASKED {a['key']}: {a['title']} (answered {a['answered_at']})")
+        if r.get("idle_working"):
+            for iw in r["idle_working"]:
+                res = f"result ready {iw['done_at']}" if iw["result"] else "no result"
+                print(f"   IDLE_WORKING {iw['item']} session {iw['session'][:8]} status={iw['status']} since {iw['since']} ({res})")
     if report["prs"]:
         print("actionable own PRs (tracked item not working, or untracked):")
         for p in report["prs"]:
