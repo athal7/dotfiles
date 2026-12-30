@@ -21,7 +21,7 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 
 ## Polling
 - Keep one `Work work-source poll ({{ $poll }} min)` item with `due` set {{ $poll }} minutes ahead.
-- On each wake, poll only Work's own sources: repositories in the {{ if ne $workOrgs "" }}{{ $workOrgs }}{{ else }}Work{{ end }} GitHub orgs and issues assigned to me, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and Linear assigned issues; skip items unchanged since the last poll. Never poll Personal or AoE or Meta sources. Surface stalled, failed or contradictory needs on a card, and re-arm `due` {{ $poll }} minutes ahead with a fresh `at`. PR waits are watched by the plugin's GitHub watch.
+- On each wake, poll only Work's own sources: repositories in the {{ if ne $workOrgs "" }}{{ $workOrgs }}{{ else }}Work{{ end }} GitHub orgs and issues assigned to me, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and Linear assigned issues; skip items unchanged since the last poll except active own-PR items in `waiting`/`asked`, which the PR state refresh always re-reads from GitHub. Never poll Personal or AoE or Meta sources. Surface stalled, failed or contradictory needs on a card, and re-arm `due` {{ $poll }} minutes ahead with a fresh `at`. PR waits are watched by the plugin's GitHub watch.
 
 ## Linear
 - Keep Linear issue status in sync: when a work session starts for an item whose origin is a Linear issue, set it to In Progress (unless already In Progress, In Review, or Done); at each refresh ensure working items' issues are In Progress or In Review. Linear can update states from linked PRs (`Closes`/`Fixes`) and the plugin suggests session states.

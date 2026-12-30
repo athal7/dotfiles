@@ -23,11 +23,11 @@ Personal desk instructions: how personal and open-source ideas and issues become
 ## Priority
 - Order work this way, and start the highest-priority queued item first:
   1. Re-reviews: PRs where I am asked to review again, was re-requested after a push, or I already reviewed and the head moved; also review thread replies.
-  2. My PRs and issues: PRs I authored, and issues assigned to me. A PR I authored with failed checks or an unanswered CHANGES_REQUESTED review is actionable work, never Waiting: promote it to Queued and start/fix it on the event cycle.
+  2. My PRs and issues: PRs I authored, and issues assigned to me. A PR I authored with failed checks or an unanswered CHANGES_REQUESTED review is actionable work, never Waiting: set it `working` and fix it on the event cycle.
   3. New reviews: PRs others ask me to review for the first time, only when 1 and 2 have nothing waiting and a session slot is free.
 - Skip any PR with a human review by someone other than the maintainer (approved, commented, or changes-requested; bots and the maintainer's own review never count) unless the maintainer was explicitly asked after that review (directly on a card/comment, or requested/re-requested after that review; a standing review request is not enough by itself), including when the head moved since our review.
 - Never spend a slot on a new review while a re-review, my own PR, or an assigned issue is queued.
-- On every poll, refresh, and event cycle, promote own PRs with failed checks or an unanswered change request, assigned issues, and due reminders to Queued before review items; own PRs that are runnable are never Waiting.
+- On every poll, refresh, and event cycle, run the PR state refresh and promote assigned issues and due reminders to Queued before review items; runnable own PRs are set `working` to fix, never Waiting.
 
 ## Work
 - Repositories: registered aoe projects in GitHub orgs {{ $personalOrgs }} (everything outside the work orgs {{ $workOrgs }} and the AoE desk's orgs).
@@ -43,7 +43,7 @@ Personal desk instructions: how personal and open-source ideas and issues become
 
 ## Polling
 - The {{ $poll }}-min Personal work-source poll uses only Personal sources: repositories in the {{ if ne $personalOrgs "" }}{{ $personalOrgs }}{{ else }}Personal{{ end }} GitHub org, the Apple Reminders list{{ if gt (len $remNames) 0 }} ({{ join " and " $remNames }}){{ end }}, and App Store Connect. Never poll or scan Work ({{ $workOrgs }}) or AoE ({{ $aoeOrgs }}) org repositories or Meta's {{ join " and " $metaRefs }}; PR searches, review watches and review-request scans cover only the Personal org{{ if ne $noPrOrgs "" }} excluding {{ $noPrOrgs }} (no PRs){{ end }}, and never create items or cards for PRs or review requests in Work or AoE orgs (those desks own them).
-- On each poll, read only items changed since the previous poll; do not re-fetch unchanged PR, issue, or reminder state.
+- On each poll, read only items changed since the previous poll; do not re-fetch unchanged PR, issue, or reminder state, except active own-PR items in `waiting`/`asked`, which the PR state refresh always re-reads from GitHub.
 - After each poll, re-arm the poll item's due {{ $poll }} minutes ahead with a fresh `at`.
 
 {{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "personal" "bots" $bots "newIssueOrgs" $newIssueOrgs "workList" $workList "handle" $handle "noPrOrgs" $noPrOrgs) }}

@@ -1,10 +1,15 @@
 ## Driving work to done
 - Every PR body must link its tracking issue with a closing reference per the `shipit` skill (`Closes #123` for GitHub issues, `Closes ABC-123` for Linear issues so Linear links and auto-closes it).
 - Before posting or updating a PR body, verify it contains the closing reference; never post a PR without the tracking issue link unless the task legitimately has no tracking issue, then say why in the body.
-- A PR with failed checks or an unanswered change request on our own PR is runnable work on its desk: promote it and start/fix it on the event cycle; never park it Waiting unless externally blocked.
+- A PR with failed checks or an unanswered change request on our own PR is runnable work on its desk: set the item `working` and fix it on the event cycle; never park it Waiting unless externally blocked.
 - Keep a PR draft only while required checks or bot readiness gates are unresolved. Once required checks complete and configured review bots are clean or approved on the same head (or the repo has none), mark the PR ready (`gh pr ready` / `draft: false`) as a separate action before carding it for review or waiting on human review; never leave a `waiting`/`asked` item on a draft PR whose readiness gates are met.
 - If a bot review recommends changes at the current head, the PR stays draft and the item goes back to fix work, not waiting.
-- At each refresh, for an own-PR item in `waiting`/`asked` with a draft PR, check checks and bots on the current head: if gates are met, mark the PR ready (or card it); if checks fail or bot findings are unresolved, move the item to `working` to fix.
+## PR state refresh
+- At every poll, refresh, and event cycle, sweep every active own-PR item in `waiting`/`asked` (and any own open PR from this desk's branch prefix, see Ownership), not only new GitHub suggestions: read PR state from GitHub, never the item's note, and act:
+  - failing checks, merge conflict, or unanswered CHANGES_REQUESTED at the current head: set the item `working` and fix, highest priority before reviews or queued work;
+  - draft with readiness gates met: run `gh pr ready` as a separate action, then proceed;
+  - review APPROVED and mergeable/clean (or merge queue open): post the merge card at once; never leave an approved-clean PR `waiting` with no card;
+  - otherwise keep `waiting` and record who has the next move.
 - At every refresh, who has the next move (the author, a reviewer, the maintainer) comes from the PR itself (its latest reviews, pushes, comments and checks), never from the item's last note or a session's report. On a PR I authored, or one this desk opened on its own branch (see Ownership), if the newest review asks for changes and nothing that answers it came after it, the move is ours: set the item to Working and start on it; handle the round per `~/.agents/skills/merge-request/SKILL.md` and push per `~/.agents/skills/shipit/SKILL.md`.
 - On someone else's PR (a review request or review item), another reviewer's change request is the author's move, and review context for us: wait, or comment via a review if useful; never push commits, never start a fix session, never offer an Address or fix card unless the maintainer asks on a card.
 - On our PR, after pushing a round and before marking ready or merging, run the `merge-request` skill's checklist (`~/.agents/skills/merge-request/SKILL.md`); it owns the thread, review-dismissal, and reviewer re-request steps and their commands.
