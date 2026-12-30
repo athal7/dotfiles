@@ -3,7 +3,13 @@
 {{-   $mention = printf " (@%s)" .handle -}}
 {{- end -}}
 ## What needs me
+{{- if eq .desk "aoe-reviews" }}
+- Requests: review requests in the AoE orgs, re-reviews (asked to review again, re-requested after a push, or the head moved since my review), and review thread replies on PRs I reviewed. No new issues, no own-PR fixing, no reminders. Suppress decided reviews; ignore bots `{{ .bots }}`; include snoozed.
+{{- else if eq .desk "aoe" }}
+- Requests: own PRs needing fixes, assigned issues, {{ if ne .aoeOrgs "" }}new issues in {{ .aoeOrgs }} only when assigned to or mentioning me{{ $mention }}{{ else }}new issues in the AoE orgs only when assigned to or mentioning me{{ $mention }}{{ end }}; review requests are AoE Reviews'. Ignore bots `{{ .bots }}`; include snoozed.
+{{- else }}
 - Requests: my PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if eq .desk "work" }}{{ if ne .workIssueOrgs "" }}new issues in {{ .workIssueOrgs }} only{{ else }}no new issues{{ end }}{{ else if eq .desk "personal" }}{{ if ne .newIssueOrgs "" }}new issues in `{{ .newIssueOrgs }}` only{{ else }}new issues in the maintainer's personal org only{{ end }}{{ else }}{{ if ne .aoeOrgs "" }}new issues in {{ .aoeOrgs }} only when assigned to me or explicitly mentioning me{{ $mention }}{{ else }}new issues in the AoE orgs only when assigned to me or explicitly mentioning me{{ $mention }}{{ end }}{{ end }}. Suppress decided reviews; ignore bots `{{ .bots }}`; include snoozed.
+{{- end }}
 - Skip any PR that has a human review (approved, commented review, or changes-requested) by someone other than the maintainer; bots (`{{ .bots }}`) and the maintainer's own review never count. Only an explicit ask after that review lifts the skip: the maintainer was asked directly on a card/comment, or review was requested/re-requested from the maintainer after the other person's review. A standing GitHub review-request is not enough by itself.
 - When the maintainer is explicitly asked after another person's review (directly on a card/comment, or requested/re-requested after that review), that PR needs the maintainer; a direct request counts as work.
 {{- if and (eq .desk "personal") (ne .noPrOrgs "") }}
@@ -13,6 +19,8 @@
 - Prioritize {{ if ne .priority "" }}{{ .priority }}{{ else }}work-org PRs ({{ join ", " .workList }}) over open-source PRs{{ end }}.
 {{- else if eq .desk "personal" }}
 - Prioritize open-source/personal PRs; work-org PRs ({{ join ", " .workList }}) belong to the Work desk, and AoE-org PRs belong to the AoE desk.
+{{- else if eq .desk "aoe-reviews" }}
+- Prioritize AoE review requests; work-org PRs ({{ join ", " .workList }}) belong to the Work desk, and Personal-desk PRs ({{ if ne .personalOrgs "" }}{{ .personalOrgs }} and ASC{{ else }}Personal orgs and ASC{{ end }}) belong to the Personal desk. Own PRs, issues and worktrees belong to the AoE desk.
 {{- else }}
 - Prioritize AoE PRs; work-org PRs ({{ join ", " .workList }}) belong to the Work desk, and Personal-desk PRs ({{ if ne .personalOrgs "" }}{{ .personalOrgs }} and ASC{{ else }}Personal orgs and ASC{{ end }}) belong to the Personal desk.
 {{- end }}

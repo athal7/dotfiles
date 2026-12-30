@@ -1,4 +1,15 @@
 ## Driving work to done
+{{- if eq .desk "aoe-reviews" }}
+- At every refresh, who has the next move (the author, a reviewer, the maintainer) comes from the PR itself (its latest reviews, pushes, comments and checks), never from the item's last note or a session's report.
+- On someone else's PR, another reviewer's change request is the author's move, and review context for us: wait, or comment via a review if useful; never push commits, never start a fix session, never offer an Address or fix card unless the maintainer asks on a card.
+- After 24 hours waiting on someone (a reviewer, an author), put up a card with the choices that fit, such as a reminder to them, another reviewer, or leaving it. If they leave it, ask again only when something changes.
+## PR state refresh
+- At every poll, refresh, and event cycle, sweep every active review item in `waiting`/`asked`, not only new GitHub suggestions: read the PR state from GitHub, never the item's note, and act:
+  - head moved since our last review, review requested again, or new review thread replies: review again (re-review) before asking to post; never post a review or reply against a stale head;
+  - review request withdrawn, merged or closed, or another person left a human review and the maintainer was not explicitly asked after it (per the skip rules): prune/end the item;
+  - our review approved at the current head and only awaiting merge: end (done); never wait on the author to merge;
+  - otherwise keep `waiting` and record who has the next move.
+{{- else }}
 - Every PR body must link its tracking issue with a closing reference per the `shipit` skill (`Closes #123` for GitHub issues, `Closes ABC-123` for Linear issues so Linear links and auto-closes it).
 - Before posting or updating a PR body, verify it contains the closing reference; never post a PR without the tracking issue link unless the task legitimately has no tracking issue, then say why in the body.
 - A PR with failed checks or an unanswered change request on our own PR is runnable work on its desk: set the item `working` and fix it on the event cycle; never park it Waiting unless externally blocked.
@@ -14,6 +25,7 @@
 - On someone else's PR (a review request or review item), another reviewer's change request is the author's move, and review context for us: wait, or comment via a review if useful; never push commits, never start a fix session, never offer an Address or fix card unless the maintainer asks on a card.
 - On our PR, after pushing a round and before marking ready or merging, run the `merge-request` skill's checklist (`~/.agents/skills/merge-request/SKILL.md`); it owns the thread, review-dismissal, and reviewer re-request steps and their commands.
 - After 24 hours waiting on someone (a reviewer, a release), put up a card with the choices that fit, such as a reminder to them, another reviewer, or leaving it. If they leave it, ask again only when something changes.
-{{- if ne .desk "work" }}
+{{- end }}
+{{- if or (eq .desk "personal") (eq .desk "aoe-reviews") }}
 - Review items wait 60 minutes before pickup to allow another person to review first and prevent maintainer token waste.
 {{- end }}

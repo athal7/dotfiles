@@ -18,7 +18,7 @@ rust_cache:
 # Per-org metadata keyed by GitHub org login. Orgs not listed use GitHub
 # Issues for issue tracking and do not use automated code review.
 #
-#   desks         : desks that cover this org (work, personal, aoe); omitted
+#   desks         : desks that cover this org (work, personal, aoe, aoe-reviews); omitted
 #                   orgs fall back to attention Work for the Work desk and
 #                   personal for the others.
 #   issues        : issue tracker for this org (github or linear); personal
@@ -70,11 +70,12 @@ aoe_session:
 #   orchestrator_acp: true
 #   orchestrator_agent: "omp"
 #   # Poll cadence in minutes for each desk's own poll item (default 60;
-#   # 5-1440). Keys: work, personal, aoe, comms, meta.
+#   # 5-1440). Keys: work, personal, aoe, aoe-reviews, comms, meta.
 #   poll_minutes:
 #     work: 30
 #     personal: 60
 #     aoe: 60
+#     aoe-reviews: 60
 #     comms: 60
 #     meta: 60
 

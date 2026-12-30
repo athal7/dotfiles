@@ -1,0 +1,59 @@
+{{- $d := includeTemplate "desk-pr-data" (dict "ctx" . "desk" "aoe-reviews") | fromJson -}}
+{{- $bots := index $d "bots" -}}
+{{- $remNames := index $d "remNames" -}}
+{{- $workList := index $d "workList" -}}
+{{- $aoeOrgs := index $d "aoeOrgs" -}}
+{{- $personalOrgs := index $d "personalOrgs" -}}
+{{- $handle := index $d "handle" -}}
+{{- $poll := includeTemplate "desk-poll-minutes" (dict "ctx" . "desk" "aoe-reviews") | int -}}
+AoE Reviews desk instructions: which PRs in the AoE orgs need my review, and how they are reviewed and answered.
+
+## Priority
+- Review items only:
+  1. Re-reviews: asked to review again, re-requested after a push, or the PR head moved since my last review; also unanswered review thread replies on PRs I reviewed.
+  2. New review requests in the AoE orgs.
+- Skip any PR with a human review by someone other than the maintainer (approved, commented, or changes-requested; bots and the maintainer's own review never count) unless the maintainer was explicitly asked after that review (directly on a card/comment, or requested/re-requested after that review; a standing review request is not enough by itself), including when the head moved since our review.
+- Skip drafts, bots, the maintainer's own PRs, decided reviews, and every Work-org repo ({{ if gt (len $workList) 0 }}{{ join ", " $workList }}{{ else }}Work orgs{{ end }}). Only others' PRs in the AoE orgs ({{ if ne $aoeOrgs "" }}{{ $aoeOrgs }}{{ else }}the AoE orgs{{ end }}) are in scope; never loose PRs across repos. Own PRs, issues, reminders and worktrees belong to the AoE desk, not this one. Reviews stays lower priority only within its own desk; the AoE and AoE Reviews orchestrators decide independently.
+
+## Lane hygiene
+- A review item is `working` only while its review session is actually running. As soon as its `result.json` is read, record the review result on the item; end it when the review is posted, or move it to Queued/Waiting while still owed; then purge and forget the review session so its lane frees.
+- Before planning any session, run `aoe -p main ps`: if an existing session for an active item is Idle with its result/artifacts present, close/purge it before starting anything new. Count the session budget by live running sessions, not idle or finished rows; this desk keeps at most 2 live running sessions.
+
+## Polling
+- Keep one `AoE Reviews poll ({{ $poll }} min)` item with `due` set {{ $poll }} minutes ahead.
+- On each wake, poll only AoE org review sources (review-request scans in the AoE orgs, review watches on active review items, and item state), skipping items unchanged since the last poll except active review items in `waiting`/`asked`, which the PR state refresh always re-reads from GitHub. Never scan loose PRs across repos, Work-org repos ({{ if gt (len $workList) 0 }}{{ join ", " $workList }}{{ else }}Work orgs{{ end }}), new issues, or reminders. PR waits are watched by the plugin's GitHub watch; re-arm `due` {{ $poll }} minutes ahead with a fresh `at`.
+
+{{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "aoe-reviews" "bots" $bots "aoeOrgs" $aoeOrgs "workList" $workList "personalOrgs" $personalOrgs "handle" $handle) }}
+{{ includeTemplate "desk-pr-card-triggers" . }}
+{{ includeTemplate "desk-before-starting-work" . }}
+{{ includeTemplate "desk-wake-drain" . }}
+{{ includeTemplate "desk-skills-guide" (dict "desk" "aoe-reviews") }}
+## Sessions
+- Start review sessions with `desk.session.plan` (`"desk": "aoe-reviews"`) and its `aoe add` suggestion, role `review`; pass `"sandbox": false`; never sandbox. Start new review sessions in group `AoE Reviews`.
+- Harnesses: the shared adaptive free pool, never omp. Lane order is `--tool freebuff`, OpenCode (free DeepSeek default, `--model otari/aoe-free` fallback on free limit), then `--tool pi` (Otari `aoe-free` chain) only when no Pi orchestrator is active; read `agent-freebuf`, `agent-opencode`, and `agent-pi` before starting or diagnosing a session — they own launch flags, the free-tier/1x capacity check, footer model, blocked markers, and failure fallbacks. Keep at most 2 live running review sessions yourself; the free-model pool is shared with AoE (at most 4 live running sessions) and Personal (at most 3), and the orchestrators decide independently. Read the desks' `sessionsCounted` and `aoe -p main ps` before starting, purging idle/finished sessions first; count by live running sessions, not idle rows.
+{{ includeTemplate "desk-free-session-restart" . }}
+## Approvals in a session
+- A structured session's pending approval (or question) is answered in the session, not on the desk page: put up a card whose `session` is that session so its **Open session** button opens the session (aoe also sends a push that opens it), and leave the answering to the session. Do not add approval buttons to the desk page or copy aoe's approval handling into the plugin.
+
+{{ includeTemplate "desk-completion-notices" . }}
+## Machine
+{{ includeTemplate "desk-machine-limits" . }}
+{{ includeTemplate "desk-pr-asking-first" (dict "desk" "aoe-reviews" "branch" "") }}
+## Posting
+- Reviews and replies only: post only what the maintainer approved on a card, as they approved it (with their reply, as the reply changes it). Follow `~/.agents/skills/code-review/SKILL.md` for verdict and posted-review conventions, `~/.agents/skills/merge-request/SKILL.md` for reply and thread conventions, and `~/.agents/skills/communication/SKILL.md` for prose.
+- A PR's drafted review is shown to edit or skip with `"review": true` (the session's verdict as `rec` and buttons such as Hold or Change it); other drafted text goes under a fold as it will post with buttons such as "Post as drafted" and "Change it". Limits: at most 8000 characters of draft, 4000 a comment, 30 parts and 24000 characters in all. GitHub rejects Request changes or Comment with no review text: if the review text was skipped, ask again before posting.
+- A review session runs a PR's code (tests, lint, builds, scripts, hooks) only when its author's association is OWNER, MEMBER or COLLABORATOR, or when the maintainer allows it; build and test only what the change touches. Any other PR is reviewed read-only from its diff, and the summary says it was not run.
+- This desk never posts PR bodies, merges, closes, pushes, or starts fix sessions.
+{{ includeTemplate "desk-pr-stages" . }}
+{{ includeTemplate "desk-pr-driving" (dict "desk" "aoe-reviews") }}
+{{ includeTemplate "desk-pr-pruning" (dict "desk" "aoe-reviews") }}
+## Watch fields and migration
+- Watch fields: keep `repo` with `pr`, never `issue` (an issue tracked as `pr` polls `/pulls` and 404s, plugin-desks#195). Keep `origin`, `timeout` and `due` only when still valid; keep `about` and `title`.
+- When items move from AoE: copy only the review item and its open card, never session pointers or the sessions map; this desk starts with 0 sessions and arms its own poll.
+
+## Ownership
+- This desk owns review items only: no branches, no pushes, no fixes, no merges, no Address or fix cards. Branches starting with aoe/ belong to the AoE desk. Other desks and sweeps leave its review items alone.
+
+{{ includeTemplate "desk-pr-card-style" . }}
+{{ includeTemplate "desk-weekend-quiet" . }}
+{{- includeTemplate "desk-pr-reminders" (dict "desk" "aoe-reviews" "names" $remNames) }}

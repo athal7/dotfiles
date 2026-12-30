@@ -28,7 +28,7 @@
 {{- range $name, $o := (index $ctx "orgs" | default dict) -}}
 {{-   $desks := dig "desks" (list) $o -}}
 {{-   $explicit := and (kindIs "slice" $desks) (gt (len $desks) 0) -}}
-{{-   $isAoe := and $explicit (has "aoe" $desks) -}}
+{{-   $isAoe := and $explicit (or (has "aoe" $desks) (has "aoe-reviews" $desks)) -}}
 {{-   $isWork := or (and $explicit (has "work" $desks)) (and (not $explicit) (eq (dig "attention" "" $o) "Work")) -}}
 {{-   $isPersonal := or (and $explicit (has "personal" $desks)) (and (not $explicit) (ne (dig "attention" "" $o) "Work")) -}}
 {{-   if $isAoe -}}
