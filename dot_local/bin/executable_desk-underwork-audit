@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Read-only under-working audit across the AoE desks.
+
+Used by the Meta monitor poll: prints, per desk, runnable queued/new items against
+running sessions, GitHub own-PR states that need action against the tracking item's
+stage, assigned open issues with no desk item, and probes the free OpenCode
+`otari/aoe-free` lane when a free-pool desk has a gap. Reads desk state through the
+desks plugin's desk.state call and GitHub through `gh`. Never writes anything.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+
+DESKS_DIR = "/Users/athal/.agent-of-empires/plugin-data/agent-of-empires.desks"
+REGISTRY = DESKS_DIR + "/registry.json"
+FREE_POOL_CAPS = {"aoe": 4, "aoe-reviews": 2, "personal": 3}
+DEFAULT_CAP = 1
+ORG_DESK = {
+    "agent-of-empires": "aoe",
+    "codebuffai": "aoe",
+    "athal7": "personal",
+    "0din-ai": "work",
+    "mozilla": "work",
+}
+PERSONAL_SKIP_REPOS = {"dotfiles", "kb"}
+
+
+def run(cmd: list[str], timeout: int = 60) -> str:
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    return (p.stdout + p.stderr).strip()
+
+
+def desk_state(desk: str) -> dict:
+    out = run(
+        [
+            "aoe", "-p", "main", "plugin", "call", "agent-of-empires.desks",
+            "desk.state", "--params", json.dumps({"desk": desk}),
+        ]
+    )
+    return json.loads(out)
+
+
+def parse_dt(value):
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def worker_rows() -> list[str]:
+    rows = []
+    for line in run(["aoe", "-p", "main", "ps"]).splitlines():
+        if not line.strip() or line.startswith("SESSION") or line.startswith("---"):
+            continue
+        if "orchestrator" in line.lower():
+            continue
+        rows.append(line)
+    return rows
+
+
+def find_item(items_by_desk: dict[str, list[dict]], repo: str, num: int):
+    repo_l = repo.lower()
+    for desk, items in items_by_desk.items():
+        for it in items:
+            if (it.get("repo") or "").lower() != repo_l:
+                continue
+            if str(num) in {str(it.get("num")), str(it.get("pr")), str(it.get("issue"))}:
+                return desk, it
+    pat = re.compile(rf"#{num}\b")
+    for desk, items in items_by_desk.items():
+        for it in items:
+            title = it.get("title") or ""
+            if not pat.search(title):
+                continue
+            it_repo = (it.get("repo") or "").lower()
+            if it_repo and it_repo != repo_l:
+                continue
+            return desk, it
+    return None
+
+
+def gh_prs() -> list[dict]:
+    query = (
+        "query($q:String!){ search(query:$q, type:ISSUE, first:80){ nodes{ ... on PullRequest { "
+        "number repository{ nameWithOwner } title isDraft reviewDecision mergeable "
+        "mergeStateStatus statusCheckRollup{ state } } } } }"
+    )
+    out = run(
+        [
+            "gh", "api", "graphql", "-f", f"query={query}",
+            "-f", "q=author:athal7 is:pr is:open",
+            "--jq", ".data.search.nodes",
+        ],
+        timeout=60,
+    )
+    try:
+        return json.loads(out)
+    except Exception:
+        return []
+
+
+def gh_assigned_issues() -> list[dict]:
+    out = run(
+        [
+            "gh", "api", "-X", "GET", "search/issues",
+            "-f", "q=assignee:athal7 is:issue is:open", "-f", "per_page=100",
+            "--jq", ".items[] | {repo: (.repository_url | split(\"/\") | .[-2:] | join(\"/\")), number, title, url: .html_url}",
+        ],
+        timeout=60,
+    )
+    issues = []
+    for line in out.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            issues.append(json.loads(line))
+        except Exception:
+            continue
+    return issues
+
+
+def probe_opencode_lane() -> str:
+    started = time.monotonic()
+    try:
+        out = subprocess.run(
+            ["opencode", "run", "--model", "otari/aoe-free", "Reply with the single word OK"],
+            capture_output=True, text=True, timeout=45, cwd="/tmp",
+        )
+        elapsed = time.monotonic() - started
+        text = (out.stdout + out.stderr).strip().splitlines()
+        last = text[-1] if text else ""
+        if out.returncode == 0 and "OK" in (out.stdout + out.stderr):
+            return f"open (opencode otari/aoe-free, {elapsed:.1f}s)"
+        return f"blocked (opencode otari/aoe-free rc={out.returncode}: {last[:80]})"
+    except subprocess.TimeoutExpired:
+        return "timeout (opencode otari/aoe-free >45s)"
+    except FileNotFoundError:
+        return "unavailable (opencode not on PATH)"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--json", action="store_true", help="print raw JSON")
+    ap.add_argument("--no-probe", action="store_true", help="skip the opencode lane probe")
+    args = ap.parse_args()
+
+    now = datetime.now(timezone.utc)
+    registry = json.loads(open(REGISTRY).read())
+    desks = registry.get("ids", [])
+    states = {d: desk_state(d) for d in desks}
+    # desk.state trims item fields (no pr/issue); read the store for the full items.
+    items_by_desk = {}
+    for d in desks:
+        raw = json.loads(open(f"{DESKS_DIR}/{d}/desk.json").read())
+        items_by_desk[d] = [i for i in raw.get("items", {}).values() if i.get("state") not in ("done", "dropped")]
+
+    workers = worker_rows()
+    report = {
+        "at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "desks": {},
+        "prs": [],
+        "untracked_issues": [],
+        "lane_probe": None,
+        "gaps": 0,
+    }
+    free_gap = False
+    for d in desks:
+        s = states[d]
+        items = items_by_desk[d]
+        orch = (s.get("orchestrator") or {}).get("status")
+        counted = s.get("sessionsCounted", 0)
+        runnable, queued_later = [], []
+        new_items = []
+        working = [i for i in items if i.get("stage") == "working"]
+        for it in items:
+            st = it.get("stage")
+            if st == "new":
+                new_items.append(it["key"])
+                continue
+            if st != "queued":
+                continue
+            at = parse_dt((it.get("due") or {}).get("at"))
+            if it.get("waits") or (at and at > now + timedelta(minutes=2)):
+                queued_later.append(it["key"])
+            else:
+                runnable.append({"key": it["key"], "title": (it.get("title") or "")[:60], "note": (it.get("note") or "")[:70]})
+        cap = FREE_POOL_CAPS.get(d)
+        if cap is not None:
+            gap = bool(runnable) and counted < cap
+        else:
+            cap = None
+            gap = bool(runnable) and counted == 0
+        if gap:
+            report["gaps"] += 1
+            if d in FREE_POOL_CAPS:
+                free_gap = True
+        report["desks"][d] = {
+            "orchestrator": orch,
+            "sessions_counted": counted,
+            "cap": cap,
+            "working": len(working),
+            "runnable_queued": runnable,
+            "queued_later": len(queued_later),
+            "new": new_items,
+            "gap": gap,
+        }
+
+    prs = gh_prs()
+    for pr in prs:
+        if pr.get("isDraft"):
+            continue
+        checks = ((pr.get("statusCheckRollup") or {}).get("state")) or "NONE"
+        review = pr.get("reviewDecision") or ""
+        mergeable = pr.get("mergeable") or ""
+        mss = pr.get("mergeStateStatus") or ""
+        reasons = []
+        if mergeable == "CONFLICTING":
+            reasons.append("CONFLICT")
+        if review == "CHANGES_REQUESTED":
+            reasons.append("CHANGES_REQUESTED")
+        if checks in ("FAILURE", "ERROR"):
+            reasons.append(f"CHECKS_{checks}")
+        if review == "APPROVED" and mergeable == "MERGEABLE" and mss == "CLEAN":
+            reasons.append("READY_TO_MERGE")
+        if not reasons:
+            continue
+        repo = pr["repository"]["nameWithOwner"]
+        hit = find_item(items_by_desk, repo, int(pr["number"]))
+        tracked = None
+        if hit:
+            tracked = {"desk": hit[0], "key": hit[1]["key"], "stage": hit[1].get("stage")}
+        pr_row = {
+            "repo": repo,
+            "number": pr["number"],
+            "reasons": reasons,
+            "checks": checks,
+            "review": review,
+            "tracked": tracked,
+        }
+        if tracked is None or (tracked["stage"] != "working" and "READY_TO_MERGE" not in reasons):
+            report["prs"].append(pr_row)
+            if tracked is None or tracked["stage"] in ("queued", "waiting", "new"):
+                report["gaps"] += 1
+
+    for iss in gh_assigned_issues():
+        repo = iss["repo"]
+        org, name = repo.split("/", 1)
+        owner_desk = ORG_DESK.get(org.lower())
+        if not owner_desk:
+            continue
+        if owner_desk == "personal" and name.lower() in PERSONAL_SKIP_REPOS:
+            continue
+        if find_item(items_by_desk, repo, int(iss["number"])) is None:
+            report["untracked_issues"].append({"repo": repo, "number": iss["number"], "title": iss.get("title", "")[:70], "desk": owner_desk})
+            report["gaps"] += 1
+
+    if free_gap and not args.no_probe:
+        report["lane_probe"] = probe_opencode_lane()
+
+    if args.json:
+        print(json.dumps(report, indent=1))
+        return 0
+
+    print(f"desk-underwork-audit {report['at']}")
+    print(f"live worker sessions: {len(workers)}")
+    for d in desks:
+        r = report["desks"][d]
+        cap_s = "none" if r["cap"] is None else str(r["cap"])
+        head = f"[{d}] orch={r['orchestrator']} counted={r['sessions_counted']} cap={cap_s} working={r['working']} runnable_queued={len(r['runnable_queued'])} queued_later={r['queued_later']} new={len(r['new'])}"
+        print(head + ("  ** GAP **" if r["gap"] else ""))
+        if r["runnable_queued"]:
+            for q in r["runnable_queued"][:12]:
+                print(f"   - {q['key']}: {q['title']} | {q['note']}")
+            if len(r["runnable_queued"]) > 12:
+                print(f"   … +{len(r['runnable_queued']) - 12} more")
+    if report["prs"]:
+        print("actionable own PRs (tracked item not working, or untracked):")
+        for p in report["prs"]:
+            tr = p["tracked"]
+            tr_s = f"{tr['desk']}/{tr['key']}[{tr['stage']}]" if tr else "UNTRACKED"
+            print(f"   - {p['repo']}#{p['number']} {','.join(p['reasons'])} checks={p['checks']} review={p['review']} -> {tr_s}")
+    if report["untracked_issues"]:
+        print("assigned open issues with no desk item:")
+        for i in report["untracked_issues"]:
+            print(f"   - {i['repo']}#{i['number']} ({i['desk']}) {i['title']}")
+    if report["lane_probe"]:
+        print(f"free lane probe: {report['lane_probe']}")
+    print(f"gaps: {report['gaps']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
