@@ -281,6 +281,10 @@ def main() -> int:
                 # a parked queue, not waiting work. Poll/reminder items legitimately
                 # carry a due, so skip titles that say poll.
                 title = (it.get("title") or "")
+                if d == "aoe-reviews" and (at - now) <= timedelta(minutes=60):
+                    # Review items wait 60 minutes before pickup on purpose.
+                    queued_later.append(it["key"])
+                    continue
                 if at <= now + timedelta(hours=2) and "poll" not in title.lower():
                     deferred.append({"key": it["key"], "title": title[:60], "due": (it.get("due") or {}).get("at")})
                 else:
