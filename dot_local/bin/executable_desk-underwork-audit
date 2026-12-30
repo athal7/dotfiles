@@ -341,6 +341,18 @@ def main() -> int:
             done_at = datetime.fromtimestamp(os.path.getmtime(done_path), timezone.utc) if os.path.exists(done_path) else None
             idle_working.append({"item": label, "session": sid, "status": status, "since": upd.strftime("%H:%M:%SZ"),
                                  "result": bool(done_at), "done_at": done_at.strftime("%H:%M:%SZ") if done_at else None})
+        # STRANDED_WORKING: an item still `working` with no attached session (never
+        # started, or the session was purged) and untouched for 10+ minutes.
+        stranded_working = []
+        for it in working:
+            sid = it.get("session")
+            if sid and sid in raw_sessions[d]:
+                continue
+            upd = parse_dt(it.get("updatedAt"))
+            if not upd or (now - upd) < timedelta(minutes=10):
+                continue
+            label = it.get("key")
+            stranded_working.append({"item": label, "since": upd.strftime("%H:%M:%SZ")})
         cap = FREE_POOL_CAPS.get(d)
         if saturated:
             has_room = False
@@ -350,7 +362,7 @@ def main() -> int:
             has_room = (counted < cap) if cap is not None else (counted == 0)
         gap = bool(runnable) and has_room
         parked = bool(deferred) and has_room
-        if gap or parked or stuck_asked or idle_working:
+        if gap or parked or stuck_asked or idle_working or stranded_working:
             report["gaps"] += 1
             if d in FREE_POOL_CAPS:
                 free_gap = True
@@ -365,6 +377,7 @@ def main() -> int:
             "new": new_items,
             "stuck_asked": stuck_asked,
             "idle_working": idle_working,
+            "stranded_working": stranded_working,
             "gap": gap,
             "parked": parked,
         }
@@ -446,7 +459,7 @@ def main() -> int:
         r = report["desks"][d]
         cap_s = "none" if r["cap"] is None else str(r["cap"])
         head = f"[{d}] orch={r['orchestrator']} counted={r['sessions_counted']} cap={cap_s} working={r['working']} runnable_queued={len(r['runnable_queued'])} deferred_queued={len(r['deferred_queued'])} queued_later={r['queued_later']} new={len(r['new'])}"
-        mark = "  ** GAP **" if r["gap"] else ("  ** PARKED QUEUE **" if r["parked"] else ("  ** IDLE **" if r.get("idle_working") else ""))
+        mark = "  ** GAP **" if r["gap"] else ("  ** PARKED QUEUE **" if r["parked"] else ("  ** IDLE **" if (r.get("idle_working") or r.get("stranded_working")) else ""))
         print(head + mark)
         if r["runnable_queued"]:
             for q in r["runnable_queued"][:12]:
@@ -460,6 +473,9 @@ def main() -> int:
         if r.get("stuck_asked"):
             for a in r["stuck_asked"]:
                 print(f"   ANSWERED_ASKED {a['key']}: {a['title']} (answered {a['answered_at']})")
+        if r.get("stranded_working"):
+            for sw in r["stranded_working"]:
+                print(f"   STRANDED_WORKING {sw['item']} no session since {sw['since']}")
         if r.get("idle_working"):
             for iw in r["idle_working"]:
                 res = f"result ready {iw['done_at']}" if iw["result"] else "no result"
