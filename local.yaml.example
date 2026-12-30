@@ -226,8 +226,8 @@ omp_model_roles:
 # `tools:` in ~/.config/omp/agent/config.yml. Omit the block to use OMP defaults.
 # Approval policy stays in config.yml.tmpl and .chezmoidata/mcp.yaml: local data
 # is trusted operator input, not a prompt-injection or approval-policy boundary.
-omp_tool_overrides:
-  xdev: true
+# omp_tool_overrides:
+#   example_setting: value
 
 # Optional OMP extension modules.
 omp_approval_extension_paths: []

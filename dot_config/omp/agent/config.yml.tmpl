@@ -1,18 +1,14 @@
 extensions: {{ if .omp_approval_extension_paths }}{{ toJson .omp_approval_extension_paths }}{{ else }}[]{{ end }}
 advisor:
   # Off: the advisor subagent was ~40-45% of paid desk-orchestrator OMP spend
-  # (k181, 2026-12-29).
+  # (k181, 2026-12-29). OMP 19.5.1 also defaults advisor off.
   enabled: false
-  immuneTurns: 0
-  maxNotesPerUpdate: 1
 astGrep:
   enabled: true
 autoResume: false
 autolearn:
   enabled: false
 bash:
-  autoBackground:
-    enabled: true
   allowCompoundCommands: false
   patterns:
     # Approval policy: desks already gate posting, merging and pushing with
@@ -88,7 +84,6 @@ bash:
       approval: allow
 browser:
   enabled: false
-  relay: false
 checkpoint:
   enabled: true
 compaction:
@@ -110,14 +105,10 @@ display:
 doubleEscapeAction: rewind
 error:
   notify: "on"
-eval:
-  rb: true
 extendedContext: false
 features:
   unexpectedStopDetection: smart
 followUpMode: all
-generate_image:
-  enabled: true
 github:
   enabled: false
 hideThinkingBlock: true
@@ -139,31 +130,24 @@ modelRoles:
 {{ if hasKey . "omp_model_roles" }}{{ .omp_model_roles | toYaml | trimSuffix "\n" | indent 2 }}{{ else }}  {}{{ end }}
 personality: default
 plan:
-  defaultOnStartup: false
   autosave: true
 prewalk:
   enabled: {{ if hasKey . "omp_prewalk" }}{{ .omp_prewalk }}{{ else }}true{{ end }}
-providers:
-  openai-codex:
-    codeMode: auto
-    codeModeDirectTools:
-      - edit
-      - write
 read:
   renderMarkdown: true
   summarize:
     prose: true
+{{- if hasKey . "omp_retry" }}
 # Retry fallback chains name models, so `.chezmoidata/local.yaml` owns them
 # (`omp_retry`); this public template ships no model names.
 retry:
-{{ if hasKey . "omp_retry" }}{{ .omp_retry | toYaml | trimSuffix "\n" | indent 2 }}{{ else }}  {}{{ end }}
+{{ .omp_retry | toYaml | trimSuffix "\n" | indent 2 }}
+{{- end }}
 secrets:
   enabled: true
 security:
   enabled: true
 setupVersion: 2
-speechgen:
-  enabled: true
 startup:
   quiet: true
   setupWizard: false
@@ -179,14 +163,11 @@ statusLine:
 steeringMode: all
 stt:
   enabled: true
-  submitTrigger: never
 symbolPreset: unicode
 task:
   agentAdvisor:
     task: "off"
-  disabledAgents: []
   prewalk: {{ if hasKey . "omp_prewalk" }}{{ .omp_prewalk }}{{ else }}true{{ end }}
-  showResolvedModelBadge: false
 terminal:
   showProgress: false
 tools:

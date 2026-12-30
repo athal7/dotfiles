@@ -1,9 +1,13 @@
 {{- /*
 OpenCode's global config (`opencode.json` under the config dir) declares MCP
-servers under `mcp.servers`. Reuse the shared registry for the Firefox MCP
-server so the command stays defined once in mcp.yaml. Only stdio entries are
-emitted: OpenCode has no OMP-style apply-time credential/URL expansion for the
-remote connectors.
+servers under `mcp.servers` and providers under `providers`. Reuse the shared
+registry for the Firefox MCP server so the command stays defined once in
+mcp.yaml. Only stdio entries are emitted: OpenCode has no OMP-style apply-time
+credential/URL expansion for the remote connectors.
+
+The Otari provider carries the free `aoe-free` lane from the private `pi_agent`
+connection data. The rendered file is private (chezmoi umask 0700), so the
+personal key never lives in the public template.
 */ -}}
 {{- $servers := dict -}}
 {{- range $server := .mcp_servers -}}
@@ -11,4 +15,20 @@ remote connectors.
 {{-     $_ := set $servers $server.name (dict "type" "local" "command" $server.command) -}}
 {{-   end -}}
 {{- end -}}
-{{ dict "mcp" (dict "servers" $servers) | toJson }}
+{{- $config := dict "$schema" "https://opencode.ai/config.json" "mcp" (dict "servers" $servers) -}}
+{{- $pi := dig "pi_agent" (dict) . -}}
+{{- $apiKey := dig "openai_api_key" "" $pi -}}
+{{- $baseURL := dig "openai_base_url" "" $pi -}}
+{{- $modelSpec := dig "model" "" $pi -}}
+{{- $modelID := last (splitList ":" $modelSpec) -}}
+{{- if and (ne $apiKey "") (ne $baseURL "") (ne $modelID "") -}}
+{{-   $provider := dict
+        "name" "Otari"
+        "package" "@opencode/ai/providers/openai-compatible"
+        "settings" (dict "baseURL" $baseURL "apiKey" $apiKey)
+        "models" (dict $modelID (dict "name" (printf "Otari %s" $modelID)))
+-}}
+{{-   $_ := set $config "model" (printf "otari/%s" $modelID) -}}
+{{-   $_ := set $config "providers" (dict "otari" $provider) -}}
+{{- end -}}
+{{ $config | toJson }}
