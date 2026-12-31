@@ -4,7 +4,7 @@ description: "Use when starting or debugging an OpenCode (--tool opencode) desk 
 license: MIT
 ---
 
-OpenCode is a free-pool lane for Personal and AoE. Its managed config (`~/.config/opencode/opencode.json`) defaults to OpenCode's own free DeepSeek `opencode/deepseek-v4.1-flash-free`, and also defines Otari `aoe-free` from the private `pi_agent` data (personal key only in that private file) as the explicit fallback `--model otari/aoe-free`. OpenCode has no built-in model fallback: when the free DeepSeek limit is reached it stops, so switch model or lane yourself. Read `~/.agents/skills/aoe/SKILL.md` for session and worktree mechanics.
+OpenCode is a free-pool lane for Personal and AoE. Its managed config (`~/.config/opencode/opencode.json`) defaults to OpenCode's own free DeepSeek `opencode/deepseek-v4.1-flash-free`, and also defines Otari `aoe-free` from the private `pi_agent` data (personal key only in that private file) as the explicit fallback `--model otari/aoe-free`. That Otari `aoe-free` route is the same server-side chain all lanes share (OpenRouter free -> MiMo-V2.6-Flash -> Gemini 3.5 Flash Lite -> Cloudflare Workers AI `@cf/mistralai/mistral-small-3.1-24b-instruct`; rungs listed in `agent-pi`), so the OpenCode fallback carries the extra free capacity too. OpenCode has no built-in model fallback: when the free DeepSeek limit is reached it stops, so switch model or lane yourself. Read `~/.agents/skills/aoe/SKILL.md` for session and worktree mechanics.
 
 ## Prerequisites and verification
 
