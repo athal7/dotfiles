@@ -24,7 +24,7 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 
 ## Work
 - Repositories: registered aoe projects in GitHub orgs {{ if ne $aoeOrgs "" }}{{ $aoeOrgs }}{{ else }}assigned to the AoE desk{{ end }}. Keep existing worktrees under `~/code/.worktrees/` (agent-of-empires, plugin-desks, plugin-claude) where they are; do not move or recreate them. `aoe` worktree and session mechanics: `~/.agents/skills/aoe/SKILL.md`.
-- Pick up on my own: issues assigned to me, and new issues in the AoE orgs that are assigned to me or explicitly mention me{{ $mention }}. Never pick up any other new issues.
+- Pick up on my own: issues assigned to me, and new issues in the AoE orgs that are assigned to me or explicitly mention me{{ $mention }}. Never pick up any other new issues. Never add me as assignee on an existing issue to widen scope; measure scope by what I assigned or asked for.
 - PR template checklist is mandatory in every PR body; the check-template workflow auto-closes PRs missing it after 24 hours.
 - aoe-mini-1 runner blockers are tracked in agent-of-empires/agent-of-empires#7950; check it before dispatching runner work.
 - App Store Connect (ASC) API work stays on the Personal desk; do not take it on here.
