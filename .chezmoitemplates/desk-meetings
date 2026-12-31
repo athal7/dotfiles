@@ -4,31 +4,34 @@
 {{-   range $name, $cfg := $raw -}}
 {{-     $title := toString $name | trim -}}
 {{-     if ne $title "" -}}
-{{-       $demo := false -}}
 {{-       $instructions := "" -}}
 {{-       if kindIs "map" $cfg -}}
-{{-         if hasKey $cfg "demo" -}}
-{{-           $flag := toString (index $cfg "demo") | lower | trim -}}
-{{-           if or (eq $flag "true") (eq $flag "yes") (eq $flag "1") -}}
-{{-             $demo = true -}}
-{{-           end -}}
-{{-         end -}}
 {{-         if hasKey $cfg "instructions" -}}
 {{-           $instructions = toString (index $cfg "instructions") | trim -}}
 {{-         end -}}
+{{-       else -}}
+{{-         $instructions = toString $cfg | trim -}}
 {{-       end -}}
-{{-       $demoText := "no" -}}
-{{-       if $demo -}}{{- $demoText = "yes" -}}{{- end -}}
-{{-       $lines = append $lines (printf "- `%s` — demo: %s" (replace "`" "'" $title) $demoText) -}}
+{{-       $parts := list -}}
 {{-       range (splitList "\n" $instructions) -}}
 {{-         $line := trim . -}}
 {{-         if ne $line "" -}}
-{{-           $lines = append $lines (printf "  - %s" $line) -}}
+{{-           $parts = append $parts $line -}}
+{{-         end -}}
+{{-       end -}}
+{{-       $head := printf "- `%s`" (replace "`" "'" $title) -}}
+{{-       if gt (len $parts) 0 -}}
+{{-         $head = printf "%s — %s" $head (index $parts 0) -}}
+{{-       end -}}
+{{-       $lines = append $lines $head -}}
+{{-       if gt (len $parts) 1 -}}
+{{-         range (slice $parts 1) -}}
+{{-           $lines = append $lines (printf "  - %s" .) -}}
 {{-         end -}}
 {{-       end -}}
 {{-     end -}}
 {{-   end -}}
 {{- end -}}
 {{- if gt (len $lines) 0 -}}
-{{-   printf "\n## Meeting names\nMeeting prep matches Google Calendar event summaries case-insensitively. When an upcoming meeting matches one of these names, follow its custom instructions and demo flag.\n%s\n" (join "\n" $lines) -}}
+{{-   printf "\n## Meeting names\nMeeting prep matches Google Calendar event summaries case-insensitively. When an upcoming meeting matches one of these names, follow its custom instructions.\n%s\n" (join "\n" $lines) -}}
 {{- end -}}
