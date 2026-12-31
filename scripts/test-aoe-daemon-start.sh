@@ -146,6 +146,7 @@ make_sync_env() {
   mkdir -p "$dir/src/target/dev-release" "$dir/dest" "$dir/bin"
   cat >"$dir/bin/cargo" <<EOF
 #!/bin/sh
+printf 'build\n' >>"\$TEST_STATE/cargo_calls"
 cat >"$dir/src/target/dev-release/aoe" <<'AOE'
 #!/bin/sh
 printf '%s\n' "\$*" >>"\$TEST_STATE/aoe_calls"
@@ -174,14 +175,31 @@ EOF
   chmod +x "$dir/bin/security"
   cat >"$dir/bin/osascript" <<'EOF'
 #!/bin/sh
+printf '%s\n' "$*" >>"$TEST_STATE/osascript_calls"
 exit 0
 EOF
   chmod +x "$dir/bin/osascript"
+  cat >"$dir/bin/sysctl" <<'EOF'
+#!/bin/sh
+key="$2"
+case "$1" in -n) ;; *) key="$1" ;; esac
+case "$key" in
+  vm.swapusage)
+    printf 'total = 4096.00M  used = %sM  free = 1.00M  (encrypted)\n' "${TEST_SWAP_USED:-100.00}" ;;
+  vm.loadavg)
+    printf '{ %s 0.10 0.10 }\n' "${TEST_LOAD1:-0.20}" ;;
+  hw.ncpu)
+    printf '%s\n' "${TEST_NCPU:-4}" ;;
+esac
+exit 0
+EOF
+  chmod +x "$dir/bin/sysctl"
 }
 
 run_sync() {
-  local dir="$1"
-  (cd "$dir" && env -u AOE_SERVE_PASSPHRASE \
+  local dir="$1"; shift
+  (cd "$dir" && env -u AOE_SERVE_PASSPHRASE -u AOE_BUILD_MAX_SWAP_MB -u AOE_BUILD_MAX_LOAD \
+    TEST_SWAP_USED="${TEST_SWAP_USED:-100.00}" TEST_LOAD1="${TEST_LOAD1:-0.20}" TEST_NCPU="${TEST_NCPU:-4}" "$@" \
     HOME="$dir/home" XDG_CONFIG_HOME="$dir/home/.config" PATH="$dir/bin:$PATH" TEST_STATE="$dir/state" \
     AOE_CORE_SRC="$dir/src" AOE_BIN="$dir/dest/aoe" \
     XDG_STATE_HOME="$dir/home/.local/state" \
@@ -202,6 +220,39 @@ touch "$D/state/restart_fail"
 run_sync "$D"
 assert_contains "restart failed and fallback started tailnet daemon" "$(cat "$D/state/aoe_calls")" "serve --tailnet --auth passphrase --port 4097 --no-open"
 assert_eq "fallback sourced passphrase file" "$(cat "$D/state/passphrase_seen")" "test-passphrase"
+
+echo "aoe-core-dev-sync pressure guard"
+D="$WORK/sync-defer-swap"
+make_sync_env "$D"
+mkdir -p "$D/home/.local/state/aoe-core-dev-sync"
+printf 'oldstamp\n' >"$D/home/.local/state/aoe-core-dev-sync/installed-commit"
+TEST_SWAP_USED=2700.00 run_sync "$D"
+if [ ! -f "$D/state/cargo_calls" ]; then ok "swap pressure defers the build"; else no "swap pressure ran cargo"; fi
+assert_contains "defer notification names swap pressure" "$(cat "$D/state/osascript_calls" 2>/dev/null || true)" "swap pressure"
+assert_contains "defer notification says deferred" "$(cat "$D/state/osascript_calls" 2>/dev/null || true)" "; deferred"
+assert_eq "defer keeps installed-commit" "$(cat "$D/home/.local/state/aoe-core-dev-sync/installed-commit")" "oldstamp"
+
+D="$WORK/sync-defer-load"
+make_sync_env "$D"
+TEST_LOAD1=9.50 TEST_NCPU=4 run_sync "$D"
+if [ ! -f "$D/state/cargo_calls" ]; then ok "load above 2x cores defers the build"; else no "load pressure ran cargo"; fi
+assert_contains "defer notification names load pressure" "$(cat "$D/state/osascript_calls" 2>/dev/null || true)" "load pressure"
+
+D="$WORK/sync-healthy"
+make_sync_env "$D"
+TEST_SWAP_USED=100.00 TEST_LOAD1=1.00 TEST_NCPU=4 run_sync "$D"
+if [ -f "$D/state/cargo_calls" ]; then ok "healthy machine builds normally"; else no "healthy machine skipped the build"; fi
+if [ -x "$D/dest/aoe" ]; then ok "healthy build installs the binary"; else no "healthy build did not install the binary"; fi
+
+D="$WORK/sync-override-swap"
+make_sync_env "$D"
+TEST_SWAP_USED=2700.00 run_sync "$D" AOE_BUILD_MAX_SWAP_MB=5000
+if [ -f "$D/state/cargo_calls" ]; then ok "AOE_BUILD_MAX_SWAP_MB raises swap threshold"; else no "swap override ignored"; fi
+
+D="$WORK/sync-override-load"
+make_sync_env "$D"
+TEST_LOAD1=9.50 TEST_NCPU=4 run_sync "$D" AOE_BUILD_MAX_LOAD=20
+if [ -f "$D/state/cargo_calls" ]; then ok "AOE_BUILD_MAX_LOAD raises load threshold"; else no "load override ignored"; fi
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

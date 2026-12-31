@@ -13,6 +13,11 @@
 # is not on `main`, and it keeps the old binary if the build fails. A skip, a
 # failed build or a failed daemon restart posts a macOS notification, once per
 # distinct message, and stays visible until a later run succeeds.
+#
+# A build is deferred (not failed) while the Mac is under memory or CPU
+# pressure: swap used above AOE_BUILD_MAX_SWAP_MB (default 1500 MB) or the
+# 1-minute load average above AOE_BUILD_MAX_LOAD (default 2 * CPU cores). The
+# installed-commit stamp is left alone, so the next scheduled run retries.
 set -u
 
 SRC="${AOE_CORE_SRC:-$HOME/code/agent-of-empires}"
@@ -123,6 +128,45 @@ printf '%s\n' "$$" >"$STATE/lock/pid" 2>/dev/null || true
 cleanup_lock() { rm -rf "$STATE/lock"; }
 trap cleanup_lock EXIT
 trap 'exit 1' HUP INT TERM
+
+# Defer the build while the machine is swapping or overloaded. rustc peaks at
+# several GB, so building under pressure makes the thrash worse. Read failure
+# or a non-macOS sysctl shape leaves the check empty and the build proceeds.
+max_swap_mb="${AOE_BUILD_MAX_SWAP_MB:-1500}"
+swap_used_mb="$(sysctl -n vm.swapusage 2>/dev/null | tr '=' ' ' | awk '{
+  for (i = 1; i <= NF; i++) if ($i == "used") {
+    v = $(i + 1)
+    if (v ~ /[A-Za-z]$/) { u = substr(v, length(v)); n = substr(v, 1, length(v) - 1) + 0 }
+    else { u = ""; n = v + 0 }
+    if (u == "G") n *= 1024
+    else if (u == "K") n /= 1024
+    else if (u == "") n /= 1048576
+    printf "%.0f\n", n
+    exit
+  }
+}')"
+case "$swap_used_mb" in ''|*[!0-9]*) swap_used_mb="" ;; esac
+load1="$(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | awk '{ print $1 }')"
+case "$load1" in ''|*[!0-9.]*) load1="" ;; esac
+cores="$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || true)"
+if [ -n "${AOE_BUILD_MAX_LOAD:-}" ]; then
+  max_load="$AOE_BUILD_MAX_LOAD"
+else
+  case "$cores" in ''|*[!0-9]*) max_load="" ;; *) max_load=$((cores * 2)) ;; esac
+fi
+pressure=""
+if [ -n "$swap_used_mb" ] && awk -v u="$swap_used_mb" -v m="$max_swap_mb" 'BEGIN { exit !(u + 0 > m + 0) }'; then
+  pressure="swap pressure (used ${swap_used_mb} MB > ${max_swap_mb} MB)"
+fi
+if [ -n "$load1" ] && [ -n "$max_load" ] && awk -v l="$load1" -v m="$max_load" 'BEGIN { exit !(l + 0 > m + 0) }'; then
+  reason="load pressure (${load1} > ${max_load} on ${cores:-unknown} cores)"
+  if [ -n "$pressure" ]; then pressure="$pressure; $reason"; else pressure="$reason"; fi
+fi
+if [ -n "$pressure" ]; then
+  printf 'build deferred: %s\n' "$pressure" >>"$LOG" 2>/dev/null || true
+  notify "$pressure; deferred"
+  exit 0
+fi
 
 echo "building aoe from $SRC at $short (log: $LOG)"
 if ! (cd "$SRC" && cargo build --profile "$CARGO_PROFILE" --features web --bin aoe) >>"$LOG" 2>&1; then
