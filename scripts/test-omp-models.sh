@@ -138,6 +138,8 @@ check "exports OMP paths, shell settings, and configured Runlayer URLs to AoE se
 check "selects Otari as Pi's default provider and model" "$(jq -r '[.defaultProvider, .defaultModel] | join("/")' "$PI_SETTINGS")" "otari/test-model"
 check "installs the Pi Otari package in Pi" "$(jq -r '.packages == ["npm:@mozilla-ai/pi-otari"]' "$PI_SETTINGS")" true
 check "keeps Pi's model selection in private models.json data" "$(jq -r '[.providers.otari.api, .providers.otari.baseUrl, .providers.otari.models[0].id] | join(" ")' "$PI_MODELS")" "openai-completions https://otari.example.test/api/v1 test-model"
+check "lists only Pi's configured model in models.json" "$(jq -r '[.providers.otari.models[].id] | join(",")' "$PI_MODELS")" "test-model"
+check "prices the paid work Otari model from the catalog" "$(jq -r '.providers.otari.models[] | select(.id=="deepseek/deepseek-v4.1-flash-1214") | [.cost.input, .cost.output, .contextWindow] | @tsv' "$PI_MODELS")" ""
 check "enables codemode in Pi settings" "$(jq -r '.defaultTools | index("+codemode") != null' "$PI_SETTINGS")" true
 if bash -n "$ZSHENV"; then zshenv_valid=true; else zshenv_valid=false; fi
 check "renders a valid shell environment" "$zshenv_valid" true

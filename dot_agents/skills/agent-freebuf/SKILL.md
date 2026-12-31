@@ -31,7 +31,7 @@ If the pane shows any of these, Freebuf is limited:
 - `concurrent-session limit across CLI and Desktop`
 - `Press Enter to buy more credits`
 
-Do: stop/purge the dead or idle session (keep item, branch and PR), note the marker on the item, set Queued (or Waiting if blocked externally), and restart on another healthy lane (`agent-pi`, `agent-opencode`) or leave it Queued. Never loop retries on the same failing session. Never answer `Take over` or buy credits from a desk session — those stay in the Freebuf window.
+Do: stop/purge the dead or idle session (keep item, branch and PR), note the marker on the item, set Queued (or Waiting if blocked externally), and restart on another healthy lane (`agent-opencode`) or leave it Queued. Never loop retries on the same failing session. Never answer `Take over` or buy credits from a desk session — those stay in the Freebuf window.
 
 ## When a free session ends: restart it in place
 

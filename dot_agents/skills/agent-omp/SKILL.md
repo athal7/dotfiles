@@ -14,7 +14,7 @@ OMP is the default harness for Work, Meta, and Comms desk sessions through aoe/p
 
 ## Limits and scope
 
-- Work, Meta, and Comms sessions use OMP and aoe/project defaults unless the maintainer says otherwise. Do not put OMP on Personal/AoE free-pool sessions; those are `agent-pi`, `agent-freebuf`, or `agent-opencode` lanes (never omp).
+- Work, Meta, and Comms sessions use OMP and aoe/project defaults unless the maintainer says otherwise. Do not put OMP on Personal/AoE free-pool sessions; those are `agent-freebuf` or `agent-opencode` lanes (never omp).
 - The plugin enforces no session cap: keep the desk's self-enforced budget (Meta: one pass session at a time; Comms: one job at a time unless stated).
 - The orchestrator's own agent, model, and ACP view are plugin settings, not desk instructions.
 

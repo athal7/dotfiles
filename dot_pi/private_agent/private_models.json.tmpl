@@ -3,7 +3,21 @@
 {{- $modelID := last (splitList ":" $model) -}}
 {{- $baseURL := dig "openai_base_url" "" $pi -}}
 {{- $providers := dict -}}
+{{- /*
+Pi is the work-only paid harness: the Otari provider carries only the paid
+work model (the work/paid workspace does not list the free aoe-free route).
+*/ -}}
+{{- $paidID := "deepseek/deepseek-v4.1-flash-1214" -}}
 {{- if and (ne $modelID "") (ne $baseURL "") -}}
-{{-   $_ := set $providers "otari" (dict "baseUrl" $baseURL "api" "openai-completions" "models" (list (dict "id" $modelID))) -}}
+{{-   $entry := dict "id" $modelID "name" $modelID "reasoning" true "input" (list "text" "image") -}}
+{{-   if eq $modelID $paidID -}}
+{{-     $_ := set $entry "name" "DeepSeek V4.1 Flash 1214" -}}
+{{-     $_ := set $entry "cost" (dict "input" 0.098 "output" 0.294 "cacheRead" 0.00294 "cacheWrite" 0.098) -}}
+{{-     $_ := set $entry "contextWindow" 1048576 -}}
+{{-     $_ := set $entry "maxTokens" 384000 -}}
+{{-     $_ := set $entry "thinkingLevelMap" (fromJson `{"off":"none","minimal":null,"low":"low","medium":null,"high":"high","xhigh":null,"max":"max"}`) -}}
+{{-   end -}}
+{{-   $_ := set $entry "compat" (dict "maxTokensField" "max_tokens" "supportsDeveloperRole" false) -}}
+{{-   $_ := set $providers "otari" (dict "baseUrl" $baseURL "api" "openai-completions" "models" (list $entry)) -}}
 {{- end -}}
 {{ dict "$schema" "https://pi.dev/schemas/models.schema.json" "providers" $providers | toPrettyJson }}
