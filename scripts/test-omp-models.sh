@@ -25,7 +25,6 @@ AOE="$WORK/aoe.toml"
 ZSHENV="$WORK/zshenv"
 PI_SETTINGS="$WORK/pi-settings.json"
 PI_MODELS="$WORK/pi-models.json"
-PI_AUTH="$WORK/pi-auth.json"
 PI_MCP="$WORK/pi-mcp.json"
 OPENCODE="$WORK/opencode.json"
 AGENT_DIR="$WORK/agent"
@@ -50,15 +49,13 @@ yq -i '
   .omp_model_roles.smol = "test-provider/test-smol" |
   .pi_agent.model = "openai-compatible:test-model" |
   .pi_agent.openai_base_url = "https://otari.example.test/api/v1" |
-  .pi_agent.openai_api_key = "otari-free-test" |
-  .pi_agent.paid_token = "otari-paid-test"
+  .pi_agent.openai_api_key = "otari-free-test"
 ' "$DATA"
 PATH="$BIN:$PATH" chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/omp/agent/config.yml" > "$CONFIG"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/agent-of-empires/config.toml" > "$AOE"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.zshenv" > "$ZSHENV"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.pi/agent/settings.json" > "$PI_SETTINGS"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.pi/agent/models.json" > "$PI_MODELS"
-chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.pi/agent/auth.json" > "$PI_AUTH"
 PATH="$BIN:$PATH" chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/omp/agent/mcp.json" > "$MCP"
 PATH="$BIN:$PATH" chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.pi/agent/mcp.json" > "$PI_MCP"
 chezmoi cat -S "$REPO_ROOT" --override-data-file "$DATA" "$HOME/.config/opencode/opencode.json" > "$OPENCODE"
@@ -141,9 +138,6 @@ check "exports OMP paths, shell settings, and configured Runlayer URLs to AoE se
 check "selects Otari as Pi's default provider and model" "$(jq -r '[.defaultProvider, .defaultModel] | join("/")' "$PI_SETTINGS")" "otari/test-model"
 check "installs the Pi Otari package in Pi" "$(jq -r '.packages == ["npm:@mozilla-ai/pi-otari"]' "$PI_SETTINGS")" true
 check "keeps Pi's model selection in private models.json data" "$(jq -r '[.providers.otari.api, .providers.otari.baseUrl, .providers.otari.models[0].id] | join(" ")' "$PI_MODELS")" "openai-completions https://otari.example.test/api/v1 test-model"
-check "lists the paid Otari model in Pi models.json" "$(jq -r '[.providers.otari.models[].id] | index("deepseek/deepseek-v4.1-flash-1214") != null' "$PI_MODELS")" true
-check "prices the paid Otari model from the catalog" "$(jq -r '.providers.otari.models[] | select(.id=="deepseek/deepseek-v4.1-flash-1214") | [.cost.input, .cost.output, .contextWindow] | @tsv' "$PI_MODELS")" $'0.098\t0.294\t1048576'
-check "keeps the personal and work Otari keys in Pi's auth store" "$(jq -r '[.otari.key, .["otari-work"].key] | join("/")' "$PI_AUTH")" "otari-free-test/otari-paid-test"
 check "enables codemode in Pi settings" "$(jq -r '.defaultTools | index("+codemode") != null' "$PI_SETTINGS")" true
 if bash -n "$ZSHENV"; then zshenv_valid=true; else zshenv_valid=false; fi
 check "renders a valid shell environment" "$zshenv_valid" true

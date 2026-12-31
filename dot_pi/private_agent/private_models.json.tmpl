@@ -2,51 +2,8 @@
 {{- $model := dig "model" "" $pi -}}
 {{- $modelID := last (splitList ":" $model) -}}
 {{- $baseURL := dig "openai_base_url" "" $pi -}}
-{{- $paidToken := dig "paid_token" "" $pi -}}
 {{- $providers := dict -}}
-{{- /*
-The personal key authenticates the default free aoe-free route; the work/paid
-workspace does not list aoe-free, so the paid model carries its own
-Authorization header resolved from the otari-work credential in auth.json.
-*/ -}}
-{{- $paidID := "deepseek/deepseek-v4.1-flash-1214" -}}
-{{- $aoe := dict
-  "id" "aoe-free"
-  "name" "aoe-free"
-  "reasoning" true
-  "input" (list "text" "image")
-  "cost" (dict "input" 0 "output" 0 "cacheRead" 0 "cacheWrite" 0)
-  "contextWindow" 200000
-  "maxTokens" 8000
-  "thinkingLevelMap" (fromJson `{"minimal":"minimal","low":"low","medium":"medium","high":"high","xhigh":"xhigh","max":"max"}`)
-  "compat" (dict "maxTokensField" "max_tokens" "supportsDeveloperRole" false)
--}}
-{{- $paid := dict
-  "id" $paidID
-  "name" "DeepSeek V4.1 Flash 1214"
-  "reasoning" true
-  "input" (list "text" "image")
-  "cost" (dict "input" 0.098 "output" 0.294 "cacheRead" 0.00294 "cacheWrite" 0.098)
-  "contextWindow" 1048576
-  "maxTokens" 384000
-  "thinkingLevelMap" (fromJson `{"off":"none","minimal":null,"low":"low","medium":null,"high":"high","xhigh":null,"max":"max"}`)
-  "compat" (dict "maxTokensField" "max_tokens" "supportsDeveloperRole" false)
--}}
 {{- if and (ne $modelID "") (ne $baseURL "") -}}
-{{-   $models := list -}}
-{{-   $first := dict "id" $modelID -}}
-{{-   if eq $modelID "aoe-free" -}}
-{{-     $first = $aoe -}}
-{{-   else if eq $modelID $paidID -}}
-{{-     $first = $paid -}}
-{{-   end -}}
-{{-   $models = append $models $first -}}
-{{-   if ne $modelID $paidID -}}
-{{-     if ne $paidToken "" -}}
-{{-       $_ := set $paid "headers" (dict "Authorization" `!printf 'Bearer %s' "$(jq -er '.["otari-work"].key' "$HOME/.pi/agent/auth.json")"`) -}}
-{{-     end -}}
-{{-     $models = append $models $paid -}}
-{{-   end -}}
-{{-   $_ := set $providers "otari" (dict "baseUrl" $baseURL "api" "openai-completions" "models" $models) -}}
+{{-   $_ := set $providers "otari" (dict "baseUrl" $baseURL "api" "openai-completions" "models" (list (dict "id" $modelID))) -}}
 {{- end -}}
 {{ dict "$schema" "https://pi.dev/schemas/models.schema.json" "providers" $providers | toPrettyJson }}
