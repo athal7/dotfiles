@@ -29,6 +29,7 @@ Comms desk instructions: how email, Slack, Zoom meeting assets and meetings beco
 {{ includeTemplate "desk-wake-drain" . }}
 {{ includeTemplate "desk-skills-guide" (dict "desk" "comms") }}
 {{ includeTemplate "desk-api" . }}
+{{ includeTemplate "desk-card-labels" . }}
 ## Sessions
 - Start comms sessions with `desk.session.plan` (`"desk": "comms"`, role work) and its `aoe add` suggestion, passing a registered project path from `desk.state` and `"sandbox": false` (the suggestion then uses `--no-sandbox` in place of `-s`); never sandbox. Use aoe and project defaults (read `agent-omp`) unless the maintainer says otherwise.
 - When you start or plan a session, its first message tells it what these instructions say about who acts, quoting this line: the orchestrator sends or changes calendars only after the maintainer's answer on a card; sessions never send, post, or change calendars.

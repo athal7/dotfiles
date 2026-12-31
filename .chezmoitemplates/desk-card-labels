@@ -1,0 +1,18 @@
+## Card labels
+- Put `labels` on `desk.card.put` (at most 5 per card, each ≤40 chars, kept lowercase). Before inventing one, check `desk.state` `labels` for names in use; reuse the exact name, never a synonym (`post-replies`, not `replies`).
+- A label on 2+ open cards, on any desk, shows under **Labels** and the maintainer can answer the ticked ones with one press. Under one answer label word the buttons identically and mark the same one `rec`; a card without that button cannot join the press. Each card must still read alone: keep the specifics in its title and first line. Leave the label off a card that needs its own reading (a design choice, a drafted review) and off a lone card.
+- Answer labels (one answer fits several cards; buttons exactly these, first is `rec`):
+  - `post-replies` — prepared replies to review threads or PR comments: `Post replies` / `Hold` (say how many in the body).
+  - `merge` — PR approved, checks green: `Merge` / `Hold`.
+  - `merge-when-green` — PR approved, checks still running: `Merge when green` / `Hold`.
+  - `approve-plan` — plan ready, approving starts work: `Approve plan` / `Hold`.
+  - `send-message` — drafted email, Slack message or announcement: `Send` / `Hold`.
+  - `submit` — ready to submit or publish (App Store review, release): `Submit` / `Hold`.
+  - `approve-spend` — purchase or spend decision: `Approve spend` / `Hold`.
+  - `completion` — finished-work notice, no decision: `Got it` only.
+- Topic labels (grouping only; buttons may differ):
+  - `blocked-on-<person>` — waiting on that person's action, e.g. `blocked-on-njbrake`, `blocked-on-jbuck` (lowercase GitHub handle or short name; never a bot; only while truly waiting).
+  - `blocked-on-freeze` — held by an org change freeze.
+  - `v<version>` — every card for one release, e.g. `v1.32.0`.
+  - `needs-signin` — the maintainer must sign in or accept something first.
+- New shared labels: ask Meta on a card. Meta owns this list (`.chezmoitemplates/desk-card-labels` in dotfiles) and publishes it to every desk; desk-local topic labels keep the same form: lowercase, hyphenated, short.

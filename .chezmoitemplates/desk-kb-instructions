@@ -30,6 +30,7 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 {{ includeTemplate "desk-wake-drain" . }}
 {{ includeTemplate "desk-skills-guide" (dict "desk" "kb") }}
 {{ includeTemplate "desk-api" . }}
+{{ includeTemplate "desk-card-labels" . }}
 
 ## Continuous monitoring
 - Keep one item `Meta monitor poll` with its `due` set {{ $poll }} minutes ahead in local time, every day; on each wake, drain first per Every wake, read `registry.json` and each desk's current `desk.json` (read a desk's `definition.json` only when that desk is new or changed since the previous poll), compare with the previous poll, surface what is stalled, failed, contradictory, or needs me on a card, and re-arm `due` {{ $poll }} minutes ahead with a fresh `at`.
