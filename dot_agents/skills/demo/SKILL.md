@@ -18,7 +18,7 @@ Pull and publish existing demo evidence of what shipped and changed in a work wi
 - Include only PRs merged in the window. Verify each piece against the merged PR diff (`gh pr diff <n>`) to confirm it shows what actually shipped; state gaps instead of padding.
 
 ## Outputs
-- **Quick page (default):** build a static directory and deploy with `quick deploy <dir> <site-name>`, with the site name under the requester's prefix (e.g. `odin-intel-standup`). Sections: **Shipped**, **Stopped**, **Worth a conversation**. Put images or `<video>` clips inline with captions and PR/issue links; state the window and source date at the top. Keep the source directory so the page can be rebuilt.
+- **Quick page (default):** build a static directory and deploy with `quick deploy <dir> <site-name>`, with the site name under the requester's prefix (e.g. `<requester>-standup`). Sections: **Shipped**, **Stopped**, **Worth a conversation**. Put images or `<video>` clips inline with captions and PR/issue links; state the window and source date at the top. Keep the source directory so the page can be rebuilt.
 - **Google Drive deck:** when the caller asks for slides, build native Slides per `gdrive` (`~/.agents/skills/gdrive/SKILL.md`) with the same sections and verified evidence.
 - Finish with a short Slack or comment summary linking the page or deck, following `communication` (`~/.agents/skills/communication/SKILL.md`).
 
