@@ -1,6 +1,6 @@
 ---
 name: agent-pi
-description: "Use when starting or debugging a Pi (--tool pi) desk session — the Otari aoe-free lane, its 1-concurrent machine-wide cap, upstream 502 failure handling, and fallback lanes."
+description: "Use when starting or debugging a Pi (--tool pi) desk session — the four-rung Otari aoe-free lane, its 1-concurrent machine-wide cap, upstream 502 failure handling, and fallback lanes."
 license: MIT
 ---
 
@@ -17,7 +17,8 @@ Pi uses its own Otari credential (`~/.pi/agent/auth.json`) and its `otari/aoe-fr
 - **1 concurrent Pi session machine-wide**, shared across Personal and AoE (self-enforced; the plugin has no cap).
 - **Reserved for orchestrators first**: a work or review session uses `--tool pi` only when no Pi orchestrator is active per `aoe -p main ps`; otherwise use Freebuf or OpenCode.
 - Check the other desk's `sessionsCounted` and `aoe -p main ps` before starting; keep each desk's self-cap (Personal ≤3, AoE ≤5 tracked sessions).
-- Lanes for work/review sessions in order: `--tool freebuff`, OpenCode (free DeepSeek, then `--model otari/aoe-free`), then `--tool pi` (Otari `aoe-free` chain: OpenRouter Free Models Router -> tokenharbor MiMo-V2.6-Flash free -> Google Gemini 3.5 Flash Lite) when the lane is free.
+- Lanes for work/review sessions in order: `--tool freebuff`, OpenCode (free DeepSeek, then `--model otari/aoe-free`), then `--tool pi` (Otari `aoe-free` chain: OpenRouter Free Models Router -> tokenharbor MiMo-V2.6-Flash free -> Google Gemini 3.5 Flash Lite -> Cloudflare Workers AI `@cf/mistralai/mistral-small-3.1-24b-instruct` as Backup 3) when the lane is free.
+- The Cloudflare Workers AI rung is free capacity behind the same route: free tier 10,000 Neurons/day. Groq is not wired (signup blocked). Lane order and caps are unchanged; a rate limit or outage on one rung falls through to the next inside the route.
 
 ## Failures and fallbacks
 

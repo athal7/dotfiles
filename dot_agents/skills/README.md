@@ -14,7 +14,7 @@ How to drive a specific tool or API.
 | **agent-freebuf** | Freebuf desk sessions: 5× 1x concurrency while daily hours remain, pre-start `aoe -p main ps`, blocked markers, restart in place after a free session ends, terminal-only quirks |
 | **agent-omp** | OMP desk sessions: project defaults, paid/project model scope, quirks |
 | **agent-opencode** | OpenCode desk sessions: free DeepSeek default, Otari `aoe-free` fallback, 1–2 concurrent |
-| **agent-pi** | Pi desk sessions: Otari `aoe-free` lane, 1 concurrent, 502 fallback |
+| **agent-pi** | Pi desk sessions: Otari `aoe-free` 4-rung chain (incl. free Cloudflare Workers AI), 1 concurrent, 502 fallback |
 | **chezmoi** | This repo's deploy workflow, LaunchAgents, template gotchas |
 | **elasticsearch** | Production triage: logs, APM traces, errors |
 | **gdrive** | Google Drive files, including native Google Slides read/update/verify |
