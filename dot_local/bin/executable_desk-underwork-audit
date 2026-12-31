@@ -50,17 +50,36 @@ def desk_state(desk: str) -> dict:
     return json.loads(out)
 
 
+def _vm_counters() -> tuple[int, int]:
+    out = run(["vm_stat"], timeout=10)
+
+    def value(label: str) -> int:
+        found = re.search(rf"{label}:\s+(\d+)\.", out)
+        return int(found.group(1)) if found else 0
+
+    return value("Swapins"), value("Swapouts")
+
+
 def machine_saturated() -> bool:
-    """True when the Mac is thrashing (swap > 50% of its file) or the run queue is over 2x cores."""
+    """True when the Mac is thrashing now: swap pages moving, memory nearly gone, or the run queue over 2x cores.
+
+    `sysctl vm.swapusage` "used" is cumulative (swapped pages stay counted until faulted back in or the Mac
+    reboots), so it stays high long after pressure is gone; measure swap activity and memory pressure instead.
+    """
     try:
-        out = run(["sysctl", "-n", "vm.swapusage"], timeout=10)
-        m = re.search(r"used = ([0-9.]+)M\s+free = ([0-9.]+)M", out)
-        if m:
-            used, free = float(m.group(1)), float(m.group(2))
-            if used + free > 0 and used / (used + free) > 0.5:
-                return True
         cores = os.cpu_count() or 8
-        return os.getloadavg()[0] > 2 * cores
+        if os.getloadavg()[0] > 2 * cores:
+            return True
+        before = _vm_counters()
+        time.sleep(2.0)
+        after = _vm_counters()
+        if after[0] != before[0] or after[1] != before[1]:
+            return True
+        out = run(["memory_pressure"], timeout=15)
+        m = re.search(r"System-wide memory free percentage:\s*(\d+)%", out)
+        if m and int(m.group(1)) < 15:
+            return True
+        return False
     except Exception:
         return False
 
