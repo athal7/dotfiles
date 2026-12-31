@@ -1,0 +1,696 @@
+#!/usr/bin/env python3
+"""Sync Pi session logs into a stats SQLite database and report usage.
+
+The messages table mirrors OMP's stats.db columns and indexes so the same
+reader pattern (and the omp-stats-menubar StatsReader) can read it once pointed
+at PI_STATS_DB / ~/.local/share/pi/stats.db. Costs are Pi's recorded
+API-equivalent estimates; when a message has no recorded cost, pricing comes
+from ~/.pi/agent/models.json and models-store.json. Local providers
+(llama.cpp/mlx) cost 0; unknown unpriced models are flagged in cost_unpriced.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import sqlite3
+import sys
+import time
+
+DAY_MS = 86_400_000
+MONTH_MS = 30 * DAY_MS
+TOP = 5
+LOCAL_PROVIDERS = {"llama.cpp", "llama-cpp", "mlx", "local", "local-llama"}
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_file TEXT NOT NULL,
+    entry_id TEXT NOT NULL,
+    folder TEXT NOT NULL,
+    model TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    api TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    duration INTEGER,
+    ttft INTEGER,
+    stop_reason TEXT NOT NULL,
+    error_message TEXT,
+    input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cache_read_tokens INTEGER NOT NULL,
+    cache_write_tokens INTEGER NOT NULL,
+    total_tokens INTEGER NOT NULL,
+    premium_requests REAL NOT NULL,
+    cost_input REAL NOT NULL,
+    cost_output REAL NOT NULL,
+    cost_cache_read REAL NOT NULL,
+    cost_cache_write REAL NOT NULL,
+    cost_total REAL NOT NULL,
+    cost_no_cache_input REAL,
+    cost_unpriced INTEGER NOT NULL DEFAULT 0,
+    agent_type TEXT NOT NULL DEFAULT 'main',
+    service_tier TEXT,
+    aiu_nano REAL,
+    purpose TEXT,
+    UNIQUE(session_file, entry_id)
+);
+CREATE INDEX IF NOT EXISTS idx_messages_model ON messages(model);
+CREATE INDEX IF NOT EXISTS idx_messages_folder ON messages(folder);
+CREATE INDEX IF NOT EXISTS idx_messages_timestamp_model_provider ON messages(timestamp, model, provider);
+CREATE INDEX IF NOT EXISTS idx_messages_timestamp_folder ON messages(timestamp, folder);
+CREATE INDEX IF NOT EXISTS idx_messages_stop_reason_timestamp ON messages(stop_reason, timestamp);
+CREATE INDEX IF NOT EXISTS idx_messages_timestamp_entry ON messages(timestamp, entry_id);
+CREATE INDEX IF NOT EXISTS idx_messages_timestamp_agent_type ON messages(timestamp, agent_type);
+CREATE TABLE IF NOT EXISTS file_offsets (
+    session_file TEXT PRIMARY KEY,
+    offset INTEGER NOT NULL,
+    last_modified INTEGER NOT NULL,
+    parser_state TEXT
+);
+CREATE TABLE IF NOT EXISTS meta (
+    name TEXT PRIMARY KEY,
+    data TEXT NOT NULL
+);
+"""
+
+INSERT_SQL = """
+INSERT INTO messages (
+    session_file, entry_id, folder, model, provider, api, timestamp,
+    duration, ttft, stop_reason, error_message,
+    input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+    total_tokens, premium_requests,
+    cost_input, cost_output, cost_cache_read, cost_cache_write, cost_total,
+    cost_no_cache_input, cost_unpriced, agent_type, service_tier, aiu_nano,
+    purpose
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0,
+          ?, ?, ?, ?, ?, NULL, ?, 'main', NULL, NULL, NULL)
+ON CONFLICT(session_file, entry_id) DO UPDATE SET
+    folder = excluded.folder,
+    model = excluded.model,
+    provider = excluded.provider,
+    api = excluded.api,
+    timestamp = excluded.timestamp,
+    duration = excluded.duration,
+    ttft = excluded.ttft,
+    stop_reason = excluded.stop_reason,
+    error_message = excluded.error_message,
+    input_tokens = excluded.input_tokens,
+    output_tokens = excluded.output_tokens,
+    cache_read_tokens = excluded.cache_read_tokens,
+    cache_write_tokens = excluded.cache_write_tokens,
+    total_tokens = excluded.total_tokens,
+    cost_input = excluded.cost_input,
+    cost_output = excluded.cost_output,
+    cost_cache_read = excluded.cost_cache_read,
+    cost_cache_write = excluded.cost_cache_write,
+    cost_total = excluded.cost_total,
+    cost_unpriced = excluded.cost_unpriced
+"""
+
+
+def number(value) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0.0
+    return float(value)
+
+
+def integer(value) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0
+    return max(0, int(value))
+
+
+def is_local_url(url) -> bool:
+    if not isinstance(url, str):
+        return False
+    lowered = url.lower()
+    return any(host in lowered for host in ("localhost", "127.0.0.1", "://[::1]", "://0.0.0.0"))
+
+
+def is_local_provider(provider: str, base_url=None) -> bool:
+    return provider in LOCAL_PROVIDERS or is_local_url(base_url)
+
+
+class Pricing:
+    """Model prices (USD per token) from Pi's models.json / models-store.json."""
+
+    def __init__(self) -> None:
+        self.providers: dict[str, dict] = {}
+
+    def add_file(self, path: Path) -> None:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if not isinstance(data, dict):
+            return
+        # models.json nests providers under "providers"; models-store.json is
+        # keyed by provider name at the top level.
+        providers = data.get("providers")
+        if not isinstance(providers, dict):
+            providers = data
+        for name, spec in providers.items():
+            if not isinstance(name, str) or not isinstance(spec, dict):
+                continue
+            entry = self.providers.setdefault(name, {"models": {}, "local": is_local_provider(name)})
+            base_url = spec.get("baseUrl")
+            if is_local_url(base_url):
+                entry["local"] = True
+            models = spec.get("models")
+            if not isinstance(models, list):
+                continue
+            for model in models:
+                if not isinstance(model, dict) or not isinstance(model.get("id"), str):
+                    continue
+                cost = model.get("cost")
+                if isinstance(cost, dict):
+                    # models.json overrides the cached catalog for the same model.
+                    entry["models"][model["id"]] = cost
+
+    def resolve(self, provider: str, model: str) -> tuple[dict | None, bool]:
+        entry = self.providers.get(provider)
+        if entry is not None and model in entry["models"]:
+            return entry["models"][model], True
+        # Model ids are usually provider-prefixed; fall back when unique.
+        hits = [cost for item in self.providers.values()
+                for model_id, cost in item["models"].items() if model_id == model]
+        if len(hits) == 1:
+            return hits[0], True
+        return None, False
+
+    def is_local(self, provider: str) -> bool:
+        entry = self.providers.get(provider)
+        if entry is not None:
+            return entry["local"]
+        return is_local_provider(provider)
+
+
+def load_pricing(agent_dir: Path) -> Pricing:
+    pricing = Pricing()
+    pricing.add_file(agent_dir / "models-store.json")
+    pricing.add_file(agent_dir / "models.json")
+    return pricing
+
+
+def price_per_token(cost: dict, input_tokens: int) -> dict:
+    chosen = cost
+    tiers = cost.get("tiers")
+    if isinstance(tiers, list):
+        best = None
+        for tier in tiers:
+            if not isinstance(tier, dict):
+                continue
+            above = tier.get("inputTokensAbove")
+            if isinstance(above, (int, float)) and not isinstance(above, bool) and input_tokens > above:
+                if best is None or above > best[0]:
+                    best = (above, tier)
+        if best is not None:
+            chosen = {**cost, **best[1]}
+    return {
+        "input": number(chosen.get("input")) / 1_000_000,
+        "output": number(chosen.get("output")) / 1_000_000,
+        "cacheRead": number(chosen.get("cacheRead")) / 1_000_000,
+        "cacheWrite": number(chosen.get("cacheWrite")) / 1_000_000,
+    }
+
+
+def compute_cost(usage: dict, pricing: Pricing, provider: str, model: str) -> tuple[
+    float, float, float, float, float, int
+]:
+    input_tokens = integer(usage.get("input"))
+    output_tokens = integer(usage.get("output"))
+    cache_read = integer(usage.get("cacheRead"))
+    cache_write = integer(usage.get("cacheWrite"))
+    price, known = pricing.resolve(provider, model)
+    local = pricing.is_local(provider)
+
+    def from_pricing(price_cost: dict) -> tuple[float, float, float, float, float, int]:
+        rates = price_per_token(price_cost, input_tokens)
+        cost_input = input_tokens * rates["input"]
+        cost_output = output_tokens * rates["output"]
+        cost_cache_read = cache_read * rates["cacheRead"]
+        cost_cache_write = cache_write * rates["cacheWrite"]
+        return (cost_input, cost_output, cost_cache_read, cost_cache_write,
+                cost_input + cost_output + cost_cache_read + cost_cache_write, 0)
+
+    zero = (0.0, 0.0, 0.0, 0.0, 0.0, 1)
+    recorded = usage.get("cost")
+    if not isinstance(recorded, dict):
+        if price is not None:
+            return from_pricing(price)
+        if local:
+            return (0.0, 0.0, 0.0, 0.0, 0.0, 0)
+        return zero
+
+    cost_input = number(recorded.get("input"))
+    cost_output = number(recorded.get("output"))
+    cost_cache_read = number(recorded.get("cacheRead"))
+    cost_cache_write = number(recorded.get("cacheWrite"))
+    raw_total = recorded.get("total")
+    total = number(raw_total) if isinstance(raw_total, (int, float)) and not isinstance(raw_total, bool) \
+        else cost_input + cost_output + cost_cache_read + cost_cache_write
+    provider_reported = recorded.get("totalFromProvider") is True
+
+    if provider_reported or total > 0:
+        if price is not None and cost_input == cost_output == cost_cache_read == cost_cache_write == 0:
+            cost_input, cost_output, cost_cache_read, cost_cache_write, derived, _ = from_pricing(price)
+            if isinstance(raw_total, (int, float)) and not isinstance(raw_total, bool):
+                total = number(raw_total)
+            else:
+                total = derived
+        return (cost_input, cost_output, cost_cache_read, cost_cache_write, total, 0)
+
+    # Recorded total is zero and not provider-reported: use known pricing when
+    # it says this model should cost something and tokens were spent.
+    if price is not None:
+        if input_tokens + output_tokens + cache_read + cache_write > 0:
+            rates = price_per_token(price, input_tokens)
+            if any(rates.values()):
+                return from_pricing(price)
+        return (0.0, 0.0, 0.0, 0.0, 0.0, 0)
+    if local:
+        return (0.0, 0.0, 0.0, 0.0, 0.0, 0)
+    return (cost_input, cost_output, cost_cache_read, cost_cache_write, total, 1)
+
+
+def parse_iso_ms(value) -> int | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    from datetime import datetime, timezone
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return int(parsed.timestamp() * 1000)
+
+
+def folder_from_directory(path: Path) -> str:
+    name = path.parent.name
+    if name.startswith("--") and name.endswith("--") and len(name) > 4:
+        # Pi's session directory encodes the cwd with '/' replaced by '-'.
+        return "/" + name[2:-2].replace("-", "/")
+    return name
+
+
+def parse_lines(data: bytes, path: Path, pricing: Pricing, state: dict) -> tuple[list[tuple], str]:
+    rows: list[tuple] = []
+    cwd = state.get("cwd") if isinstance(state.get("cwd"), str) else None
+    session_file = str(path)
+    for raw in data.splitlines():
+        if not raw.strip():
+            continue
+        try:
+            entry = json.loads(raw)
+        except (ValueError, UnicodeDecodeError):
+            continue
+        if not isinstance(entry, dict):
+            continue
+        kind = entry.get("type")
+        if kind == "session":
+            candidate = entry.get("cwd")
+            if isinstance(candidate, str) and candidate.strip():
+                cwd = candidate
+            continue
+        if kind != "message":
+            continue
+        message = entry.get("message")
+        if not isinstance(message, dict) or message.get("role") != "assistant":
+            continue
+        timestamp = message.get("timestamp")
+        if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
+            timestamp = parse_iso_ms(entry.get("timestamp"))
+        if timestamp is None:
+            continue
+        timestamp = int(round(timestamp))
+        if 0 < timestamp < 1_000_000_000_000:
+            timestamp *= 1000
+        folder = cwd if cwd else folder_from_directory(path)
+        provider = str(message.get("provider") or "")
+        model = str(message.get("model") or "")
+        api = str(message.get("api") or "")
+        usage = message.get("usage") if isinstance(message.get("usage"), dict) else {}
+        cost_input, cost_output, cost_cache_read, cost_cache_write, cost_total, unpriced = \
+            compute_cost(usage, pricing, provider, model)
+        input_tokens = integer(usage.get("input"))
+        output_tokens = integer(usage.get("output"))
+        cache_read = integer(usage.get("cacheRead"))
+        cache_write = integer(usage.get("cacheWrite"))
+        total_tokens = integer(usage.get("totalTokens"))
+        if total_tokens == 0:
+            total_tokens = input_tokens + output_tokens + cache_read + cache_write
+        duration = message.get("durationMs")
+        if isinstance(duration, bool) or not isinstance(duration, (int, float)):
+            duration = None
+        ttft = message.get("ttft")
+        if isinstance(ttft, bool) or not isinstance(ttft, (int, float)):
+            ttft = None
+        stop_reason = message.get("stopReason") or message.get("rawStopReason") or "unknown"
+        if not isinstance(stop_reason, str):
+            stop_reason = str(stop_reason)
+        error_message = message.get("errorMessage")
+        if error_message is not None and not isinstance(error_message, str):
+            error_message = str(error_message)
+        entry_id = entry.get("id")
+        if not isinstance(entry_id, str) or not entry_id:
+            response_id = message.get("responseId")
+            entry_id = response_id if isinstance(response_id, str) and response_id else \
+                hashlib.sha1(raw).hexdigest()[:16]
+        rows.append((
+            session_file, entry_id, folder, model, provider, api, timestamp,
+            duration, ttft, stop_reason, error_message,
+            input_tokens, output_tokens, cache_read, cache_write, total_tokens,
+            cost_input, cost_output, cost_cache_read, cost_cache_write, cost_total,
+            unpriced,
+        ))
+    return rows, cwd or ""
+
+
+def connect(db_path: Path) -> sqlite3.Connection:
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(db_path, timeout=30)
+    connection.execute("PRAGMA journal_mode=WAL")
+    connection.execute("PRAGMA synchronous=NORMAL")
+    connection.execute("PRAGMA busy_timeout=30000")
+    connection.executescript(SCHEMA)
+    return connection
+
+
+def pricing_signature(agent_dir: Path) -> str:
+    parts = []
+    for name in ("models-store.json", "models.json"):
+        try:
+            stat = (agent_dir / name).stat()
+            parts.append(f"{name}:{stat.st_size}:{stat.st_mtime_ns}")
+        except OSError:
+            parts.append(f"{name}:missing")
+    return ";".join(parts)
+
+
+def sync(db_path: Path, sessions_root: Path, agent_dir: Path) -> dict:
+    pricing = load_pricing(agent_dir)
+    signature = pricing_signature(agent_dir)
+    connection = connect(db_path)
+    files_seen = 0
+    files_changed = 0
+    entries = 0
+    try:
+        stored = connection.execute(
+            "SELECT data FROM meta WHERE name=?", ("pricing_signature",)
+        ).fetchone()
+        if stored is None or stored[0] != signature:
+            # Fallback prices changed: recompute every stored message cost.
+            connection.execute("DELETE FROM messages")
+            connection.execute("DELETE FROM file_offsets")
+            connection.execute(
+                "INSERT INTO meta (name, data) VALUES (?, ?)"
+                " ON CONFLICT(name) DO UPDATE SET data=excluded.data",
+                ("pricing_signature", signature),
+            )
+        offsets = {
+            row[0]: (row[1], row[2], row[3])
+            for row in connection.execute(
+                "SELECT session_file, offset, last_modified, parser_state FROM file_offsets"
+            )
+        }
+        session_files = sorted(sessions_root.rglob("*.jsonl")) if sessions_root.is_dir() else []
+        for path in session_files:
+            files_seen += 1
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            session_file = str(path)
+            previous = offsets.get(session_file)
+            offset = previous[0] if previous else 0
+            last_modified = previous[1] if previous else -1
+            state: dict = {}
+            if previous and previous[2]:
+                try:
+                    loaded = json.loads(previous[2])
+                    if isinstance(loaded, dict):
+                        state = loaded
+                except ValueError:
+                    state = {}
+            inode = state.get("ino")
+            if previous and (inode != stat.st_ino or stat.st_size < offset):
+                # File was replaced or truncated: re-ingest from the start.
+                connection.execute("DELETE FROM messages WHERE session_file = ?", (session_file,))
+                offset = 0
+                state = {}
+                last_modified = -1
+            if previous and stat.st_ino == inode and offset == stat.st_size \
+                    and last_modified == stat.st_mtime_ns:
+                continue
+            try:
+                with path.open("rb") as handle:
+                    handle.seek(offset)
+                    chunk = handle.read()
+            except OSError:
+                continue
+            end = chunk.rfind(b"\n")
+            if end == -1:
+                complete = b""
+                new_offset = offset
+            else:
+                complete = chunk[:end + 1]
+                new_offset = offset + end + 1
+            rows: list[tuple] = []
+            if complete:
+                rows, cwd = parse_lines(complete, path, pricing, state)
+                if cwd:
+                    state["cwd"] = cwd
+            state["ino"] = stat.st_ino
+            if rows:
+                connection.executemany(INSERT_SQL, rows)
+                entries += len(rows)
+            connection.execute(
+                "INSERT INTO file_offsets (session_file, offset, last_modified, parser_state)"
+                " VALUES (?, ?, ?, ?) ON CONFLICT(session_file) DO UPDATE SET"
+                " offset = excluded.offset, last_modified = excluded.last_modified,"
+                " parser_state = excluded.parser_state",
+                (session_file, new_offset, stat.st_mtime_ns, json.dumps(state, sort_keys=True)),
+            )
+            files_changed += 1
+        connection.commit()
+        total = connection.execute("SELECT count(*) FROM messages").fetchone()[0]
+    finally:
+        connection.close()
+    return {
+        "files_seen": files_seen,
+        "files_changed": files_changed,
+        "entries": entries,
+        "total_messages": total,
+    }
+
+
+def query_window(connection: sqlite3.Connection, label: str, since: int, now: int) -> dict:
+    row = connection.execute(
+        "SELECT count(*), coalesce(sum(cost_total), 0), coalesce(sum(total_tokens), 0),"
+        " coalesce(sum(input_tokens), 0), coalesce(sum(output_tokens), 0),"
+        " coalesce(sum(cache_read_tokens), 0), coalesce(sum(cache_write_tokens), 0),"
+        " coalesce(sum(cost_unpriced), 0), coalesce(sum(stop_reason = 'error'), 0),"
+        " coalesce(max(timestamp), 0)"
+        " FROM messages INDEXED BY idx_messages_timestamp_entry"
+        " WHERE timestamp >= ? AND timestamp <= ?",
+        (since, now),
+    ).fetchone()
+
+    def breakdown(column: str, index: str) -> list[dict]:
+        rows = connection.execute(
+            f"SELECT {column}, sum(cost_total), sum(total_tokens), count(*)"
+            f" FROM messages INDEXED BY {index}"
+            " WHERE timestamp >= ? AND timestamp <= ?"
+            f" GROUP BY {column}"
+            f" ORDER BY sum(cost_total) DESC, sum(total_tokens) DESC, {column} ASC"
+            " LIMIT ?",
+            (since, now, TOP),
+        ).fetchall()
+        return [
+            {"name": name, "cost": float(cost), "tokens": int(tokens), "requests": int(requests)}
+            for name, cost, tokens, requests in rows
+        ]
+
+    return {
+        "label": label,
+        "requests": int(row[0]),
+        "cost": float(row[1]),
+        "tokens": int(row[2]),
+        "inputTokens": int(row[3]),
+        "outputTokens": int(row[4]),
+        "cacheReadTokens": int(row[5]),
+        "cacheWriteTokens": int(row[6]),
+        "unpriced": int(row[7]),
+        "errors": int(row[8]),
+        "lastTimestamp": int(row[9]),
+        "models": breakdown("model", "idx_messages_timestamp_model_provider"),
+        "folders": breakdown("folder", "idx_messages_timestamp_folder"),
+    }
+
+
+def snapshot(db_path: Path, now_ms: int) -> dict:
+    connection = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=5)
+    try:
+        connection.execute("PRAGMA busy_timeout=2000")
+        day = query_window(connection, "Last 24 hours", now_ms - DAY_MS, now_ms)
+        month = query_window(connection, "Last 30 days", now_ms - MONTH_MS, now_ms)
+    finally:
+        connection.close()
+    return {"generatedAt": now_ms, "database": str(db_path), "day": day, "month": month}
+
+
+def format_cost(value: float) -> str:
+    value = max(0.0, float(value))
+    if value < 10:
+        return f"${value:.2f}"
+    if value < 100:
+        return f"${value:.1f}"
+    if value < 1000:
+        return f"${value:.0f}"
+    if value < 1_000_000:
+        return f"${value / 1000:.2f}k"
+    if value < 1_000_000_000:
+        return f"${value / 1_000_000:.2f}M"
+    return f"${value / 1_000_000_000:.2f}B"
+
+
+def format_tokens(value: int) -> str:
+    value = int(value)
+    if value >= 1_000_000_000:
+        return f"{value / 1_000_000_000:.1f}B"
+    if value >= 1_000_000:
+        return f"{round(value / 1_000_000):.0f}M"
+    if value >= 1_000:
+        return f"{round(value / 1_000):.0f}k"
+    return str(value)
+
+
+def count_label(count: int, singular: str) -> str:
+    return f"{count} {singular}" if count == 1 else f"{count} {singular}s"
+
+
+def format_clock(timestamp_ms: int) -> str:
+    if timestamp_ms <= 0:
+        return "--:--"
+    return time.strftime("%H:%M", time.localtime(timestamp_ms / 1000))
+
+
+def text_report(data: dict) -> str:
+    def window_lines(name: str, window: dict) -> list[str]:
+        lines = [
+            f"{name}: {format_cost(window['cost'])}, {format_tokens(window['tokens'])} tokens "
+            f"(input {format_tokens(window['inputTokens'])}, output {format_tokens(window['outputTokens'])}, "
+            f"cache read {format_tokens(window['cacheReadTokens'])}), "
+            f"{count_label(window['requests'], 'request')} "
+            f"({count_label(window['errors'], 'error')}), last {format_clock(window['lastTimestamp'])}"
+        ]
+        if window["unpriced"] > 0:
+            lines.append(f"  {count_label(window['unpriced'], 'unpriced request')} (cost is a lower bound)")
+        lines.append("  models:")
+        for row in window["models"]:
+            lines.append(
+                f"    {row['name']}: {format_cost(row['cost'])} · "
+                f"{format_tokens(row['tokens'])} · {row['requests']} req"
+            )
+        lines.append("  folders:")
+        for row in window["folders"]:
+            lines.append(
+                f"    {row['name']}: {format_cost(row['cost'])} · "
+                f"{format_tokens(row['tokens'])} · {row['requests']} req"
+            )
+        return lines
+
+    lines = ["Pi Stats", f"title: {format_cost(data['day']['cost'])}"]
+    lines += window_lines("24h", data["day"])
+    lines += window_lines("30d", data["month"])
+    return "\n".join(lines)
+
+
+def default_db_path() -> Path:
+    override = os.environ.get("PI_STATS_DB")
+    if override:
+        return Path(override).expanduser()
+    data_home = os.environ.get("XDG_DATA_HOME")
+    base = Path(data_home).expanduser() if data_home else Path.home() / ".local/share"
+    return base / "pi/stats.db"
+
+
+def print_sync(result: dict, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(result, sort_keys=True))
+    else:
+        print(
+            f"Synced {result['entries']} new entries from {result['files_changed']} files "
+            f"({result['total_messages']} total messages)"
+        )
+
+
+def watch(db_path: Path, sessions_root: Path, agent_dir: Path, interval: float) -> int:
+    while True:
+        try:
+            result = sync(db_path, sessions_root, agent_dir)
+            if result["entries"] or result["files_changed"]:
+                print_sync(result, False)
+                sys.stdout.flush()
+        except Exception as error:  # keep the LaunchAgent alive; report and retry
+            print(f"pi-stats: sync failed: {error}", file=sys.stderr, flush=True)
+        try:
+            time.sleep(interval)
+        except KeyboardInterrupt:
+            return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Sync and summarize Pi usage stats.")
+    parser.add_argument("command", nargs="?", choices=("summary", "sync", "watch"), default=None)
+    parser.add_argument("--json", action="store_true", help="print the summary or sync result as JSON")
+    parser.add_argument("--db", type=Path, help="stats database path (default: PI_STATS_DB or XDG data home)")
+    parser.add_argument("--sessions-root", type=Path, help="Pi sessions root (default: ~/.pi/agent/sessions)")
+    parser.add_argument("--agent-dir", type=Path, help="Pi agent dir with models.json (default: ~/.pi/agent)")
+    parser.add_argument("--interval", type=float, default=60.0, help="watch poll interval in seconds")
+    parser.add_argument("--now", type=int, help="override current time in milliseconds")
+    parser.add_argument("--quiet", action="store_true")
+    args = parser.parse_args()
+
+    db_path = (args.db.expanduser() if args.db else default_db_path())
+    agent_dir = (args.agent_dir or Path.home() / ".pi/agent").expanduser()
+    sessions_root = (args.sessions_root or agent_dir / "sessions").expanduser()
+    now_ms = args.now if args.now is not None else int(time.time() * 1000)
+
+    try:
+        if args.command == "watch":
+            return watch(db_path, sessions_root, agent_dir, args.interval)
+        if args.command == "sync":
+            result = sync(db_path, sessions_root, agent_dir)
+            if not args.quiet:
+                print_sync(result, args.json)
+            return 0
+        if args.command == "summary":
+            if not db_path.exists():
+                print(f"pi-stats: database not found at {db_path}", file=sys.stderr)
+                return 1
+        else:
+            result = sync(db_path, sessions_root, agent_dir)
+            if not args.quiet and not args.json:
+                print_sync(result, False)
+        data = snapshot(db_path, now_ms)
+        if args.json:
+            print(json.dumps(data, indent=2, sort_keys=True))
+        else:
+            print(text_report(data))
+        return 0
+    except (OSError, sqlite3.Error) as error:
+        print(f"pi-stats: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -42,6 +42,21 @@ launchagents:
       PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
 {{ template "omp-launchd-env" . }}
 
+  pi-stats:
+    Label: com.$USER.pi-stats
+    # Long-running incremental sync mirroring omp stats; Pi's session store is
+    # independent of OMP's, so no PI_* OMP config overrides here.
+    ProgramArguments:
+      - $HOME/.local/bin/pi-stats
+      - watch
+    RunAtLoad: true
+    KeepAlive: true
+    StandardOutPath: $HOME/Library/Logs/pi-stats.log
+    StandardErrorPath: $HOME/Library/Logs/pi-stats.error.log
+    EnvironmentVariables:
+      PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
+      XDG_DATA_HOME: $HOME/.local/share
+
   omp-stats-menubar:
     Label: com.$USER.omp-stats-menubar
     # `open` launches the app in the Aqua session; the app bundle lives under
