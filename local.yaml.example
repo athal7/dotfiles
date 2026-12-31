@@ -84,7 +84,7 @@ aoe_session:
 #   # names`; name any skill the prep should use (for example `demo`). Omit the
 #   # key to render no section.
 #   meetings:
-#     "Intel Standup": "Post the daily Intel update to #odin-intel; use the demo skill for the work since the last standup and deploy a Quick page."
+#     "Intel Standup": "Post the daily Intel update to #odin-intel; use the demo skill to pull the work evidence since the last standup and deploy a Quick page."
 #     "Weekly Demo": "Use the demo skill for the work since the last demo meeting."
 
 # Pi's personal Otari connection, rendered into ~/.pi/agent/settings.json,

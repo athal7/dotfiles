@@ -2,7 +2,7 @@
 - A plan approved on a card before building anything beyond one small file. No plan card for a fix the issue spells out.
 
 ## Demo
-- Changes users see or do (UI, docs, settings) need a demo (use the `demo` skill to collect and verify media): for UI the session runs the real app{{ if ne .desk "work" }} (for agent-of-empires, a real `aoe serve`){{ end }} and drives it in Chromium; it attaches the recording or screenshots to the PR, and the page shows a poster frame or screenshots and links the recording.
+- Changes users see or do (UI, docs, settings) need a demo: for UI the session runs the real app{{ if ne .desk "work" }} (for agent-of-empires, a real `aoe serve`){{ end }} and drives it in Chromium; it attaches the recording or screenshots to the PR, and the page shows a poster frame or screenshots and links the recording.
 - Record a short silent clip (only the first 30 seconds play; MP4/MOV/WebM) or screenshots (PNG/JPG/GIF/WebP), up to 4 media files of at most 25 MB each.
 - Put the recording or screenshots on the PR approval card itself (card `media` from the session's demo.json, with its captions), rendered on the card. A user-visible change's approval card without visuals is incomplete; do not ask to open the PR until the media is attached.
 - When no visual applies (CLI, backend, config), show a terminal capture or test output on the card with logs under a fold, or say in one sentence why no evidence applies.
