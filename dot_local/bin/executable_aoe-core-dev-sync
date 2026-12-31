@@ -223,10 +223,12 @@ clear_stale_tailnet_route() {
   command -v tailscale >/dev/null 2>&1 || return 0
   route="$(tailscale serve status 2>/dev/null || true)"
   case "$route" in
-    *"proxy http://127.0.0.1:4097"*) return 0 ;;
     "") return 0 ;;
   esac
-  echo "clearing non-owned tailscale :443 route before restart"
+  # Any existing :443 route blocks `serve --tailnet` from claiming it, even one
+  # pointing at our own port: the old daemon can fail to remove it on shutdown
+  # (observed: timed out after 3500ms), so always clear it; aoe recreates it.
+  echo "clearing tailscale :443 route before restart"
   tailscale serve --https=443 off >>"$LOG" 2>&1 || true
 }
 
