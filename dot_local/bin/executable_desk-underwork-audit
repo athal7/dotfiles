@@ -174,6 +174,24 @@ def worker_rows() -> list[str]:
     return rows
 
 
+def _other_pr_match(entry, repo: str, num: int) -> bool:
+    repo_l = repo.lower()
+    entry_repo, n = None, None
+    if isinstance(entry, dict):
+        entry_repo = entry.get("repo")
+        n = entry.get("pr")
+    elif isinstance(entry, str):
+        m = re.match(r"^(?:(.+?)#)?#?(\d+)$", entry.strip())
+        if m:
+            entry_repo = m.group(1)
+            n = m.group(2)
+    elif isinstance(entry, int):
+        n = entry
+    if n is None or str(n) != str(num):
+        return False
+    return not entry_repo or str(entry_repo).lower() == repo_l
+
+
 def find_item(items_by_desk: dict[str, list[dict]], repo: str, num: int):
     repo_l = repo.lower()
     for desk, items in items_by_desk.items():
@@ -181,6 +199,10 @@ def find_item(items_by_desk: dict[str, list[dict]], repo: str, num: int):
             if (it.get("repo") or "").lower() != repo_l:
                 continue
             if str(num) in {str(it.get("num")), str(it.get("pr")), str(it.get("issue"))}:
+                return desk, it
+    for desk, items in items_by_desk.items():
+        for it in items:
+            if any(_other_pr_match(e, repo, num) for e in (it.get("otherPrs") or [])):
                 return desk, it
     pat = re.compile(rf"#{num}\b")
     for desk, items in items_by_desk.items():
