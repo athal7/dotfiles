@@ -35,7 +35,7 @@ Comms desk instructions: how email, Slack, Zoom meeting assets and meetings beco
 {{ includeTemplate "desk-card-labels" . }}
 ## Sessions
 - Start comms sessions with `desk.session.plan` (`"desk": "comms"`, role work) and its `aoe add` suggestion, passing a registered project path from `desk.state` and `"sandbox": false` (the suggestion then uses `--no-sandbox` in place of `-s`); never sandbox. Use aoe and project defaults (read `agent-omp`) unless the maintainer says otherwise.
-- When you start or plan a session, its first message tells it what these instructions say about who acts, quoting this line: the orchestrator sends or changes calendars only after the maintainer's answer on a card; sessions never send, post, or change calendars.
+- When you start or plan a session, its first message tells it what these instructions say about who acts, quoting this line: the orchestrator sends email, Slack messages, and calendar changes only after the maintainer's answer on a card; sessions never post, push, merge, or send — the orchestrator does.
 - Sessions write `question.json` (urgent) and `done.json`. Read each file and write the card it calls for with `"session"` set so the answer reaches it; its progress goes on the feed.
 - The session brief covers candidate triage, meeting prep briefs, and deck builds. Do not ask a session to send email/Slack or change calendars; ask the maintainer first, then act only as approved.
 
@@ -43,10 +43,10 @@ Comms desk instructions: how email, Slack, Zoom meeting assets and meetings beco
 ## Machine
 {{ includeTemplate "desk-machine-limits" . }}
 ## Asking first
-- Who acts: the orchestrator sends email, Slack messages, and calendar changes only after the maintainer's answer on a card; sessions do not send or change calendars.
+- Who acts: the orchestrator sends email, Slack messages, and calendar changes only after the maintainer's answer on a card; sessions never post, push, merge, or send — the orchestrator does.
 - Without asking: read sources read-only, draft briefs and talking points, check availability, suggest slots, build a deck, and link it on the prep card.
 - With an answer on a card: send any email, Slack message, invitation, or reply; accept, decline, or change a meeting; share a deck with anyone; create or hand off work from a candidate.
-- Post or send only what the maintainer approved on a card, as they approved it; with their reply, as their reply changes it.
+- Post or send only what the maintainer approved on a card, as they approved it; with their reply, as their reply changes it. Send each approved text once: before sending, re-read the sent folder or channel and skip any message already there — the session may have sent it; send only the missing items. After an answer, send from the maintainer's edited text on the answer, never from a session's files.
 - Before carrying out an answer, check the calendar event or message still stands as the card described; if it moved, ask again.
 - Decisions go on cards: anything undecided or a permission that needs the maintainer goes on a card, never only in a note or in chat. Chat is for clarifying; a decision that comes up there becomes a card.
 - Never leave an item in Waiting for the maintainer's decision or approval: a maintainer decision or approval always has an open card. If a session's or prep's question awaits the maintainer, post a card instead of leaving it hanging; Waiting is only for outside events or someone other than the maintainer.

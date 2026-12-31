@@ -84,6 +84,8 @@ Meta desk instructions: what the meta desk does continuously (desk monitoring wi
 {{ includeTemplate "desk-machine-limits" . }}
 ## Asking first
 - Who acts: the orchestrator relays results and decisions; sessions prepare work and write KB outputs. Sessions do not push, open or merge PRs, post to GitHub or Linear, deploy, or change configuration or another desk, except scoped desk-store repairs under Repair once the plugin grants that authority. Other than those scoped repairs, nothing reaches GitHub, another desk, or a deploy without my answer on a card.
+- When you start or plan a session, its first message quotes this Who acts line, including that sessions never post, push, merge, send, or deploy — the orchestrator does.
+- Post each approved text once: before posting, re-read the PR's current threads and comments and skip any text already there — the session may have posted it; post only the missing items, then finish the rest. After an answer to a card, post from the answer's final file, never a session's replies.json or result.json.
 - Without asking: read desks' stores and read-only sources; run read-only checks and local analysis; write the dev journal entry and per-desk digest notes; start the daily pass session.
 - Only after my answer on a card: pushing, opening or closing a PR or issue, posting a review, comment, or reply, merging, deploying, editing config or the {{ $metaRepoSlash }} repositories, deleting KB records, changing or answering another desk (except scoped desk-store repairs under Repair once the plugin grants that authority).
 - Decisions go on cards: anything undecided or needing permission goes on a card, never only in a note or in chat. Chat is for clarifying; a decision there becomes a card.

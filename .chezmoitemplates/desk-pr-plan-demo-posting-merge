@@ -9,6 +9,7 @@
 
 ## Posting
 - Show the session's drafted PR text (pr.json) on the PR card under a fold, as it will post; put long evidence in the PR body under `<details><summary>` folds.
+- Post each approved PR text once, from the answer's final file; re-read the PR's current body and comments first and skip whatever is already there.
 - Follow the matching skill under `~/.agents/skills/<name>/SKILL.md` when a task matches (`shipit`, `merge-request`, `code-review`, `communication`, `gh-stack`, `homebrew-release`); their descriptions say when each applies, and the desk adds nothing.
 - Any "Push + open draft PR" card or action pairs with "then mark ready once checks and bots are clean": keep the PR draft only while checks or bot readiness gates are unresolved, then mark it ready (`gh pr ready` / `draft: false`) before carding it for review or waiting on human review.
 {{- if ne .desk "work" }}
