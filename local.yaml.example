@@ -78,6 +78,17 @@ aoe_session:
 #     aoe-reviews: 60
 #     comms: 60
 #     meta: 60
+#   # Per-meeting-name custom instructions for Comms meeting prep, keyed by the
+#   # Google Calendar event summary (matched case-insensitively). `instructions`
+#   # is free text rendered into the Comms instructions under `## Meeting
+#   # names`; `demo: true` adds demo evidence for the window from the previous
+#   # meeting of the same name to this one. Omit the key to render no section.
+#   meetings:
+#     "Intel Standup":
+#       instructions: "Post the daily Intel update to #odin-intel ..."
+#       demo: true
+#     "Weekly Demo":
+#       demo: true
 
 # Pi's personal Otari connection, rendered into ~/.pi/agent/settings.json,
 # models.json, otari-profile.sh, and auth.json. Keep the model id, endpoint, and

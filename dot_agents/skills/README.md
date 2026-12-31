@@ -31,6 +31,7 @@ External skills come from `.chezmoidata/packages.yaml` `skills:` — [ical-cli](
 | **code-review** | Review a pull request, post findings, and choose the review verdict. |
 | **communication** | Draft human-facing prose for an integration. |
 | **desk-design** | Design or edit AoE desk instructions and definitions: plugin capabilities and context-engineering rules. |
+| **demo** | Collect, verify, and publish demo evidence for a work window to a Quick page or Google Drive deck. |
 | **desk-slot-release** | Desk session slots: purge idle/finished sessions, keep item/branch/PR, respect running sessions. |
 | **shipit** | Commit and ship small changes as stacked pull requests, or deploy this dotfiles repository. |
 | **homebrew-release** | Verify a release, update its Homebrew tap, and verify the local install. |
