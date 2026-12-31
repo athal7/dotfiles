@@ -46,7 +46,7 @@ Work desk instructions: how work ideas and issues become merged PRs here, and wh
 {{ includeTemplate "desk-card-labels" . }}
 ## Sessions
 - Start work and review sessions with `desk.session.plan` (`"desk": "work"`; role review for review sessions) and its `aoe add` suggestion, using omp project defaults. Pass `"sandbox": false` in the plan (the suggestion then uses `--no-sandbox` in place of `-s`); never sandbox. Second sessions: none.
-- Harnesses: work and review sessions use omp; read `agent-omp` before starting or debugging one. Work does not use the free pool.
+{{ includeTemplate "desk-harness" (dict "ctx" . "desk" "work") }}
 {{ includeTemplate "desk-cargo-pool" . }}
 {{ includeTemplate "desk-completion-notices" . }}
 ## Machine

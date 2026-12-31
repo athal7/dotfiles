@@ -1,0 +1,97 @@
+{{- $ctx := .ctx -}}
+{{- $desk := .desk -}}
+{{- $part := default "line" (index . "part") -}}
+{{- $default := "free" -}}
+{{- if eq $desk "work" -}}{{- $default = "omp" -}}{{- end -}}
+{{- $harness := $default -}}
+{{- $harnesses := dig "aoe_desks" "harnesses" (dict) $ctx -}}
+{{- if kindIs "map" $harnesses -}}
+{{-   $raw := index $harnesses $desk -}}
+{{-   if $raw -}}
+{{-     $value := lower (trim (toString $raw)) -}}
+{{-     if or (eq $value "omp") (eq $value "free") -}}{{- $harness = $value -}}{{- end -}}
+{{-   end -}}
+{{- end -}}
+{{- $out := "" -}}
+{{- if eq $part "line" -}}
+{{-   if eq $harness "omp" -}}
+{{-     if eq $desk "work" -}}
+{{-       $out = "- Harnesses: work and review sessions use omp; read `agent-omp` before starting or debugging one. Work does not use the free pool." -}}
+{{-     else if eq $desk "personal" -}}
+{{-       $out = "- Harnesses: work and review sessions use omp (the paid harness); read `agent-omp` before starting or debugging one. Personal does not use the free pool." -}}
+{{-     else if eq $desk "aoe" -}}
+{{-       $out = "- Harnesses: work sessions use omp (the paid harness); read `agent-omp` before starting or debugging one. AoE does not use the free pool." -}}
+{{-     else -}}
+{{-       $out = "- Harnesses: review sessions use omp (the paid harness); read `agent-omp` before starting or debugging one. AoE Reviews does not use the free pool." -}}
+{{-     end -}}
+{{-   else if eq $desk "personal" -}}
+{{-     $out = "- Harnesses: the shared adaptive free pool with the AoE desk, never omp and never Pi (Pi is the work-only paid harness). Lane order is `--tool freebuff`, then `--tool opencode` (free DeepSeek default, `--model otari/aoe-free` fallback on free limit); read `agent-freebuf` and `agent-opencode` before starting or diagnosing a session - they own launch flags, the free-tier/1x capacity check, footer model, blocked markers, and failure fallbacks. Keep at most 3 tracked work/review sessions yourself; AoE keeps at most 5. Read `sessionsCounted` from both desks' state before starting." -}}
+{{-   else if eq $desk "aoe" -}}
+{{-     $out = "- Harnesses: shared adaptive free pool, never omp and never Pi (Pi is the work-only paid harness). Order: `--tool freebuff`, then `--tool opencode` (free DeepSeek; `--model otari/aoe-free` on free limit); read `agent-freebuf` and `agent-opencode`. Cap 4 live work sessions here (AoE Reviews 2, Personal 3); check `sessionsCounted` and `aoe -p main ps` first." -}}
+{{-   else if eq $desk "aoe-reviews" -}}
+{{-     $out = "- Harnesses: the shared adaptive free pool, never omp and never Pi (Pi is the work-only paid harness). Lane order is `--tool freebuff`, then `--tool opencode` (free DeepSeek default, `--model otari/aoe-free` fallback on free limit); read `agent-freebuf` and `agent-opencode` before starting or diagnosing a session — they own launch flags, the free-tier/1x capacity check, footer model, blocked markers, and failure fallbacks. Keep at most 2 live running review sessions yourself; the free-model pool is shared with AoE (at most 4 live running sessions) and Personal (at most 3), and the orchestrators decide independently. Read the desks' `sessionsCounted` and `aoe -p main ps` before starting, purging idle/finished sessions first; count by live running sessions, not idle rows." -}}
+{{-   else -}}
+{{-     $out = "- Harnesses: work and review sessions use the shared adaptive free pool, never omp and never Pi (Pi is the work-only paid harness). Lane order is `--tool freebuff`, then `--tool opencode` (free DeepSeek default, `--model otari/aoe-free` fallback on free limit); read `agent-freebuf` and `agent-opencode` before starting or diagnosing a session - they own launch flags, the free-tier/1x capacity check, footer model, blocked markers, and failure fallbacks." -}}
+{{-   end -}}
+{{- else if eq $part "offer" -}}
+{{-   if eq $desk "work" -}}
+{{-     if eq $harness "omp" -}}
+{{-       $out = "Work and review sessions use omp (the paid harness); Work does not use the free pool." -}}
+{{-     else -}}
+{{-       $out = "Work and review sessions use the shared adaptive free pool (`--tool freebuff`, then `--tool opencode`); never omp and never Pi." -}}
+{{-     end -}}
+{{-   else if eq $desk "personal" -}}
+{{-     if eq $harness "omp" -}}
+{{-       $out = "Personal work and review sessions use omp (the paid harness), never the free pool; read `agent-omp`." -}}
+{{-     else -}}
+{{-       $out = "Personal work and review sessions use the shared adaptive free pool (`--tool freebuff`, then `--tool opencode`); never omp and never Pi." -}}
+{{-     end -}}
+{{-   else if eq $desk "aoe" -}}
+{{-     if eq $harness "omp" -}}
+{{-       $out = "AoE work sessions use omp (the paid harness), never the free pool; read `agent-omp`." -}}
+{{-     else -}}
+{{-       $out = "AoE work sessions share the adaptive free pool with Personal and AoE Reviews (never omp or Pi); lanes, limits and fallbacks live in the `agent-freebuf` and `agent-opencode` skills." -}}
+{{-     end -}}
+{{-   else -}}
+{{-     if eq $harness "omp" -}}
+{{-       $out = "Review sessions use omp (the paid harness), never the free pool; read `agent-omp`." -}}
+{{-     else -}}
+{{-       $out = "Review sessions share the adaptive free pool with AoE and Personal (never omp or Pi); lanes, limits and fallbacks live in `agent-freebuf` and `agent-opencode` skills." -}}
+{{-     end -}}
+{{-   end -}}
+{{- else if eq $part "credits" -}}
+{{-   if eq $harness "omp" -}}
+{{-     $out = "omp (the paid harness) only; no free pool options." -}}
+{{-   else if eq $desk "aoe-reviews" -}}
+{{-     $out = "the shared adaptive free pool above; check all desks' live sessions and `aoe -p main ps` before starting." -}}
+{{-   else -}}
+{{-     $out = "the shared adaptive free pool above; check live sessions and `aoe -p main ps`." -}}
+{{-   end -}}
+{{- else if eq $part "summary" -}}
+{{-   if eq $desk "work" -}}
+{{-     if eq $harness "omp" -}}
+{{-       $out = "Work sessions use omp (paid; never the free pool) and the desk's native cap is 5" -}}
+{{-     else -}}
+{{-       $out = "Work sessions use the shared adaptive free pool (never omp or Pi) and the desk's native cap is 5" -}}
+{{-     end -}}
+{{-   else if eq $desk "personal" -}}
+{{-     if eq $harness "omp" -}}
+{{-       $out = "Personal sessions use omp (the paid harness); the desk's native cap is 8 total" -}}
+{{-     else -}}
+{{-       $out = "Personal sessions use the adaptive free pool; the desk's native cap is 8 total, with Freebuf capped at 5 concurrent" -}}
+{{-     end -}}
+{{-   else if eq $desk "aoe" -}}
+{{-     if eq $harness "omp" -}}
+{{-       $out = "omp (the paid harness) and cap 4 (AoE Reviews cap 2, Personal cap 3)" -}}
+{{-     else -}}
+{{-       $out = "the shared adaptive free pool and cap 4 (AoE Reviews cap 2, Personal cap 3)" -}}
+{{-     end -}}
+{{-   else -}}
+{{-     if eq $harness "omp" -}}
+{{-       $out = "omp (the paid harness) and cap 2" -}}
+{{-     else -}}
+{{-       $out = "shared adaptive free pool and cap 2" -}}
+{{-     end -}}
+{{-   end -}}
+{{- end -}}
+{{- $out -}}

@@ -2,11 +2,16 @@
 {{- if and .handle (ne .handle "") -}}
 {{-   $mention = printf " (@%s)" .handle -}}
 {{- end -}}
+{{- $personalList := default list (index . "personalList") -}}
+{{- $personalText := join ", " $personalList -}}
+{{- if eq $personalText "" -}}{{- $personalText = default "" (index . "personalOrgs") -}}{{- end -}}
+{{- $workText := join ", " .workList -}}
+{{- if eq $workText "" -}}{{- $workText = "Work orgs" -}}{{- end -}}
 ## What needs me
 {{- if eq .desk "aoe-reviews" }}
-- Requests: review requests in the AoE orgs, re-reviews (asked to review again, re-requested after a push, or the head moved since my review), and review thread replies on PRs I reviewed. No new issues, no own-PR fixing, no reminders. Suppress decided reviews; ignore bots `{{ .bots }}`; include snoozed.
+- Requests: review requests in the AoE orgs, re-reviews (asked to review again, re-requested after a push, or the head moved since my review), and review thread replies on PRs I reviewed. No new issues, no own-PR fixing, no reminders. Suppress decided reviews; ignore bots `{{ .bots }}`; include snoozed. Scan only AoE-org repos; never request, scan or create items for Work-org repos ({{ $workText }}) or Personal orgs ({{ $personalText }}).
 {{- else if eq .desk "aoe" }}
-- Requests: own PRs needing fixes, assigned issues, {{ if ne .aoeOrgs "" }}new issues in {{ .aoeOrgs }} only when assigned to or mentioning me{{ $mention }}{{ else }}new issues in the AoE orgs only when assigned to or mentioning me{{ $mention }}{{ end }}; review requests are AoE Reviews'. Ignore bots `{{ .bots }}`; include snoozed.
+- Requests: own PRs needing fixes, assigned issues, {{ if ne .aoeOrgs "" }}new issues in {{ .aoeOrgs }} only when assigned to or mentioning me{{ $mention }}{{ else }}new issues in the AoE orgs only when assigned to or mentioning me{{ $mention }}{{ end }}; review requests are AoE Reviews'. Ignore bots `{{ .bots }}`; include snoozed. Scan only AoE-org repos; never request, scan or create items for Work-org repos ({{ $workText }}) or Personal orgs ({{ $personalText }}).
 {{- else }}
 - Requests: my PRs with changes requested, re-review, review requested, review thread replies, merge conflicts, CI failures, mentions; issues assigned to me; {{ if eq .desk "work" }}{{ if ne .workIssueOrgs "" }}new issues in {{ .workIssueOrgs }} only{{ else }}no new issues{{ end }}{{ else if eq .desk "personal" }}{{ if ne .newIssueOrgs "" }}new issues in `{{ .newIssueOrgs }}` only{{ else }}new issues in the maintainer's personal org only{{ end }}{{ else }}{{ if ne .aoeOrgs "" }}new issues in {{ .aoeOrgs }} only when assigned to me or explicitly mentioning me{{ $mention }}{{ else }}new issues in the AoE orgs only when assigned to me or explicitly mentioning me{{ $mention }}{{ end }}{{ end }}. Suppress decided reviews; ignore bots `{{ .bots }}`; include snoozed.
 {{- end }}

@@ -4,6 +4,11 @@
 {{- $workList := index $d "workList" -}}
 {{- $aoeOrgs := index $d "aoeOrgs" -}}
 {{- $personalOrgs := index $d "personalOrgs" -}}
+{{- $personalList := index $d "personalList" -}}
+{{- $personalNames := join ", " $personalList -}}
+{{- if eq $personalNames "" -}}{{- $personalNames = "Personal orgs" -}}{{- end -}}
+{{- $workNames := join ", " $workList -}}
+{{- if eq $workNames "" -}}{{- $workNames = "Work orgs" -}}{{- end -}}
 {{- $handle := index $d "handle" -}}
 {{- $poll := includeTemplate "desk-poll-minutes" (dict "ctx" . "desk" "aoe") | int -}}
 {{- $mention := " by name" -}}
@@ -24,6 +29,7 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 
 ## Work
 - Repositories: registered aoe projects in GitHub orgs {{ if ne $aoeOrgs "" }}{{ $aoeOrgs }}{{ else }}assigned to the AoE desk{{ end }}. Keep existing worktrees under `~/code/.worktrees/` (agent-of-empires, plugin-desks, plugin-claude) where they are; do not move or recreate them. `aoe` worktree and session mechanics: `~/.agents/skills/aoe/SKILL.md`.
+- Never work on, create items for, review, or start sessions in Work-org repos ({{ $workNames }}) or Personal orgs ({{ $personalNames }}) — those belong to the Work/Personal desks; ignore GitHub Suggested-feed entries from them.
 - Pick up on my own: issues assigned to me, and new issues in the AoE orgs that are assigned to me or explicitly mention me{{ $mention }}. Never pick up any other new issues. Never add me as assignee on an existing issue to widen scope; measure scope by what I assigned or asked for.
 - PR template checklist is mandatory in every PR body; the check-template workflow auto-closes PRs missing it after 24 hours.
 - aoe-mini-1 runner blockers are tracked in agent-of-empires/agent-of-empires#7950; check it before dispatching runner work.
@@ -34,7 +40,7 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 - Keep one `AoE work-source poll ({{ $poll }} min)` item with `due` set {{ $poll }} minutes ahead, staggered about 5 minutes after Personal's own poll (Personal keeps its p93 poll for {{ if ne $personalOrgs "" }}{{ $personalOrgs }} and ASC{{ else }}its own orgs and ASC{{ end }}; do not poll those here).
 - On each wake, poll only AoE sources (orgs {{ if ne $aoeOrgs "" }}{{ $aoeOrgs }}{{ else }}`agent-of-empires`, `CodebuffAI`{{ end }}, assigned issues, Apple Reminders, item state); never loose PRs, review requests (AoE Reviews), or Work-org repos ({{ if gt (len $workList) 0 }}{{ join ", " $workList }}{{ else }}Work orgs{{ end }}). Re-arm `due` {{ $poll }} minutes ahead.
 
-{{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "aoe" "bots" $bots "aoeOrgs" $aoeOrgs "workList" $workList "personalOrgs" $personalOrgs "handle" $handle) }}
+{{ includeTemplate "desk-pr-what-needs-me" (dict "desk" "aoe" "bots" $bots "aoeOrgs" $aoeOrgs "workList" $workList "personalOrgs" $personalOrgs "personalList" $personalList "handle" $handle) }}
 {{ includeTemplate "desk-before-starting-work" . }}
 {{ includeTemplate "desk-wake-drain" . }}
 {{ includeTemplate "desk-skills-guide" (dict "desk" "aoe") }}
@@ -42,7 +48,7 @@ AoE desk instructions: how AoE ideas and issues become merged PRs here, and whic
 {{ includeTemplate "desk-card-labels" . }}
 ## Sessions
 - Start work sessions with `desk.session.plan` (`"desk": "aoe"`); `"sandbox": false`, group AoE, no review sessions, no seconds.
-- Harnesses: shared adaptive free pool, never omp and never Pi (Pi is the work-only paid harness). Order: `--tool freebuff`, then `--tool opencode` (free DeepSeek; `--model otari/aoe-free` on free limit); read `agent-freebuf` and `agent-opencode`. Cap 4 live work sessions here (AoE Reviews 2, Personal 3); check `sessionsCounted` and `aoe -p main ps` first.
+{{ includeTemplate "desk-harness" (dict "ctx" . "desk" "aoe") }}
 {{ includeTemplate "desk-free-session-restart" . }}
 {{ includeTemplate "desk-cargo-pool" . }}
 ## Approvals in a session

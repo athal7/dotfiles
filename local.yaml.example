@@ -69,6 +69,15 @@ aoe_session:
 #   meta_repos: [dotfiles, kb]
 #   orchestrator_acp: true
 #   orchestrator_agent: "omp"
+#   # Harness per desk, keyed by desk id: omp (the paid harness) or free
+#   # (the shared free pool: freebuff -> opencode free DeepSeek ->
+#   # otari/aoe-free; never omp, never Pi). Defaults: work omp; personal,
+#   # aoe, aoe-reviews free. Accepted values: omp, free.
+#   harnesses:
+#     work: omp
+#     personal: free
+#     aoe: free
+#     aoe-reviews: free
 #   # Poll cadence in minutes for each desk's own poll item (default 60;
 #   # 5-1440). Keys: work, personal, aoe, aoe-reviews, comms, meta.
 #   poll_minutes:
