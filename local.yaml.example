@@ -85,11 +85,14 @@ aoe_session:
 # Otari model Pi starts on and the one the Otari picker is scoped to.
 # `enabled_models` is what Ctrl+P cycles and the picker's Scoped view shows, as
 # provider/modelId patterns (or bare ids); empty means every model Pi can
-# authenticate.
+# authenticate. `openai_api_key` is the personal/free key used for the default
+# aoe-free route; `paid_token` is the separate work/paid workspace key the paid
+# model uses because that workspace does not list aoe-free.
 pi_agent:
   model: ""
   openai_base_url: ""
   openai_api_key: ""
+  paid_token: ""
   enabled_models: []
 
 # AoE's GitHub plugin fills its Suggested feed only from the organization logins

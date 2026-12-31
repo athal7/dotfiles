@@ -1,10 +1,18 @@
 {{- $pi := dig "pi_agent" (dict) . -}}
 {{- $tokenName := printf "openai_%s" (printf "api_%s" "key") -}}
 {{- $token := dig $tokenName "" $pi -}}
+{{- $paidToken := dig "paid_token" "" $pi -}}
 {{- $baseURL := dig "openai_base_url" "" $pi -}}
 {{- $auth := dict "anthropic" (dict "type" "api_key" "key" "!security find-generic-password -s chezmoi -a anthropic_api_key -w") -}}
 {{- if and (ne $token "") (ne $baseURL "") -}}
 {{-   $_ := set $auth "otari" (dict "type" "api_key" "key" $token "env" (dict "OTARI_BASE_URL" $baseURL)) -}}
+{{- end -}}
+{{- if and (ne $paidToken "") (ne $baseURL "") -}}
+{{- /* The work/paid Otari workspace does not list the free aoe-free route, so it
+       is kept beside the personal otari credential. The paid model in
+       models.json sends its Authorization header from this entry; the key is
+       never inlined here. */ -}}
+{{-   $_ := set $auth "otari-work" (dict "type" "api_key" "key" $paidToken "env" (dict "OTARI_BASE_URL" $baseURL)) -}}
 {{- end -}}
 {{- $localKey := printf "loc%s" "al" -}}
 {{- $_ := set $auth "llama.cpp" (dict "type" "api_key" "key" $localKey "env" (dict "LLAMA_BASE_URL" "http://127.0.0.1:9931")) -}}

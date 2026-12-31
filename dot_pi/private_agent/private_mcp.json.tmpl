@@ -1,17 +1,49 @@
 {{- /*
-Pi reads MCP servers from ~/.pi/agent/mcp.json (its own agent dir). Reuse the
-shared registry so the Firefox MCP server stays defined once in mcp.yaml.
-Only stdio entries with a literal command are emitted: pi has no OMP-style
-apply-time credential/URL expansion for the remote connectors.
+Pi reads MCP servers from ~/.pi/agent/mcp.json (its own agent dir). Emit every
+server in the shared mcp.yaml registry so Pi and OMP see the same set of
+servers. pi-acp ignores ACP-forwarded MCP servers, so this file is the only
+source for Pi sessions.
+
+Header and URL values reuse the shared mcp-header and mcp-url templates:
+literals and leading "!" commands pass through for Pi to resolve at connect
+time, while ${ENV} placeholders and command-derived URLs resolve the same way
+as OMP's mcp.json.
 */ -}}
 {{- $servers := dict -}}
 {{- range $server := .mcp_servers -}}
-{{-   if and (eq $server.name "firefox-devtools") (eq $server.transport "local") -}}
-{{-     $entry := dict "command" (first $server.command) -}}
+{{-   $entry := dict -}}
+{{-   $skip := false -}}
+{{-   if eq $server.transport "local" -}}
+{{-     $_ := set $entry "command" (first $server.command) -}}
 {{-     if gt (len (rest $server.command)) 0 -}}
 {{-       $_ := set $entry "args" (rest $server.command) -}}
 {{-     end -}}
+{{-   else -}}
+{{-     $url := $server.url -}}
+{{-     if kindIs "map" $url -}}
+{{-       $url = includeTemplate "mcp-url" (dict "url" $url "root" $) -}}
+{{-       if eq $url "" -}}
+{{-         $skip = true -}}
+{{-       end -}}
+{{-     end -}}
+{{-     if not $skip -}}
+{{-       $_ := set $entry "url" $url -}}
+{{-       if hasKey $server "headers" -}}
+{{-         $headers := dict -}}
+{{-         range $headerName, $headerSpec := $server.headers -}}
+{{-           $value := includeTemplate "mcp-header" (dict "spec" $headerSpec "allowOmp" false) -}}
+{{-           if ne $value "" -}}
+{{-             $_ := set $headers $headerName $value -}}
+{{-           end -}}
+{{-         end -}}
+{{-         if gt (len $headers) 0 -}}
+{{-           $_ := set $entry "headers" $headers -}}
+{{-         end -}}
+{{-       end -}}
+{{-     end -}}
+{{-   end -}}
+{{-   if not $skip -}}
 {{-     $_ := set $servers $server.name $entry -}}
 {{-   end -}}
 {{- end -}}
-{{ dict "mcpServers" $servers | toJson }}
+{{ dict "$schema" "https://pi.dev/schemas/mcp.schema.json" "mcpServers" $servers | toJson }}
