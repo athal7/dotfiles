@@ -15,9 +15,11 @@
 # distinct message, and stays visible until a later run succeeds.
 #
 # A build is deferred (not failed) while the Mac is under memory or CPU
-# pressure: swap used above AOE_BUILD_MAX_SWAP_MB (default 1500 MB) or the
-# 1-minute load average above AOE_BUILD_MAX_LOAD (default 2 * CPU cores). The
-# installed-commit stamp is left alone, so the next scheduled run retries.
+# pressure: swap used above AOE_BUILD_MAX_SWAP_MB (default 3200 MB — this Mac
+# sits around 2.5-2.7 GB of its 4 GB swap at normal load, so the old 1500 MB
+# default deferred every sync) or the 1-minute load average above
+# AOE_BUILD_MAX_LOAD (default 2 * CPU cores). The installed-commit stamp is
+# left alone, so the next scheduled run retries.
 set -u
 
 SRC="${AOE_CORE_SRC:-$HOME/code/agent-of-empires}"
@@ -132,7 +134,7 @@ trap 'exit 1' HUP INT TERM
 # Defer the build while the machine is swapping or overloaded. rustc peaks at
 # several GB, so building under pressure makes the thrash worse. Read failure
 # or a non-macOS sysctl shape leaves the check empty and the build proceeds.
-max_swap_mb="${AOE_BUILD_MAX_SWAP_MB:-1500}"
+max_swap_mb="${AOE_BUILD_MAX_SWAP_MB:-3200}"
 swap_used_mb="$(sysctl -n vm.swapusage 2>/dev/null | tr '=' ' ' | awk '{
   for (i = 1; i <= NF; i++) if ($i == "used") {
     v = $(i + 1)
