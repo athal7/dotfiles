@@ -57,6 +57,32 @@ launchagents:
       PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
       XDG_DATA_HOME: $HOME/.local/share
 
+  kg-sync:
+    Label: com.$USER.kg-sync
+    # Two-way vault <-> Postgres knowledge graph worker. Holds the Postgres
+    # advisory lock kg_sync; the live vault path requires --allow-live.
+    ProgramArguments:
+      - /usr/bin/env
+      - uv
+      - run
+      - --project
+      - $HOME/code/kb
+      - python
+      - -m
+      - kb.kg
+      - sync
+      - --watch
+      - --allow-live
+    RunAtLoad: true
+    KeepAlive: true
+    WorkingDirectory: $HOME
+    StandardOutPath: $HOME/Library/Logs/kg-sync.log
+    StandardErrorPath: $HOME/Library/Logs/kg-sync.error.log
+    EnvironmentVariables:
+      HOME: $HOME
+      PATH: $HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin
+      XDG_DATA_HOME: $HOME/.local/share
+
   omp-stats-menubar:
     Label: com.$USER.omp-stats-menubar
     # `open` launches the app in the Aqua session; the app bundle lives under
