@@ -199,7 +199,9 @@ tools:
 {{- range $tool := $server.tools }}
 {{- $toolName := trimPrefix (printf "%s_" $serverName) (regexReplaceAll "[^a-z0-9_]" (lower $tool) "_") }}
 {{- $wordSource := regexReplaceAll "[^a-z0-9_]" (lower (regexReplaceAll "([a-z0-9])([A-Z])" $tool "${1}_${2}")) "_" }}
-{{- $words := splitList "_" (trimPrefix (printf "%s_" $serverName) $wordSource) }}
+{{- $serverParts := splitList "_" $serverName }}
+{{- $namespacePrefix := printf "%s_" (index $serverParts (sub (len $serverParts) 1)) }}
+{{- $words := splitList "_" (trimPrefix $namespacePrefix (trimPrefix (printf "%s_" $serverName) $wordSource)) }}
 {{- $mutating := false }}
 {{- $globPrompt := false }}
 {{- range $index, $word := $words }}{{ range $verb := $.mcp_mutating_verbs }}
