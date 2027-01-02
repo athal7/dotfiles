@@ -18,6 +18,9 @@ as OMP's mcp.json.
 {{-     if gt (len (rest $server.command)) 0 -}}
 {{-       $_ := set $entry "args" (rest $server.command) -}}
 {{-     end -}}
+{{-     if hasKey $server "env" -}}
+{{-       $_ := set $entry "env" $server.env -}}
+{{-     end -}}
 {{-   else -}}
 {{-     $url := $server.url -}}
 {{-     if kindIs "map" $url -}}

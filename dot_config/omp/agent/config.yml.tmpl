@@ -183,7 +183,7 @@ tools:
     task: allow
     write: allow
 {{- range $server := .mcp_servers }}
-{{- if eq $server.transport "remote" }}
+{{- if or (eq $server.transport "remote") (hasKey $server "tools") }}
 {{- $serverName := regexReplaceAll "[^a-z0-9_]" (lower $server.name) "_" }}
 {{- if hasKey $server "approval_allow" }}
 {{- range $tool := $server.approval_allow }}

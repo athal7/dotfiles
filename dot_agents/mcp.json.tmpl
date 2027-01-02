@@ -15,6 +15,9 @@ or a shell-only variable are omitted rather than written unauthenticated. */}}
 {{-     $_ := set $entry "type" "stdio" -}}
 {{-     $_ := set $entry "command" (first $server.command) -}}
 {{-     $_ := set $entry "args" (rest $server.command) -}}
+{{-     if hasKey $server "env" -}}
+{{-       $_ := set $entry "env" $server.env -}}
+{{-     end -}}
 {{-     $_ := set $servers $server.name $entry -}}
 {{-   else -}}
 {{-     $url := $server.url -}}

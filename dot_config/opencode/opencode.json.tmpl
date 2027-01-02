@@ -15,8 +15,12 @@ in the public template.
 */ -}}
 {{- $servers := dict -}}
 {{- range $server := .mcp_servers -}}
-{{-   if and (eq $server.name "firefox-devtools") (eq $server.transport "local") -}}
-{{-     $_ := set $servers $server.name (dict "type" "local" "command" $server.command) -}}
+{{-   if and (eq $server.transport "local") (has $server.name (list "firefox-devtools" "kb-kg")) -}}
+{{-     $entry := dict "type" "local" "command" $server.command -}}
+{{-     if hasKey $server "env" -}}
+{{-       $_ := set $entry "environment" $server.env -}}
+{{-     end -}}
+{{-     $_ := set $servers $server.name $entry -}}
 {{-   end -}}
 {{- end -}}
 {{- $config := dict "$schema" "https://opencode.ai/config.json" "mcp" (dict "servers" $servers) -}}

@@ -63,6 +63,17 @@
         "command": ["codebase-memory-mcp"],
       },
       {
+        "name": "kb-kg",
+        "transport": "local",
+        # Read-only Postgres knowledge graph from the kb checkout. Run through
+        # sh so "$HOME" expands without baking a personal path into this public
+        # registry; KG_SCOPES widens the default public-only scope.
+        "command": ["sh", "-c", "exec uv run --project \"$HOME/code/kb\" python -m kb.kg mcp"],
+        "env": { "KG_SCOPES": "public,private,restricted" },
+        "tools": ["kg_resolve", "kg_facts", "kg_traverse", "kg_search", "kg_context"],
+        "approval_allow": ["kg_resolve", "kg_facts", "kg_traverse", "kg_search", "kg_context"],
+      },
+      {
         "name": "1password",
         "transport": "local",
         # Use the desktop app's bundled server; it need not be on PATH.
